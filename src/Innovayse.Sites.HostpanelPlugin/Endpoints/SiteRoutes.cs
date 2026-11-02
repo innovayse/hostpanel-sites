@@ -1,0 +1,373 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Innovayse.SDK.Plugins.Endpoints;
+using Innovayse.SDK.Plugins.Enums;
+using Innovayse.Sites.HostpanelPlugin.Settings;
+using Innovayse.Sites.HostpanelPlugin.Upstream;
+using Microsoft.Extensions.Logging;
+
+namespace Innovayse.Sites.HostpanelPlugin.Endpoints;
+
+/// <summary>
+/// The site routes of a live hosting service. Creating binds the service and a free stage account to a new
+/// innovayse-sites site and gives it a deploy key on each account (issued by the host, handed straight to
+/// innovayse-sites, kept nowhere); the other routes read the site, its versions and credits, and publish.
+/// </summary>
+internal sealed partial class SiteRoutes
+{
+    /// <summary>The longest site name.</summary>
+    public const int MaxNameLength = 60;
+
+    /// <summary>The label the host shows next to a deploy key.</summary>
+    public const string KeyLabel = "AI site deploy";
+
+    /// <summary>The settings.</summary>
+    private readonly PluginSettings _settings;
+
+    /// <summary>innovayse-sites.</summary>
+    private readonly SitesApi _sites;
+
+    /// <summary>innovayse-ai.</summary>
+    private readonly AiSitesApi _ai;
+
+    /// <summary>Logger; handed ids and codes only.</summary>
+    private readonly ILogger _logger;
+
+    /// <summary>The clock.</summary>
+    private readonly TimeProvider _time;
+
+    /// <summary>Initializes a new instance of the <see cref="SiteRoutes"/> class.</summary>
+    /// <param name="settings">The settings.</param>
+    /// <param name="sites">innovayse-sites.</param>
+    /// <param name="ai">innovayse-ai.</param>
+    /// <param name="logger">Logger.</param>
+    /// <param name="time">The clock.</param>
+    public SiteRoutes(PluginSettings settings, SitesApi sites, AiSitesApi ai, ILogger logger, TimeProvider time)
+    {
+        _settings = settings;
+        _sites = sites;
+        _ai = ai;
+        _logger = logger;
+        _time = time;
+    }
+
+    /// <summary>
+    /// Creates the site of the service, resumably: each step is skipped when the record says it is done, an existing
+    /// site of the owner with the slug is taken up instead of a second one, and a key issued before a failure is revoked.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The site, as <see cref="GetAsync"/> shows it, or a problem.</returns>
+    public async Task<PluginReply> CreateAsync(RouteContext route, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        if (await route.BodyAsync(ct) is not { } body)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, "create.badBody");
+        }
+
+        var name = Text(body, "name")?.Trim();
+        var slug = Text(body, "slug")?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, "create.badName", MaxNameLength);
+        }
+
+        if (slug is null || !SlugPattern().IsMatch(slug))
+        {
+            return route.Problem(HttpStatusCode.BadRequest, "create.badSlug");
+        }
+
+        if (!route.Services.ProdIsActive)
+        {
+            return route.Problem(HttpStatusCode.Conflict, "site.suspended");
+        }
+
+        var record = await route.Links.SiteAsync(route.ServiceId, ct);
+        if (record is { State: SiteState.Ready })
+        {
+            return route.Problem(HttpStatusCode.Conflict, "create.exists");
+        }
+
+        var stage = record is null
+            ? await route.Services.FreeStageAsync(route.Links, ct)
+            : route.Services.Stages.FirstOrDefault(candidate => candidate.Id == record.StageServiceId && candidate.Status == ServiceSnapshot.Active);
+        if (stage is null)
+        {
+            return route.Problem(HttpStatusCode.Conflict, "create.noStage", _settings.OrderUrl?.ToString() ?? string.Empty);
+        }
+
+        await route.Links.ClaimStageAsync(stage.Id, route.ServiceId, ct);
+        record ??= new SiteRecord(Guid.Empty, stage.Id, null, null, SiteState.Creating, _time.GetUtcNow());
+        await route.Links.SaveSiteAsync(route.ServiceId, record, ct);
+
+        try
+        {
+            if (record.SiteId == Guid.Empty)
+            {
+                var existing = (await _sites.ListSitesAsync(route.Owner, ct)).FirstOrDefault(site => site.Slug == slug);
+                var site = existing ?? await _sites.CreateSiteAsync(slug, name, route.Owner, ct);
+                record = record with { SiteId = site.Id };
+                await route.Links.SaveSiteAsync(route.ServiceId, record, ct);
+            }
+
+            record = record with { StageKeyId = await BindAsync(route, record.SiteId, SiteTarget.Stage, stage.Id, record.StageKeyId, ct) };
+            await route.Links.SaveSiteAsync(route.ServiceId, record, ct);
+            record = record with { ProdKeyId = await BindAsync(route, record.SiteId, SiteTarget.Prod, route.ServiceId, record.ProdKeyId, ct) };
+            record = record with { State = SiteState.Ready };
+            await route.Links.SaveSiteAsync(route.ServiceId, record, ct);
+        }
+        catch (UpstreamException ex)
+        {
+            _logger.LogWarning("Creating the site of service {ServiceId} stopped: {Failure}", route.ServiceId, ex.Message);
+            return ex.Code switch
+            {
+                "SITE_SLUG_EXISTS" => route.Problem(HttpStatusCode.Conflict, "create.slugTaken"),
+                "HOSTING_TARGET_SHARED_CONFLICT" => route.Problem(HttpStatusCode.Conflict, "create.targetShared"),
+                _ => route.Problem(HttpStatusCode.BadGateway, "site.unavailable"),
+            };
+        }
+        catch (PluginHostAccessException ex)
+        {
+            _logger.LogWarning("The host refused SSH access for service {ServiceId}: {Failure}", route.ServiceId, ex.Failure);
+            return route.Problem(HttpStatusCode.Conflict, "create.noSsh");
+        }
+
+        return await GetAsync(route, ct);
+    }
+
+    /// <summary>The site of the service, as the client sees it: no host, user, key, site id or owner.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The site, or <c>hasSite: false</c>.</returns>
+    public async Task<PluginReply> GetAsync(RouteContext route, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        var nameservers = _settings.Nameservers.Select(server => new { name = server }).ToList();
+        var (site, problem) = await SiteAsync(route, ct);
+        if (problem is not null)
+        {
+            return problem;
+        }
+
+        if (site is null)
+        {
+            return RouteContext.Ok(new { hasSite = false, status = "none", statusText = Texts.Get("site.state.none", route.Language), nameservers });
+        }
+
+        return RouteContext.Ok(new
+        {
+            hasSite = true,
+            status = site.Status,
+            statusText = StatusText(site.Status, route.Language),
+            name = site.DisplayName,
+            stageUrl = Url(site.Stage),
+            prodUrl = Url(site.Prod),
+            domain = site.Prod?.Domain,
+            nameservers,
+            lastVersion = site.LastVersionNumber,
+            liveStage = site.LiveStageRelease is not null,
+            liveProd = site.LiveProdRelease is not null,
+        });
+    }
+
+    /// <summary>The site's status in the reader's language; a status the plugin has no words for is shown as it is.</summary>
+    /// <param name="status">The status innovayse-sites reports.</param>
+    /// <param name="language">The reader's language.</param>
+    /// <returns>The status shown.</returns>
+    private static string StatusText(string status, string? language) => status switch
+    {
+        "Active" => Texts.Get("site.state.active", language),
+        _ => status,
+    };
+
+    /// <summary>A page of the site's versions: number, message, status and creation time only.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The versions, or an empty list without a site.</returns>
+    public async Task<PluginReply> VersionsAsync(RouteContext route, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        var (site, problem) = await SiteAsync(route, ct);
+        if (problem is not null || site is null)
+        {
+            return problem ?? RouteContext.Ok(Array.Empty<object>());
+        }
+
+        var page = route.Call.Query.TryGetValue("page", out var raw) && int.TryParse(raw, out var number) && number is > 0 and < 10_000 ? number : 1;
+        var versions = await _sites.ListVersionsAsync(site.Id, page, 20, ct);
+        return RouteContext.Ok(versions.Items.Select(version => new { version.Number, version.Message, Status = Placement(site, version, route.Language), version.CreatedAt }).ToList());
+    }
+
+    /// <summary>
+    /// What the client sees as a version's status: where it runs once it was deployed (live, or on stage), its check and build
+    /// status otherwise. innovayse-sites keeps a version "Built" after a deploy; where it runs is the site's live releases.
+    /// </summary>
+    /// <param name="site">The site.</param>
+    /// <param name="version">The version.</param>
+    /// <param name="language">The reader's language.</param>
+    /// <returns>The status shown.</returns>
+    private static string Placement(SiteInfo site, VersionInfo version, string? language) => version.ReleaseId switch
+    {
+        null => version.Status,
+        var release when release == site.LiveProdRelease => Texts.Get("versions.live", language),
+        var release when release == site.LiveStageRelease => Texts.Get("versions.onStage", language),
+        _ => version.Status,
+    };
+
+    /// <summary>Publishes the version live on stage to the live site.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A sentence, or a problem.</returns>
+    public async Task<PluginReply> PublishAsync(RouteContext route, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        if (!route.Services.ProdIsActive)
+        {
+            return route.Problem(HttpStatusCode.Conflict, "site.suspended");
+        }
+
+        var (site, problem) = await SiteAsync(route, ct);
+        if (problem is not null || site is null)
+        {
+            return problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound");
+        }
+
+        if (site.LiveStageRelease is null)
+        {
+            return route.Problem(HttpStatusCode.Conflict, "publish.nothingOnStage");
+        }
+
+        var versions = await _sites.ListVersionsAsync(site.Id, 1, 100, ct);
+        if (versions.Items.FirstOrDefault(version => version.ReleaseId == site.LiveStageRelease) is not { } live)
+        {
+            return route.Problem(HttpStatusCode.Conflict, "publish.nothingOnStage");
+        }
+
+        try
+        {
+            await _sites.PublishAsync(site.Id, live.Number, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.Conflict)
+        {
+            return ex.Code switch
+            {
+                "DEPLOYMENT_IN_PROGRESS_CONFLICT" => route.Problem(HttpStatusCode.Conflict, "publish.inProgress"),
+                "PUBLISH_RULE_REQUIRED_CONFLICT" => route.Problem(HttpStatusCode.Conflict, "publish.needsApproval"),
+                _ => route.Problem(HttpStatusCode.Conflict, "publish.notReady"),
+            };
+        }
+
+        _logger.LogInformation("Version {Number} of the site of service {ServiceId} is being published.", live.Number, route.ServiceId);
+        return RouteContext.Ok(new { message = Texts.Get("publish.started", route.Language, live.Number) });
+    }
+
+    /// <summary>The caller's AI credits.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Available credits and whether the AI is paused.</returns>
+    public async Task<PluginReply> CreditsAsync(RouteContext route, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        var credits = await _ai.GetCreditsAsync(route.Owner, ct);
+        return RouteContext.Ok(new { available = Math.Max(0m, Math.Floor(credits.Available)), credits.Paused });
+    }
+
+    /// <summary>
+    /// The upstream site of the service, checked against the caller's owner: a record that names another owner's site
+    /// (a corrupted store) answers not found.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The site, null without one, or a problem.</returns>
+    internal async Task<(SiteInfo? Site, PluginReply? Problem)> SiteAsync(RouteContext route, CancellationToken ct)
+    {
+        if (await route.Links.SiteAsync(route.ServiceId, ct) is not { State: SiteState.Ready } record)
+        {
+            return (null, null);
+        }
+
+        SiteInfo site;
+        try
+        {
+            site = await _sites.GetSiteAsync(record.SiteId, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
+        {
+            return (null, route.Problem(HttpStatusCode.NotFound, "site.notFound"));
+        }
+
+        return site.OwnerRef == route.Owner ? (site, null) : (null, route.Problem(HttpStatusCode.NotFound, "site.notFound"));
+    }
+
+    /// <summary>The address of a target's domain: plain http on a reserved test or local domain, https otherwise.</summary>
+    /// <param name="target">The target.</param>
+    /// <returns>The address, or null.</returns>
+    internal string? Url(TargetInfo? target)
+    {
+        if (target is null)
+        {
+            return null;
+        }
+
+        var scheme = target.Domain.EndsWith(".test", StringComparison.OrdinalIgnoreCase) || target.Domain.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
+            ? "http"
+            : "https";
+        var port = _settings.PreviewPort is { } number ? $":{number.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
+        return $"{scheme}://{target.Domain}{port}/";
+    }
+
+    /// <summary>A string property of the body.</summary>
+    /// <param name="body">The body.</param>
+    /// <param name="name">The property.</param>
+    /// <returns>The value, or null.</returns>
+    private static string? Text(JsonElement body, string name) =>
+        body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>
+    /// Gives a site target a deploy key: a key from an earlier attempt is revoked (its private half is gone), a new one
+    /// is issued and handed to innovayse-sites, and revoked again when that fails.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="siteId">The site.</param>
+    /// <param name="target">Stage or prod.</param>
+    /// <param name="serviceId">The hosting service of the target.</param>
+    /// <param name="previousKey">The key of an earlier attempt, or null.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The key id.</returns>
+    private async Task<Guid> BindAsync(RouteContext route, Guid siteId, SiteTarget target, int serviceId, Guid? previousKey, CancellationToken ct)
+    {
+        var host = route.Call.Host!;
+        if (previousKey is { } stale)
+        {
+            try
+            {
+                await host.RevokeSshAccessAsync(serviceId, stale, ct);
+            }
+            catch (PluginHostAccessException ex) when (ex.Failure == PluginHostAccessFailure.NotFound)
+            {
+                // Already revoked when the earlier attempt failed.
+            }
+        }
+
+        var access = await host.IssueSshAccessAsync(serviceId, KeyLabel, ct);
+        try
+        {
+            await _sites.SetTargetAsync(
+                siteId, target, new TargetBody(access.Host, access.Port, access.Username, access.Domain ?? string.Empty, access.PrivateKey), ct);
+            return access.KeyId;
+        }
+        catch
+        {
+            await host.RevokeSshAccessAsync(serviceId, access.KeyId, CancellationToken.None);
+            throw;
+        }
+    }
+
+    /// <summary>A slug: 3 to 30 lowercase letters, digits or dashes, starting and ending with a letter or digit.</summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex("^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$", RegexOptions.CultureInvariant)]
+    private static partial Regex SlugPattern();
+}

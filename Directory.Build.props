@@ -1,0 +1,12 @@
+<Project>
+  <!-- The pinned SDK checkout under .sdk keeps its own settings; these are the plugin's and its tests'. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Innovayse.SDK'">
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>

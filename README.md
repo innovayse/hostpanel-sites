@@ -1,0 +1,115 @@
+# Innovayse Sites: hostpanel plugin
+
+A private, signed hostpanel plugin (`innovayse-sites`, manifest v2, type `Fulfilment`) that sells and runs the AI
+site builder inside a hostpanel client panel: AI credits granted when an invoice is paid, one site per live hosting
+service (stage + prod hosting accounts), a streamed chat with the AI, a stage preview and a Publish button. hostpanel
+stays generic; everything specific to Innovayse lives here.
+
+## What it does
+
+| Host event / route | What the plugin does |
+|---|---|
+| Invoice paid (`OnInvoicePaid`) | Grants `metadata.credits × quantity` of the AI credits lines to the client's owner under `{prefix}-inv-{invoiceId}`, then resumes the owner. Earlier unspent credits expire (no roll-over). |
+| Refund advice | Caps a refund at the other product lines plus the credits lines' amount × unused share. |
+| Invoice refunded | Takes back `floor(granted × min(1, refunded / credits lines' amount))` credits, as a cumulative target. |
+| Renewal lapsed | Pauses the owner's AI until a newer payment resumes it. |
+| `site.create` | Binds the live hosting service and a free stage hosting service to a new site; the host issues an SSH deploy key on each account and the plugin hands it straight to innovayse-sites. |
+| `site.get` / `site.versions` / `site.credits` | The site (no host, user, key, site id or owner), its versions, the client's credits. |
+| `site.publish` | Publishes the version live on stage to prod (client button only; `plugin-strict`, `PlaceNewOrders`). |
+| `chat.send` / `chat.history` / `chat.reset` | Streams an AI turn into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; starts a new conversation. |
+| `dashboard.credits`, `admin.overview`, `admin.service` | Dashboard card, admin overview (keys only as "configured"), admin service panel. |
+
+The owner of a hostpanel client is `{ownerPrefix}:{first 40 hex of SHA-256(ClientRef)}`, where `ClientRef` is the host's
+plugin-scoped reference to the client: the same in fulfilment contexts and endpoint calls.
+
+## Settings (admin → Apps & Integrations → Innovayse Sites)
+
+| Key | Type | Meaning |
+|---|---|---|
+| `sitesApiBaseUrl` | url, required | innovayse-sites API (https, or http to a container name or a `.local`/`.test` host). |
+| `sitesApiKey` | secret, required | An innovayse-sites Owner key with `sites:publish`. |
+| `aiApiBaseUrl` | url, required | innovayse-ai API. |
+| `aiServiceKey` | secret, required | innovayse-ai Sites service key (`AI_SITES_SERVICE_KEY`). |
+| `ownerPrefix` | text, required | 1-16 lowercase letters or digits, e.g. `hp1`; never change it once credits were sold. |
+| `prodProductIds`, `stageProductIds` | text, required | Comma-separated hostpanel product ids of the live and stage hosting products. |
+| `bound_products` | text, required | Comma-separated product ids the plugin is bound to; must include every live and stage product id. |
+| `creditsProductIds`, `creditsSku` | text | The AI credits product(s); SKU defaults to `isites.credits`. |
+| `orderUrl` | url | The storefront page that sells the products; shown when something is missing. |
+| `nameservers` | textarea | One per line, shown on the Domain tab. |
+| `previewPort` | number | Optional, 1-65535: the port the stage/prod preview links carry. Only for a hosting stand-in that serves the sites on a non-default port; the package's `PREVIEW_ORIGINS` must then carry the same port (`http://*.sites.test:8088`). Leave empty when sites answer on 80/443 (the local dev stack: build with `PREVIEW_ORIGINS=http://*.sites.test`). |
+| `upstreamTimeoutSeconds` | number | 1-120, default 20 (the chat stream is not held to it). |
+
+`bound_products` is the host's own binding field: the service tab and the admin panel show only on its products, and the
+host issues SSH access only for them, so it must hold the live and the stage products (the plugin reports the setting
+invalid otherwise). hostpanel's typed settings have no product picker, so it is a validated comma-separated list.
+
+## Products to create in hostpanel
+
+- **AI Hosting**: shared hosting (live), SKU `isites.prod`.
+- **AI Hosting stage**: shared hosting, SKU `isites.stage`, price 0 or a token amount.
+- **AI credits monthly**: Digital, SKU `isites.credits`, metadata `{"credits": 1000}`, a grace period. Credits do not roll
+  over: each renewal's grant expires what the previous month left. Top-ups are not sold in this version.
+
+Both hosting products need a **package name** and a **server group** with the hosting server (CWP), or hostpanel cannot
+create their accounts. hostpanel never invents a hosting username, so an accepted or paid order leaves both hosting
+services **Pending** on purpose: the client finishes each one from the client area (dashboard alert "needs setup" →
+**Complete setup**: domain, username, password), and that creates the account and makes the service Active. An admin can
+do the same from the service page (fill domain and username, then **Create**). The site builder tab works once the live
+service is Active and a stage service is Active too, so tell clients in the product description to complete the setup
+of both services after paying.
+
+hostpanel has no required-companion products yet, so the storefront group description asks the client to order all
+three; the plugin explains what is missing when one is.
+
+## Build, sign and package
+
+The plugin compiles against the hostpanel SDK commit pinned in `sdk.lock` (1.5: fulfilment `ClientRef` and plugin SSH
+access). `scripts/fetch-sdk.sh` checks it out into `.sdk` and refuses any other commit; while that commit is not on the
+public SDK repository, point `SDK_SOURCE` at a local clone.
+
+```bash
+scripts/fetch-sdk.sh                       # SDK_SOURCE=/path/to/hostpanel-sdk-clone scripts/fetch-sdk.sh
+scripts/test.sh                            # all tests, in a throwaway SDK container
+PREVIEW_ORIGINS="https://*.sites.example.com" scripts/build-package.sh 1.0.0 /path/to/signing.pem
+```
+
+`build-package.sh` publishes the plugin in a throwaway container, assembles `out/innovayse-sites` (the plugin DLL only,
+no SDK copy, plus `package/`), fills in the version and the site origins the links may open, signs it with
+`scripts/sign-package.sh` (Ed25519 over the host's payload rule, written to `plugin.sig`) and zips it to
+`dist/innovayse-sites-<version>.zip`.
+
+Signing keys: a development key is generated once with `openssl genpkey -algorithm ed25519` into
+`~/.config/innovayse/hostpanel-plugin/dev.pem`, outside the repository (`*.pem` is ignored). The production key is held
+offline or in a protected CI variable, never in the repository. The host trusts a key through
+`Plugins__TrustedSigningKeys__0` (the base64 of the 32-byte public key, the `publicKey` of `plugin.sig`).
+
+## Loading it into a hostpanel dev stack
+
+```bash
+cp dev/.env.example dev/.env          # fill in PLUGIN_PUBLIC_KEY_B64 and HP_ADMIN_TOKEN_FILE
+docker compose -p hostpanel-wt ... -f docker-compose.dev.yml -f /path/to/hostpanel-plugin/dev/hostpanel-overlay.yml up -d hostpanel-api
+HP_ADMIN_TOKEN_FILE=... scripts/install-dev.sh dist/innovayse-sites-0.1.0.zip
+```
+
+The overlay joins the API to the workspace network (`sites-api`, `ai-api`) and trusts the dev key; unsigned plugins stay
+refused. Then enter the settings; the plugin card's status line says "Connected" when both keys are accepted.
+
+## Troubleshooting
+
+- **Routes answer 404 / status "Setting … is missing or invalid":** a required setting is empty or invalid; the host does
+  not activate the plugin until every required setting is set.
+- **"SSH access to your hosting is not available":** the hosting server has no SSH key agent enabled (hostpanel admin →
+  Servers → SSH), the product is not bound to the plugin, or the service is not active.
+- **Credits not granted:** read the invoice's fulfilment records in the admin (each failed attempt keeps its error); a
+  credits product without `metadata.credits` fails until it is fixed.
+- **Refund refused with `REFUND_ADVICE_UNAVAILABLE`:** innovayse-ai did not answer the advice in time; the refund is
+  blocked rather than guessed.
+- **Chat says the AI "has reached its usage limit" or "is temporarily unavailable":** the model vendor throttled or
+  failed and the tier had no other route to fall back to. Give the tier the sites product is bound to a secondary route
+  (ai-admin → Tiers; Position 1, ideally on another vendor). innovayse-ai then logs
+  `Turn answered by {Provider}/{Model} after {Fallbacks} fallback(s)`. The local stack seeds two routes
+  (`dev/e2e-local/seed-ai-catalog.sql`); start the stub with `STUB_RATE_LIMIT_MODELS=claude-haiku-4-5` to watch the
+  fallback answer.
+- **Chat says "We have been notified and are fixing it":** a configuration problem on our side: a provider credential
+  the vendor rejects, a model id it does not know, a vendor account out of credit, or a tier with no route. innovayse-ai
+  logs `Route … is misconfigured (…)` at error level; the plugin logs the refusal at error level too.

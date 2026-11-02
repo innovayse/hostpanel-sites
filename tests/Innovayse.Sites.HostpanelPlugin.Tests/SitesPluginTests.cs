@@ -1,0 +1,31 @@
+using Innovayse.SDK.Plugins.Endpoints;
+using Innovayse.SDK.Plugins.Fulfilment;
+using Innovayse.SDK.Plugins.Lifecycle;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+
+namespace Innovayse.Sites.HostpanelPlugin.Tests;
+
+/// <summary>The entry point the host builds: one type for the fulfilment hooks, the endpoints and the status line.</summary>
+public sealed class SitesPluginTests
+{
+    [Fact]
+    public void Entry_point_implements_the_three_contracts()
+    {
+        var type = typeof(SitesPlugin);
+
+        type.Should().Implement<IFulfilmentPlugin>().And.Implement<IPluginEndpoints>().And.Implement<IPluginStatus>();
+        type.GetConstructors().Should().ContainSingle(ctor => ctor.IsPublic
+            && ctor.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[]
+            {
+                typeof(IConfiguration), typeof(IHttpClientFactory), typeof(ILogger<SitesPlugin>), typeof(TimeProvider),
+            }));
+    }
+
+    [Fact]
+    public void Entry_point_is_named_as_the_manifest_names_it()
+    {
+        typeof(SitesPlugin).FullName.Should().Be("Innovayse.Sites.HostpanelPlugin.SitesPlugin");
+        typeof(SitesPlugin).Assembly.GetName().Name.Should().Be("Innovayse.Sites.HostpanelPlugin");
+    }
+}

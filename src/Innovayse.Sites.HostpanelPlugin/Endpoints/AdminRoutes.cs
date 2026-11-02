@@ -1,0 +1,109 @@
+using System.Reflection;
+using Innovayse.SDK.Plugins.Endpoints;
+using Innovayse.Sites.HostpanelPlugin.Owners;
+using Innovayse.Sites.HostpanelPlugin.Settings;
+using Innovayse.Sites.HostpanelPlugin.Upstream;
+using Microsoft.Extensions.Logging;
+
+namespace Innovayse.Sites.HostpanelPlugin.Endpoints;
+
+/// <summary>
+/// The client's dashboard card and the admin pages: the overview (connection, products, version; keys only as
+/// "configured") and the site panel of one service, read from that service's client's records.
+/// </summary>
+internal sealed class AdminRoutes
+{
+    /// <summary>The settings.</summary>
+    private readonly PluginSettings _settings;
+
+    /// <summary>innovayse-sites.</summary>
+    private readonly SitesApi _sites;
+
+    /// <summary>innovayse-ai.</summary>
+    private readonly AiSitesApi _ai;
+
+    /// <summary>Reads the site behind a service.</summary>
+    private readonly SiteRoutes _siteRoutes;
+
+    /// <summary>Logger.</summary>
+    private readonly ILogger _logger;
+
+    /// <summary>Initializes a new instance of the <see cref="AdminRoutes"/> class.</summary>
+    /// <param name="settings">The settings.</param>
+    /// <param name="sites">innovayse-sites.</param>
+    /// <param name="ai">innovayse-ai.</param>
+    /// <param name="siteRoutes">Reads the site behind a service.</param>
+    /// <param name="logger">Logger.</param>
+    public AdminRoutes(PluginSettings settings, SitesApi sites, AiSitesApi ai, SiteRoutes siteRoutes, ILogger logger)
+    {
+        _settings = settings;
+        _sites = sites;
+        _ai = ai;
+        _siteRoutes = siteRoutes;
+        _logger = logger;
+    }
+
+    /// <summary>The caller's AI credits and how many of its live services have a site.</summary>
+    /// <param name="call">The call.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The card.</returns>
+    public async Task<PluginReply> DashboardAsync(PluginCall call, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        if (call.Host is null || string.IsNullOrWhiteSpace(call.Caller.ClientRef))
+        {
+            return RouteContext.Ok(new { available = 0m, sites = 0 });
+        }
+
+        var credits = await _ai.GetCreditsAsync(OwnerRef.FromClientRef(_settings.OwnerPrefix, call.Caller.ClientRef), ct);
+        var links = new SiteLinks(call.Store, _logger);
+        var sites = 0;
+        foreach (var service in (await call.Host.GetServicesAsync(ct)).Where(service => _settings.ProdProductIds.Contains(service.ProductId)))
+        {
+            sites += await links.SiteAsync(service.Id, ct) is { State: SiteState.Ready } ? 1 : 0;
+        }
+
+        return RouteContext.Ok(new { available = Math.Max(0m, Math.Floor(credits.Available)), sites });
+    }
+
+    /// <summary>The admin overview.</summary>
+    /// <param name="call">The call.</param>
+    /// <param name="status">The status line, already read.</param>
+    /// <returns>The overview.</returns>
+    public PluginReply Overview(PluginCall call, string status)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        var version = typeof(AdminRoutes).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+        return RouteContext.Ok(new
+        {
+            connection = status,
+            sitesApi = _settings.SitesApi.BaseUrl.ToString(),
+            aiApi = _settings.AiApi.BaseUrl.ToString(),
+            keys = Texts.Get("admin.keysConfigured", call.Language),
+            products = $"live {string.Join(", ", _settings.ProdProductIds)} · stage {string.Join(", ", _settings.StageProductIds)} · credits {string.Join(", ", _settings.CreditsProductIds)} / {_settings.CreditsSku}",
+            version,
+        });
+    }
+
+    /// <summary>The site of one service, for its admin panel.</summary>
+    /// <param name="route">The route context, bound by the host to the service's client.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The site's status, domain and latest versions, or <c>status: none</c>.</returns>
+    public async Task<PluginReply> ServiceAsync(RouteContext route, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        var (site, problem) = await _siteRoutes.SiteAsync(route, ct);
+        if (problem is not null || site is null)
+        {
+            return problem ?? RouteContext.Ok(new { status = "none" });
+        }
+
+        var versions = await _sites.ListVersionsAsync(site.Id, 1, 5, ct);
+        return RouteContext.Ok(new
+        {
+            status = site.Status,
+            domain = site.Prod?.Domain,
+            versions = versions.Items.Select(version => new { version.Number, version.Status, version.CreatedAt }).ToList(),
+        });
+    }
+}

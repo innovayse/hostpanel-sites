@@ -1,0 +1,34 @@
+#!/bin/sh
+# Builds, assembles, signs and zips the plugin: dist/innovayse-sites-<version>.zip.
+# Usage: build-package.sh <version> <ed25519-private-key.pem>
+# Env:   PREVIEW_ORIGINS  comma-separated origins the site links may open (e.g. "https://*.sites.example.com")
+# Runs the .NET steps in a throwaway SDK container; the key is mounted read-only and never copied into the package.
+set -eu
+version="$1"
+key="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+case "$version" in *[!0-9.]* | "" ) echo "build-package: version must be digits and dots" >&2; exit 1 ;; esac
+
+origins=""
+for origin in $(printf '%s' "${PREVIEW_ORIGINS:-}" | tr ',' ' '); do
+  origins="${origins:+$origins, }\"$origin\""
+done
+
+rm -rf "$root/out" && mkdir -p "$root/out/innovayse-sites" "$root/dist"
+docker volume create hp-plugin-nuget >/dev/null
+# A new volume is root-owned; the build runs as the caller.
+timeout 120 docker run --rm -v hp-plugin-nuget:/n alpine chown "$(id -u):$(id -g)" /n
+timeout 1200 docker run --rm --memory 4g --cpus 2 -u "$(id -u):$(id -g)" -e HOME=/tmp \
+  -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e MALLOC_ARENA_MAX=2 -e NUGET_PACKAGES=/tmp/.nuget \
+  -v hp-plugin-nuget:/tmp/.nuget -v "$root":/w -v "$key":/keys/signing.pem:ro -w /w \
+  mcr.microsoft.com/dotnet/sdk:9.0 sh -eu -c "
+    dotnet publish src/Innovayse.Sites.HostpanelPlugin -c Release -o out/publish -m:1 -p:Version=$version -p:InformationalVersion=$version -v q -nologo
+    cp out/publish/Innovayse.Sites.HostpanelPlugin.dll out/innovayse-sites/
+    cp -R package/. out/innovayse-sites/
+    sed -i 's|\"version\": \"0.0.0\"|\"version\": \"$version\"|; s|\"externalOrigins\": \[\]|\"externalOrigins\": [$origins]|' out/innovayse-sites/plugin.json
+    count=\$(find out/innovayse-sites -name '*.dll' | wc -l)
+    [ \"\$count\" -eq 1 ] || { echo 'build-package: the package must hold exactly one DLL' >&2; exit 1; }
+    sh scripts/sign-package.sh out/innovayse-sites /keys/signing.pem
+    pwsh -NoProfile -Command \"[IO.Compression.ZipFile]::CreateFromDirectory('out/innovayse-sites', 'dist/innovayse-sites-$version.zip')\"
+  "
+echo "build-package: $root/dist/innovayse-sites-$version.zip"

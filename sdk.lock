@@ -1,0 +1,4 @@
+# The hostpanel SDK the plugin compiles against: repository and pinned commit (read by scripts/fetch-sdk.sh).
+# 1.5.0 = 1.4 + fulfilment ClientRef (innovayse/hostpanel#757) + plugin SSH access (#758).
+SDK_REPOSITORY=https://github.com/innovayse/hostpanel-sdk
+SDK_COMMIT=d4df1fa0ec740776d7840517c64225da6c5a98f6

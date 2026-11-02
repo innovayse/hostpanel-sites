@@ -1,0 +1,8 @@
+# The pinned SDK checkout, build output and packages; never a signing key.
+.sdk/
+out/
+dist/
+bin/
+obj/
+*.pem
+dev/.env

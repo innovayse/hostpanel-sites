@@ -1,0 +1,56 @@
+{
+  "manifestVersion": 2,
+  "id": "innovayse-sites",
+  "name": "Innovayse Sites",
+  "version": "0.0.0",
+  "author": "Innovayse",
+  "description": "AI site builder for hosting customers: AI credits, one site per hosting service, chat, stage preview and publish.",
+  "type": "Fulfilment",
+  "category": "Sites",
+  "color": "#0f766e",
+  "entryPoint": "Innovayse.Sites.HostpanelPlugin.SitesPlugin",
+  "sdkVersion": "1.5",
+  "locales": "locales",
+  "hostAccess": ["ssh"],
+  "settings": [
+    { "key": "sitesApiBaseUrl", "type": "url", "required": true, "label": "settings.sitesApiBaseUrl" },
+    { "key": "sitesApiKey", "type": "secret", "required": true, "label": "settings.sitesApiKey" },
+    { "key": "aiApiBaseUrl", "type": "url", "required": true, "label": "settings.aiApiBaseUrl" },
+    { "key": "aiServiceKey", "type": "secret", "required": true, "label": "settings.aiServiceKey" },
+    { "key": "ownerPrefix", "type": "text", "required": true, "label": "settings.ownerPrefix" },
+    { "key": "prodProductIds", "type": "text", "required": true, "label": "settings.prodProductIds" },
+    { "key": "stageProductIds", "type": "text", "required": true, "label": "settings.stageProductIds" },
+    { "key": "bound_products", "type": "text", "required": true, "label": "settings.boundProducts" },
+    { "key": "creditsProductIds", "type": "text", "label": "settings.creditsProductIds" },
+    { "key": "creditsSku", "type": "text", "label": "settings.creditsSku" },
+    { "key": "orderUrl", "type": "url", "label": "settings.orderUrl" },
+    { "key": "nameservers", "type": "textarea", "label": "settings.nameservers" },
+    { "key": "previewPort", "type": "number", "label": "settings.previewPort" },
+    { "key": "upstreamTimeoutSeconds", "type": "number", "label": "settings.upstreamTimeoutSeconds" }
+  ],
+  "api": { "routes": [
+    { "id": "site.get", "method": "GET", "path": "services/{serviceId}/site", "area": "client", "permission": "ViewProductsServices" },
+    { "id": "site.create", "method": "POST", "path": "services/{serviceId}/site", "area": "client", "permission": "PlaceNewOrders", "rateLimit": "plugin-strict" },
+    { "id": "site.versions", "method": "GET", "path": "services/{serviceId}/site/versions", "area": "client", "permission": "ViewProductsServices" },
+    { "id": "site.publish", "method": "POST", "path": "services/{serviceId}/site/publish", "area": "client", "permission": "PlaceNewOrders", "rateLimit": "plugin-strict" },
+    { "id": "site.credits", "method": "GET", "path": "services/{serviceId}/site/credits", "area": "client", "permission": "ViewProductsServices" },
+    { "id": "chat.send", "method": "POST", "path": "services/{serviceId}/site/chat", "area": "client", "permission": "ViewProductsServices", "stream": true, "rateLimit": "plugin-heavy" },
+    { "id": "chat.history", "method": "GET", "path": "services/{serviceId}/site/chat", "area": "client", "permission": "ViewProductsServices" },
+    { "id": "chat.reset", "method": "POST", "path": "services/{serviceId}/site/chat/reset", "area": "client", "permission": "ViewProductsServices" },
+    { "id": "dashboard.credits", "method": "GET", "path": "credits", "area": "client", "permission": "ViewProductsServices" },
+    { "id": "admin.overview", "method": "GET", "path": "overview", "area": "admin" },
+    { "id": "admin.service", "method": "GET", "path": "services/{serviceId}", "area": "admin" }
+  ] },
+  "ui": {
+    "admin": {
+      "menu": [ { "page": "overview", "label": "nav.overview", "icon": "globe", "group": "addons" } ],
+      "pages": [ { "id": "overview", "title": "pages.overview", "view": "views/admin-overview.json" } ]
+    },
+    "slots": [
+      { "slot": "client.service.tabs", "id": "site", "title": "slots.site", "permission": "ViewProductsServices", "view": "views/service-site.json", "order": 10, "products": "bound" },
+      { "slot": "client.dashboard.cards", "id": "credits", "title": "slots.credits", "permission": "ViewProductsServices", "view": "views/dashboard-card.json", "order": 10 },
+      { "slot": "admin.service.panels", "id": "site", "title": "slots.adminSite", "view": "views/admin-service.json", "order": 10, "products": "bound" }
+    ],
+    "externalOrigins": []
+  }
+}

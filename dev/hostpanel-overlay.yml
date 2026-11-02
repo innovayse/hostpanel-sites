@@ -1,0 +1,14 @@
+# Compose overlay for a hostpanel dev stack (the hostpanel-api service) that runs this plugin: the API joins the
+# workspace network to reach sites-api and ai-api, and trusts the dev signing key. Unsigned plugins stay refused.
+# Use it after hostpanel's own files: docker compose ... -f docker-compose.dev.yml -f <this file> up -d hostpanel-api
+services:
+  hostpanel-api:
+    environment:
+      Plugins__TrustedSigningKeys__0: ${PLUGIN_PUBLIC_KEY_B64:?PLUGIN_PUBLIC_KEY_B64 must be set}
+    networks:
+      - default
+      - innovayse_network
+
+networks:
+  innovayse_network:
+    external: true

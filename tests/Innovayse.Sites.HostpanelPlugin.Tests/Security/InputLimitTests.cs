@@ -1,0 +1,44 @@
+using System.Net;
+using Innovayse.Sites.HostpanelPlugin.Endpoints;
+using Innovayse.Sites.HostpanelPlugin.Tests.Fakes;
+
+namespace Innovayse.Sites.HostpanelPlugin.Tests.Security;
+
+/// <summary>Bodies over 64 KB, and route values that are not positive integers, never reach an upstream.</summary>
+public sealed class InputLimitTests
+{
+    [Theory]
+    [InlineData(RouteIds.SiteCreate)]
+    [InlineData(RouteIds.ChatSend)]
+    public async Task A_body_over_64_KB_is_refused(string route)
+    {
+        var world = new Calls();
+
+        var reply = await world.ClientAsync(route, $"{{\"message\":\"{new string('a', 70_000)}\",\"name\":\"x\",\"slug\":\"abc\"}}");
+
+        Calls.Problem(reply, HttpStatusCode.BadRequest);
+        world.Http.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("10.0")]
+    [InlineData("1e1")]
+    [InlineData(" 10")]
+    [InlineData("+10")]
+    [InlineData("0x0A")]
+    public async Task A_service_id_that_is_not_a_plain_positive_integer_is_not_found(string serviceId)
+    {
+        var world = new Calls();
+
+        Calls.Problem(await world.ClientAsync(RouteIds.SiteGet, serviceId: serviceId), HttpStatusCode.NotFound);
+        world.Http.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_caller_without_a_client_reference_is_not_found()
+    {
+        var world = new Calls { ClientRef = string.Empty };
+
+        Calls.Problem(await world.ClientAsync(RouteIds.SiteGet), HttpStatusCode.NotFound);
+    }
+}
