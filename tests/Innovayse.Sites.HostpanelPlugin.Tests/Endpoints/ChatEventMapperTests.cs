@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Innovayse.Sites.HostpanelPlugin.Endpoints;
+using Innovayse.Sites.HostpanelPlugin.Tests.Fakes;
 using Innovayse.Sites.HostpanelPlugin.Upstream;
 
 namespace Innovayse.Sites.HostpanelPlugin.Tests.Endpoints;
@@ -10,7 +11,7 @@ public sealed class ChatEventMapperTests
     private static ChatStep Map(string name, string data, string language = "en") =>
         ChatEventMapper.Map(new SseFrame(name, JsonDocument.Parse(data).RootElement), language);
 
-    private static string? Text(ChatStep step) => step.Event?.Data.GetProperty("text").GetString();
+    private static string? Text(ChatStep step) => step.Event?.Json().GetProperty("text").GetString();
 
     [Fact]
     public void Conversation_started_is_kept_and_not_shown()
@@ -28,7 +29,7 @@ public sealed class ChatEventMapperTests
     {
         var delta = Map("message.delta", "{\"text\":\"Hello\"}");
 
-        delta.Event!.Type.Should().Be("delta");
+        delta.Event!.Name.Should().Be("delta");
         Text(delta).Should().Be("Hello");
         delta.Text.Should().Be("Hello");
         Map("thinking.delta", "{\"text\":\"secret plan\"}").Event.Should().BeNull();
@@ -42,7 +43,7 @@ public sealed class ChatEventMapperTests
     {
         var step = Map("tool.call", $"{{\"invocationId\":\"{Guid.NewGuid()}\",\"tool\":\"{tool}\",\"argumentsPreview\":\"/home/x\"}}", language);
 
-        step.Event!.Type.Should().Be("status");
+        step.Event!.Name.Should().Be("status");
         Text(step).Should().Contain(expected).And.NotContain("/home").And.NotContain(tool == "rm_rf_everything" ? tool : "\u0000");
     }
 
@@ -74,7 +75,7 @@ public sealed class ChatEventMapperTests
     {
         var step = Map("error", $"{{\"code\":\"{code}\",\"message\":\"sk-AI-SECRET at /srv\",\"partial\":false}}");
 
-        step.Event!.Type.Should().Be("error");
+        step.Event!.Name.Should().Be("error");
         Text(step).Should().Contain(expected).And.NotContain("sk-").And.NotContain("/srv");
     }
 
@@ -111,6 +112,6 @@ public sealed class ChatEventMapperTests
         var step = Map("done", "{\"conversationId\":\"x\",\"stopReason\":\"end_turn\"}");
 
         step.IsDone.Should().BeTrue();
-        step.Event!.Type.Should().Be("done");
+        step.Event!.Name.Should().Be("done");
     }
 }

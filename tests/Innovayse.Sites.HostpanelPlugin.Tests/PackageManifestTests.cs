@@ -2,18 +2,21 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using Innovayse.SDK.Plugins;
-using Innovayse.SDK.Plugins.Endpoints;
 using Innovayse.SDK.Plugins.Enums;
+using Innovayse.SDK.Plugins.Host;
+using Innovayse.SDK.Plugins.Manifest;
+using Innovayse.SDK.Plugins.Slots;
 using Innovayse.SDK.Plugins.Ui;
 using Innovayse.Sites.HostpanelPlugin.Endpoints;
+using Innovayse.Sites.HostpanelPlugin.Tests.Fakes;
 
 namespace Innovayse.Sites.HostpanelPlugin.Tests;
 
 /// <summary>
 /// The package's manifest, locales and views, read as the host reads them and held to the host's rules
-/// (<c>PluginManifestValidator</c>): route ids match <see cref="RouteIds"/>, slots and block kinds are the SDK's, every
-/// label key exists in the three locales, and nothing names a key value.
+/// (<c>PluginManifestValidator</c>): the <c>api.client</c> and <c>api.admin</c> routes are exactly the ones the plugin
+/// dispatches (<see cref="Routes"/>), slots and block kinds are the SDK's, every label key exists in the three
+/// locales, and nothing names a key value.
 /// </summary>
 public sealed partial class PackageManifestTests
 {
@@ -31,9 +34,6 @@ public sealed partial class PackageManifestTests
         "AllowSingleSignOn", "ViewDomains", "ManageDomainSettings", "ViewPayInvoices", "ViewAcceptQuotes",
         "ViewOpenSupportTickets", "ViewManageAffiliate", "ViewEmails", "PlaceNewOrders",
     ];
-
-    /// <summary>The rate limit policies a plugin route may name.</summary>
-    private static readonly string[] RateLimits = ["plugin-default", "plugin-strict", "plugin-heavy"];
 
     /// <summary>The three languages the package ships.</summary>
     private static readonly string[] Languages = ["en", "ru", "hy"];
@@ -164,66 +164,73 @@ public sealed partial class PackageManifestTests
         manifest.Id.Should().Be("innovayse-sites");
         manifest.Type.Should().Be(PluginType.Fulfilment);
         manifest.EntryPoint.Should().Be(typeof(SitesPlugin).FullName);
-        manifest.SdkVersion.Should().Be("1.5");
+        manifest.SdkVersion.Should().Be("2.1");
         manifest.HostAccess.Should().Equal(PluginHostAccess.Ssh);
     }
 
-    [Fact]
-    public void Route_ids_are_exactly_the_RouteIds_constants()
-    {
-        var declared = Manifest().Api!.Routes.Select(route => route.Id).ToList();
-        var constants = typeof(RouteIds).GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Select(field => (string)field.GetValue(null)!).ToList();
+    /// <summary>Every declared route with its area, as the host matches calls against it.</summary>
+    private static IEnumerable<(PluginArea Area, PluginRoute Route)> Declared(PluginManifest manifest) =>
+        manifest.Api!.Client.Select(route => (PluginArea.Client, route)).Concat(manifest.Api.Admin.Select(route => (PluginArea.Admin, route)));
 
-        declared.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(constants);
+    /// <summary>The route the plugin dispatches for a declaration.</summary>
+    private static HostRoute Dispatched((PluginArea Area, PluginRoute Route) declared) =>
+        new(declared.Area, declared.Route.Method, declared.Route.Path);
+
+    [Fact]
+    public void Declared_routes_are_exactly_the_routes_the_plugin_dispatches()
+    {
+        var declared = Declared(Manifest()).Select(Dispatched).ToList();
+        var dispatched = typeof(Routes).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Select(field => (HostRoute)field.GetValue(null)!).ToList();
+
+        declared.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(dispatched);
     }
 
     [Fact]
-    public void Routes_follow_the_hosts_template_permission_and_rate_limit_rules()
+    public void Routes_follow_the_hosts_path_permission_and_uniqueness_rules()
     {
-        var routes = Manifest().Api!.Routes;
-
-        foreach (var route in routes)
+        foreach (var (area, route) in Declared(Manifest()))
         {
-            route.Path.Split('/').Should().OnlyContain(segment => RouteLiteral().IsMatch(segment) || RouteParameter().IsMatch(segment), route.Id);
-            if (route.Area == PluginArea.Client)
+            route.Path.Should().StartWith("/", route.Path);
+            route.Path[1..].Split('/').Should().OnlyContain(segment => RouteLiteral().IsMatch(segment) || RouteParameter().IsMatch(segment), route.Path);
+            if (area == PluginArea.Client)
             {
-                ClientPermissions.Should().Contain(route.Permission, route.Id);
+                ClientPermissions.Should().Contain(route.Permission, route.Path);
             }
             else
             {
-                route.Permission.Should().BeNull(route.Id);
-            }
-
-            if (route.RateLimit is not null)
-            {
-                RateLimits.Should().Contain(route.RateLimit, route.Id);
+                route.Permission.Should().BeNull(route.Path);
             }
         }
 
-        routes.Select(route => (route.Method, Shape: RouteParameter().Replace(route.Path, "{}"))).Should().OnlyHaveUniqueItems();
+        foreach (var area in new[] { PluginArea.Client, PluginArea.Admin })
+        {
+            Declared(Manifest()).Where(entry => entry.Area == area)
+                .Select(entry => (entry.Route.Method, Shape: RouteParameter().Replace(entry.Route.Path, "{}")))
+                .Should().OnlyHaveUniqueItems();
+        }
     }
 
     [Fact]
-    public void Client_routes_name_the_service_so_the_host_verifies_it()
+    public void Client_routes_name_the_service_so_the_plugin_verifies_it()
     {
-        Manifest().Api!.Routes
-            .Where(route => route.Area == PluginArea.Client && route.Id != RouteIds.DashboardCredits)
-            .Should().OnlyContain(route => route.Path.StartsWith("services/{serviceId}/", StringComparison.Ordinal));
+        Manifest().Api!.Client
+            .Where(route => route.Path != RouteTemplates.DashboardCredits)
+            .Should().OnlyContain(route => route.Path.StartsWith("/services/{serviceId}/", StringComparison.Ordinal));
     }
 
     [Fact]
     public void Create_and_publish_are_strict_and_guarded_and_chat_is_a_heavy_stream()
     {
-        var routes = Manifest().Api!.Routes.ToDictionary(route => route.Id);
+        var routes = Declared(Manifest()).ToDictionary(Dispatched, entry => entry.Route);
 
-        routes[RouteIds.SiteCreate].RateLimit.Should().Be("plugin-strict");
-        routes[RouteIds.SitePublish].RateLimit.Should().Be("plugin-strict");
-        routes[RouteIds.SiteCreate].Permission.Should().Be("PlaceNewOrders");
-        routes[RouteIds.SitePublish].Permission.Should().Be("PlaceNewOrders");
-        routes[RouteIds.ChatSend].Stream.Should().BeTrue();
-        routes[RouteIds.ChatSend].RateLimit.Should().Be("plugin-heavy");
-        routes.Values.Where(route => route.Id != RouteIds.ChatSend).Should().OnlyContain(route => !route.Stream);
+        routes[Routes.SiteCreate].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[Routes.SitePublish].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[Routes.SiteCreate].Permission.Should().Be("PlaceNewOrders");
+        routes[Routes.SitePublish].Permission.Should().Be("PlaceNewOrders");
+        routes[Routes.ChatSend].Streaming.Should().BeTrue();
+        routes[Routes.ChatSend].RateLimit.Should().Be(PluginRateLimitPolicy.Heavy);
+        routes.Where(pair => pair.Key != Routes.ChatSend).Should().OnlyContain(pair => !pair.Value.Streaming);
     }
 
     [Fact]
@@ -341,9 +348,9 @@ public sealed partial class PackageManifestTests
         StringsOf(publish, "refresh").Should().Contain(ReadersOf(view, "site.get", "site.versions"));
     }
 
-    [GeneratedRegex("^[a-z0-9]+(?:[-_.][a-z0-9]+)*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[a-z0-9][a-z0-9_-]*$", RegexOptions.CultureInvariant)]
     private static partial Regex RouteLiteral();
 
-    [GeneratedRegex("\\{[a-z][a-zA-Z0-9]*\\}", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("\\{[A-Za-z][A-Za-z0-9]*\\}", RegexOptions.CultureInvariant)]
     private static partial Regex RouteParameter();
 }

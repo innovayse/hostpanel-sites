@@ -1,5 +1,4 @@
-# The pinned SDK checkout, build output and packages; never a signing key.
-.sdk/
+# Build output and packages; never a signing key.
 out/
 dist/
 bin/

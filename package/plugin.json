@@ -9,7 +9,7 @@
   "category": "Sites",
   "color": "#0f766e",
   "entryPoint": "Innovayse.Sites.HostpanelPlugin.SitesPlugin",
-  "sdkVersion": "1.5",
+  "sdkVersion": "2.1",
   "locales": "locales",
   "hostAccess": ["ssh"],
   "settings": [
@@ -28,19 +28,23 @@
     { "key": "previewPort", "type": "number", "label": "settings.previewPort" },
     { "key": "upstreamTimeoutSeconds", "type": "number", "label": "settings.upstreamTimeoutSeconds" }
   ],
-  "api": { "routes": [
-    { "id": "site.get", "method": "GET", "path": "services/{serviceId}/site", "area": "client", "permission": "ViewProductsServices" },
-    { "id": "site.create", "method": "POST", "path": "services/{serviceId}/site", "area": "client", "permission": "PlaceNewOrders", "rateLimit": "plugin-strict" },
-    { "id": "site.versions", "method": "GET", "path": "services/{serviceId}/site/versions", "area": "client", "permission": "ViewProductsServices" },
-    { "id": "site.publish", "method": "POST", "path": "services/{serviceId}/site/publish", "area": "client", "permission": "PlaceNewOrders", "rateLimit": "plugin-strict" },
-    { "id": "site.credits", "method": "GET", "path": "services/{serviceId}/site/credits", "area": "client", "permission": "ViewProductsServices" },
-    { "id": "chat.send", "method": "POST", "path": "services/{serviceId}/site/chat", "area": "client", "permission": "ViewProductsServices", "stream": true, "rateLimit": "plugin-heavy" },
-    { "id": "chat.history", "method": "GET", "path": "services/{serviceId}/site/chat", "area": "client", "permission": "ViewProductsServices" },
-    { "id": "chat.reset", "method": "POST", "path": "services/{serviceId}/site/chat/reset", "area": "client", "permission": "ViewProductsServices" },
-    { "id": "dashboard.credits", "method": "GET", "path": "credits", "area": "client", "permission": "ViewProductsServices" },
-    { "id": "admin.overview", "method": "GET", "path": "overview", "area": "admin" },
-    { "id": "admin.service", "method": "GET", "path": "services/{serviceId}", "area": "admin" }
-  ] },
+  "api": {
+    "client": [
+      { "method": "get", "path": "/services/{serviceId}/site", "permission": "ViewProductsServices" },
+      { "method": "post", "path": "/services/{serviceId}/site", "permission": "PlaceNewOrders", "rateLimit": "strict" },
+      { "method": "get", "path": "/services/{serviceId}/site/versions", "permission": "ViewProductsServices" },
+      { "method": "post", "path": "/services/{serviceId}/site/publish", "permission": "PlaceNewOrders", "rateLimit": "strict" },
+      { "method": "get", "path": "/services/{serviceId}/site/credits", "permission": "ViewProductsServices" },
+      { "method": "post", "path": "/services/{serviceId}/site/chat", "permission": "ViewProductsServices", "streaming": true, "rateLimit": "heavy" },
+      { "method": "get", "path": "/services/{serviceId}/site/chat", "permission": "ViewProductsServices" },
+      { "method": "post", "path": "/services/{serviceId}/site/chat/reset", "permission": "ViewProductsServices" },
+      { "method": "get", "path": "/credits", "permission": "ViewProductsServices" }
+    ],
+    "admin": [
+      { "method": "get", "path": "/overview" },
+      { "method": "get", "path": "/services/{serviceId}" }
+    ]
+  },
   "ui": {
     "admin": {
       "menu": [ { "page": "overview", "label": "nav.overview", "icon": "globe", "group": "addons" } ],

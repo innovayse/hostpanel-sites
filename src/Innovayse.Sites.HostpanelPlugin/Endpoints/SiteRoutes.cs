@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Innovayse.SDK.Plugins.Endpoints;
 using Innovayse.SDK.Plugins.Enums;
+using Innovayse.SDK.Plugins.Host;
 using Innovayse.Sites.HostpanelPlugin.Settings;
 using Innovayse.Sites.HostpanelPlugin.Upstream;
 using Microsoft.Extensions.Logging;
@@ -63,7 +64,7 @@ internal sealed partial class SiteRoutes
     public async Task<PluginReply> CreateAsync(RouteContext route, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(route);
-        if (await route.BodyAsync(ct) is not { } body)
+        if (route.Body() is not { } body)
         {
             return route.Problem(HttpStatusCode.BadRequest, "create.badBody");
         }
@@ -93,7 +94,7 @@ internal sealed partial class SiteRoutes
 
         var stage = record is null
             ? await route.Services.FreeStageAsync(route.Links, ct)
-            : route.Services.Stages.FirstOrDefault(candidate => candidate.Id == record.StageServiceId && candidate.Status == ServiceSnapshot.Active);
+            : route.Services.Stages.FirstOrDefault(candidate => candidate.Id == record.StageServiceId && candidate.Status == PluginServiceStatus.Active);
         if (stage is null)
         {
             return route.Problem(HttpStatusCode.Conflict, "create.noStage", _settings.OrderUrl?.ToString() ?? string.Empty);
@@ -196,7 +197,7 @@ internal sealed partial class SiteRoutes
             return problem ?? RouteContext.Ok(Array.Empty<object>());
         }
 
-        var page = route.Call.Query.TryGetValue("page", out var raw) && int.TryParse(raw, out var number) && number is > 0 and < 10_000 ? number : 1;
+        var page = route.Call.Query.TryGetValue("page", out var raw) && raw.Count == 1 && int.TryParse(raw[0], out var number) && number is > 0 and < 10_000 ? number : 1;
         var versions = await _sites.ListVersionsAsync(site.Id, page, 20, ct);
         return RouteContext.Ok(versions.Items.Select(version => new { version.Number, version.Message, Status = Placement(site, version, route.Language), version.CreatedAt }).ToList());
     }
@@ -339,7 +340,7 @@ internal sealed partial class SiteRoutes
     /// <returns>The key id.</returns>
     private async Task<Guid> BindAsync(RouteContext route, Guid siteId, SiteTarget target, int serviceId, Guid? previousKey, CancellationToken ct)
     {
-        var host = route.Call.Host!;
+        var host = route.Call.Host;
         if (previousKey is { } stale)
         {
             try

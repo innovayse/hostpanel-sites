@@ -28,7 +28,7 @@ public sealed class NoSecretLeakTests
     {
         var world = new Calls();
         world.Settings["integration:innovayse-sites:upstreamTimeoutSeconds"] = "1";
-        world.Store.Values["site:10"] = JsonSerializer.SerializeToElement(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
+        world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         var echo = $"{{\"type\":\"BOOM\",\"detail\":\"{PluginSettingsTests.SitesKey} {PluginSettingsTests.AiKey} /srv/secret u10\"}}";
         Func<SeenRequest, CancellationToken, Task<HttpResponseMessage>> answer = failure switch
         {
@@ -63,20 +63,20 @@ public sealed class NoSecretLeakTests
 
     private static async Task<string> TextOfAsync(PluginReply reply)
     {
-        switch (reply)
+        switch (reply.Kind)
         {
-            case PluginStreamReply stream:
+            case PluginReplyKind.Stream:
                 var events = new List<string>();
-                await foreach (var item in stream.Events)
+                await foreach (var item in reply.Events!)
                 {
-                    events.Add($"{item.Type} {item.Data.GetRawText()}");
+                    events.Add($"{item.Name} {item.Data}");
                 }
 
                 return string.Join("\n", events);
-            case PluginJsonReply json:
-                return json.Body.GetRawText();
-            case PluginProblemReply problem:
-                return problem.Detail;
+            case PluginReplyKind.Json:
+                return Calls.Json(reply).GetRawText();
+            case PluginReplyKind.Problem:
+                return $"{reply.Code} {reply.Detail}";
             default:
                 return string.Empty;
         }
@@ -97,17 +97,16 @@ public sealed class NoSecretLeakTests
     [MemberData(nameof(Failures))]
     public async Task No_route_leaks_whatever_the_upstream_does(string failure)
     {
-        foreach (var route in new[] { RouteIds.SiteGet, RouteIds.SiteVersions, RouteIds.SitePublish, RouteIds.SiteCredits, RouteIds.ChatSend, RouteIds.ChatHistory, RouteIds.SiteCreate, RouteIds.DashboardCredits })
+        foreach (var route in new[] { Routes.SiteGet, Routes.SiteVersions, Routes.SitePublish, Routes.SiteCredits, Routes.ChatSend, Routes.ChatHistory, Routes.SiteCreate, Routes.DashboardCredits })
         {
             var world = Hostile(failure);
-            if (route == RouteIds.SiteCreate)
+            if (route == Routes.SiteCreate)
             {
                 world.Store.Values.Clear();
             }
 
-            var body = route == RouteIds.ChatSend ? (object)new { message = "Hi" } : new { name = "Bakery", slug = "bakery" };
-            var area = PluginArea.Client;
-            var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(route, area, body, route == RouteIds.DashboardCredits ? null : "10"), CancellationToken.None));
+            var body = route == Routes.ChatSend ? (object)new { message = "Hi" } : new { name = "Bakery", slug = "bakery" };
+            var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(route, body, route == Routes.DashboardCredits ? null : "10"), CancellationToken.None));
 
             ShouldNotLeak(text, $"{route} reply ({failure})");
             ShouldNotLeak(world.Store.Dump(), $"{route} store ({failure})", Keys);
@@ -141,7 +140,7 @@ public sealed class NoSecretLeakTests
             }
         }
 
-        ShouldNotLeak((await plugin.GetStatusAsync("en", CancellationToken.None)).Message, $"status ({failure})");
+        ShouldNotLeak((await plugin.GetStatusAsync(CancellationToken.None)).Detail!, $"status ({failure})");
         ShouldNotLeak(string.Join("\n", world.Logs.Lines), $"hook logs ({failure})");
     }
 }

@@ -1,3 +1,4 @@
+using Innovayse.SDK.Plugins.Enums;
 using Innovayse.Sites.HostpanelPlugin.Endpoints;
 using Innovayse.Sites.HostpanelPlugin.Tests.Fakes;
 using Innovayse.Sites.HostpanelPlugin.Tests.Fulfilment;
@@ -38,7 +39,7 @@ public sealed class ServiceRolesTests
     [Fact]
     public async Task A_suspended_live_hosting_service_is_found_but_not_active()
     {
-        var host = new FakeHostApi().With(10, 4, "Suspended");
+        var host = new FakeHostApi().With(10, 4, PluginServiceStatus.Suspended);
 
         var snapshot = await Roles().ReadAsync(host, 10, CancellationToken.None);
 
@@ -49,7 +50,7 @@ public sealed class ServiceRolesTests
     [Fact]
     public async Task The_free_stage_is_an_active_stage_service_no_other_live_service_uses()
     {
-        var host = new FakeHostApi().With(10, 4).With(20, 4).With(11, 5, "Pending").With(13, 5).With(14, 5);
+        var host = new FakeHostApi().With(10, 4).With(20, 4).With(11, 5, PluginServiceStatus.Pending).With(13, 5).With(14, 5);
         var store = new FakeStore();
         var links = new SiteLinks(store, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         await links.ClaimStageAsync(13, 20, CancellationToken.None);
@@ -74,16 +75,8 @@ public sealed class ServiceRolesTests
     [Fact]
     public async Task Without_an_active_credits_service_there_are_no_credits()
     {
-        var host = new FakeHostApi().With(10, 4).With(12, 6, "Cancelled");
+        var host = new FakeHostApi().With(10, 4).With(12, 6, PluginServiceStatus.Terminated);
 
         (await Roles().ReadAsync(host, 10, CancellationToken.None)).HasActiveCredits.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Without_host_data_nothing_is_found()
-    {
-        var snapshot = await Roles().ReadAsync(null, 10, CancellationToken.None);
-
-        snapshot.Prod.Should().BeNull();
     }
 }

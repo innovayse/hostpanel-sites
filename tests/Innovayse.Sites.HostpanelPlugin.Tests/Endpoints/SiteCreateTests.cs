@@ -30,7 +30,7 @@ public sealed class SiteCreateTests
     {
         var world = World();
 
-        var reply = await world.ClientAsync(RouteIds.SiteCreate, Body);
+        var reply = await world.ClientAsync(Routes.SiteCreate, Body);
 
         Calls.Json(reply).GetProperty("hasSite").GetBoolean().Should().BeTrue();
         world.Http.Requests.Select(r => $"{r.Method} {r.Url.AbsolutePath}").Should().Equal(
@@ -45,19 +45,19 @@ public sealed class SiteCreateTests
         stageTarget.GetProperty("domain").GetString().Should().Be("stage-bakery.example.test");
         stageTarget.GetProperty("privateKey").GetString().Should().Be(FakeHostApi.PrivateKey);
         JsonDocument.Parse(world.Http.Requests[1].Body).RootElement.GetProperty("ownerRef").GetString().Should().Be(world.Owner);
-        world.Store.Values["site:10"].GetProperty("state").GetString().Should().Be("Ready");
-        world.Store.Values["stage-used:13"].GetProperty("prodServiceId").GetInt32().Should().Be(10);
+        world.Store.Json("site:10").GetProperty("state").GetString().Should().Be("Ready");
+        world.Store.Json("stage-used:13").GetProperty("prodServiceId").GetInt32().Should().Be(10);
     }
 
     [Fact]
     public async Task A_second_create_is_refused_without_upstream_calls()
     {
         var world = World();
-        await world.ClientAsync(RouteIds.SiteCreate, Body);
+        await world.ClientAsync(Routes.SiteCreate, Body);
         world.Http.Requests.Clear();
         world.Host.Calls.Clear();
 
-        var reply = await world.ClientAsync(RouteIds.SiteCreate, Body);
+        var reply = await world.ClientAsync(Routes.SiteCreate, Body);
 
         Calls.Problem(reply, HttpStatusCode.Conflict).Should().Contain("already");
         world.Http.Requests.Should().BeEmpty();
@@ -70,7 +70,7 @@ public sealed class SiteCreateTests
         var world = World();
         world.Host.Services.RemoveAll(service => service.Id == Calls.Stage);
 
-        var reply = await world.ClientAsync(RouteIds.SiteCreate, Body);
+        var reply = await world.ClientAsync(Routes.SiteCreate, Body);
 
         Calls.Problem(reply, HttpStatusCode.Conflict).Should().Contain("stage").And.Contain("https://panel.example.test/store/ai-hosting");
         world.Http.Requests.Should().BeEmpty();
@@ -82,16 +82,16 @@ public sealed class SiteCreateTests
         var world = World();
         world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/stage", HttpStatusCode.InternalServerError);
 
-        var failed = await world.ClientAsync(RouteIds.SiteCreate, Body);
+        var failed = await world.ClientAsync(Routes.SiteCreate, Body);
 
         Calls.Problem(failed, HttpStatusCode.BadGateway);
         world.Host.LiveKeys.Should().BeEmpty();
-        world.Store.Values["site:10"].GetProperty("state").GetString().Should().Be("Creating");
+        world.Store.Json("site:10").GetProperty("state").GetString().Should().Be("Creating");
 
         world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/stage", HttpStatusCode.OK, world.SiteJson());
         world.Http.Requests.Clear();
 
-        var retried = await world.ClientAsync(RouteIds.SiteCreate, Body);
+        var retried = await world.ClientAsync(Routes.SiteCreate, Body);
 
         Calls.Json(retried).GetProperty("hasSite").GetBoolean().Should().BeTrue();
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
@@ -107,7 +107,7 @@ public sealed class SiteCreateTests
         var path = code == "SITE_SLUG_EXISTS" ? "/api/v1/sites" : $"/api/v1/sites/{Calls.SiteId}/targets/";
         world.Http.On(code == "SITE_SLUG_EXISTS" ? HttpMethod.Post : HttpMethod.Put, path, HttpStatusCode.Conflict, $"{{\"type\":\"{code}\"}}");
 
-        var reply = await world.ClientAsync(RouteIds.SiteCreate, Body);
+        var reply = await world.ClientAsync(Routes.SiteCreate, Body);
 
         Calls.Problem(reply, HttpStatusCode.Conflict).Should().Contain(word);
     }
@@ -118,7 +118,7 @@ public sealed class SiteCreateTests
         var world = World();
         world.Host.IssueFailure = PluginHostAccessFailure.NotAllowed;
 
-        var reply = await world.ClientAsync(RouteIds.SiteCreate, Body);
+        var reply = await world.ClientAsync(Routes.SiteCreate, Body);
 
         Calls.Problem(reply, HttpStatusCode.Conflict).Should().Contain("SSH");
         world.Host.LiveKeys.Should().BeEmpty();
@@ -135,7 +135,7 @@ public sealed class SiteCreateTests
     {
         var world = World();
 
-        var reply = await world.ClientAsync(RouteIds.SiteCreate, body);
+        var reply = await world.ClientAsync(Routes.SiteCreate, body);
 
         Calls.Problem(reply, HttpStatusCode.BadRequest);
         world.Http.Requests.Should().BeEmpty();
@@ -145,9 +145,9 @@ public sealed class SiteCreateTests
     public async Task A_suspended_live_service_cannot_create()
     {
         var world = World();
-        world.Host.Services[0] = world.Host.Services[0] with { Status = "Suspended" };
+        world.Host.Services[0] = world.Host.Services[0] with { Status = PluginServiceStatus.Suspended };
 
-        Calls.Problem(await world.ClientAsync(RouteIds.SiteCreate, Body), HttpStatusCode.Conflict).Should().Contain("suspended");
+        Calls.Problem(await world.ClientAsync(Routes.SiteCreate, Body), HttpStatusCode.Conflict).Should().Contain("suspended");
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class SiteCreateTests
     {
         var world = World();
 
-        var reply = await world.ClientAsync(RouteIds.SiteCreate, Body);
+        var reply = await world.ClientAsync(Routes.SiteCreate, Body);
 
         Calls.Json(reply).GetRawText().Should().NotContain("PRIVATE KEY").And.NotContain("FAKEKEY");
         world.Store.Dump().Should().NotContain("PRIVATE KEY").And.NotContain("FAKEKEY");

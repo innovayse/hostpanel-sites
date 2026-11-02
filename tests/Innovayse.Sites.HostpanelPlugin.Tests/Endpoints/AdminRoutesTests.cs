@@ -15,7 +15,7 @@ public sealed class AdminRoutesTests
         var world = new Calls();
         if (withSite)
         {
-            world.Store.Values["site:10"] = JsonSerializer.SerializeToElement(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
+            world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         }
 
         world.Http
@@ -33,7 +33,7 @@ public sealed class AdminRoutesTests
         var world = World();
         world.Host.With(20, 7);
 
-        var card = Calls.Json(await world.Plugin().HandleAsync(world.Call(RouteIds.DashboardCredits, PluginArea.Client, null, null), CancellationToken.None));
+        var card = Calls.Json(await world.Plugin().HandleAsync(world.Call(Routes.DashboardCredits, null, null), CancellationToken.None));
 
         card.GetProperty("available").GetDecimal().Should().Be(55);
         card.GetProperty("sites").GetInt32().Should().Be(1);
@@ -44,7 +44,7 @@ public sealed class AdminRoutesTests
     {
         var world = World();
 
-        var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(RouteIds.AdminOverview, PluginArea.Admin, null, null), CancellationToken.None));
+        var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(Routes.AdminOverview, null, null), CancellationToken.None));
 
         overview.GetProperty("connection").GetString().Should().Contain("Connected");
         overview.GetProperty("products").GetString().Should().Contain("4").And.Contain("5").And.Contain("isites.credits");
@@ -58,7 +58,7 @@ public sealed class AdminRoutesTests
     {
         var world = World();
 
-        var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(RouteIds.AdminService, PluginArea.Admin, null, "10"), CancellationToken.None));
+        var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(Routes.AdminService, null, "10"), CancellationToken.None));
 
         panel.GetProperty("status").GetString().Should().Be("Active");
         panel.GetProperty("domain").GetString().Should().Be("bakery.example.test");
@@ -70,7 +70,7 @@ public sealed class AdminRoutesTests
     {
         var world = World(withSite: false);
 
-        var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(RouteIds.AdminService, PluginArea.Admin, null, "10"), CancellationToken.None));
+        var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(Routes.AdminService, null, "10"), CancellationToken.None));
 
         panel.GetProperty("status").GetString().Should().Be("none");
     }

@@ -28,6 +28,12 @@ public sealed class Calls
 
     public FakeStore Store { get; } = new();
 
+    /// <summary>The plugin-wide store an admin call gets: the host binds no client to it.</summary>
+    public FakeStore AdminStore { get; } = new();
+
+    /// <summary>The host API of an admin call: bound to no client, so it lists nothing.</summary>
+    public FakeHostApi AdminHost { get; } = new();
+
     public FakeHttp Http { get; } = new();
 
     public CapturingLogger Logs { get; } = new();
@@ -54,25 +60,30 @@ public sealed class Calls
     /// <returns>The plugin.</returns>
     public SitesPlugin Plugin() => new(PluginSettingsTests.Config(Settings), Http, Logs.For<SitesPlugin>(), TimeProvider.System);
 
-    /// <summary>Calls a client route of the live service.</summary>
-    /// <param name="routeId">The route.</param>
+    /// <summary>Calls a route on the live service.</summary>
+    /// <param name="route">The route.</param>
     /// <param name="body">The body, or null.</param>
     /// <param name="serviceId">The route's service id.</param>
     /// <param name="language">The language.</param>
     /// <param name="query">The query.</param>
     /// <returns>The reply.</returns>
-    public Task<PluginReply> ClientAsync(string routeId, object? body = null, string serviceId = "10", string language = "en", Dictionary<string, string>? query = null) =>
-        Plugin().HandleAsync(Call(routeId, PluginArea.Client, body, serviceId, language, query), CancellationToken.None);
+    public Task<PluginReply> ClientAsync(HostRoute route, object? body = null, string serviceId = "10", string language = "en", Dictionary<string, IReadOnlyList<string>>? query = null) =>
+        Plugin().HandleAsync(Call(route, body, serviceId, language, query), CancellationToken.None);
 
-    /// <summary>A call as the host builds it.</summary>
-    /// <param name="routeId">The route.</param>
-    /// <param name="area">The area.</param>
+    /// <summary>
+    /// A call as the host (hostpanel PR 791) builds it: a client call carries the client and its store and services, an
+    /// admin call no client, a plugin-wide store and a host bound to no client. A body is sent as JSON unless another
+    /// media type is named.
+    /// </summary>
+    /// <param name="route">The route.</param>
     /// <param name="body">The body, or null.</param>
     /// <param name="serviceId">The route's service id, or null for none.</param>
     /// <param name="language">The language.</param>
     /// <param name="query">The query.</param>
+    /// <param name="contentType">The media type of a body.</param>
     /// <returns>The call.</returns>
-    public PluginCall Call(string routeId, PluginArea area, object? body, string? serviceId, string language = "en", Dictionary<string, string>? query = null)
+    public PluginCall Call(
+        HostRoute route, object? body, string? serviceId, string language = "en", Dictionary<string, IReadOnlyList<string>>? query = null, string contentType = "application/json")
     {
         var values = new Dictionary<string, string>();
         if (serviceId is not null)
@@ -86,15 +97,31 @@ public sealed class Calls
             string raw => Encoding.UTF8.GetBytes(raw),
             _ => JsonSerializer.SerializeToUtf8Bytes(body),
         };
-        return new PluginCall(
-            routeId, values, query ?? [], new MemoryStream(bytes), language,
-            new PluginCaller(area, ClientRef, null, new HashSet<string>(), "user-ref"), Host, Store);
+        var admin = route.Area == PluginArea.Admin;
+        return new PluginCall
+        {
+            Area = route.Area,
+            Method = route.Method,
+            Route = route.Template,
+            Language = language,
+            Caller = new PluginCaller { ClientRef = admin ? null : ClientRef, UserRef = "user-ref" },
+            Host = admin ? AdminHost : Host,
+            Store = admin ? AdminStore : Store,
+            RouteValues = values,
+            Query = query ?? [],
+            Body = bytes,
+            ContentType = body is null ? null : contentType,
+        };
     }
 
-    /// <summary>The JSON of a reply.</summary>
+    /// <summary>The JSON of a reply, serialised as the host serialises it.</summary>
     /// <param name="reply">The reply.</param>
     /// <returns>The JSON.</returns>
-    public static JsonElement Json(PluginReply reply) => reply.Should().BeOfType<PluginJsonReply>().Subject.Body;
+    public static JsonElement Json(PluginReply reply)
+    {
+        reply.Kind.Should().Be(PluginReplyKind.Json);
+        return JsonSerializer.SerializeToElement(reply.Body, HostJson);
+    }
 
     /// <summary>The problem of a reply.</summary>
     /// <param name="reply">The reply.</param>
@@ -102,10 +129,14 @@ public sealed class Calls
     /// <returns>The sentence.</returns>
     public static string Problem(PluginReply reply, HttpStatusCode status)
     {
-        var problem = reply.Should().BeOfType<PluginProblemReply>().Subject;
-        problem.Status.Should().Be((int)status);
-        return problem.Detail;
+        reply.Kind.Should().Be(PluginReplyKind.Problem);
+        reply.Status.Should().Be((int)status);
+        reply.Code.Should().MatchRegex("^[a-z]+(_[a-z]+)*$");
+        return reply.Detail!;
     }
+
+    /// <summary>How the host serialises a JSON reply: camelCase.</summary>
+    private static readonly JsonSerializerOptions HostJson = new(JsonSerializerDefaults.Web);
 }
 
 /// <summary>A logger that keeps every line it was given, formatted, for leak checks.</summary>

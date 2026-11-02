@@ -131,9 +131,12 @@ internal sealed class AiSitesApi : UpstreamClient
     public Task ResumeAsync(string ownerRef, string externalRef, CancellationToken ct) =>
         SendAsync<object>(HttpMethod.Post, "internal/sites/owners/resume", new { ownerRef = OwnerRef.Normalize(ownerRef), externalRef }, ct);
 
-    /// <summary>Starts a chat turn: the frames as they arrive, or the refusal that came before any.</summary>
+    /// <summary>
+    /// Starts a chat turn: the frames as they arrive, or the refusal that came before any. Call it from where the frames
+    /// are read, so the turn starts only when someone reads it.
+    /// </summary>
     /// <param name="request">The turn.</param>
-    /// <param name="ct">The caller's cancellation token; the only limit on the turn.</param>
+    /// <param name="ct">Cancels the turn, while starting and while its frames are read.</param>
     /// <returns>The turn.</returns>
     /// <exception cref="UpstreamException">innovayse-ai could not be reached.</exception>
     public async Task<ChatTurn> StartChatAsync(ChatRequest request, CancellationToken ct)
@@ -175,7 +178,7 @@ internal sealed class AiSitesApi : UpstreamClient
 
     /// <summary>Reads the frames of a stream lazily, one event at a time, and disposes the response at the end.</summary>
     /// <param name="response">The streaming response.</param>
-    /// <param name="ct">The caller's cancellation token.</param>
+    /// <param name="ct">Cancellation token, which ends the turn.</param>
     /// <returns>The frames.</returns>
     private static async IAsyncEnumerable<SseFrame> ReadFramesAsync(HttpResponseMessage response, [EnumeratorCancellation] CancellationToken ct)
     {

@@ -1,5 +1,5 @@
-using Innovayse.SDK.Plugins.Endpoints;
 using Innovayse.SDK.Plugins.Enums;
+using Innovayse.SDK.Plugins.Host;
 
 namespace Innovayse.Sites.HostpanelPlugin.Tests.Fakes;
 
@@ -24,25 +24,25 @@ public sealed class FakeHostApi : IPluginHostApi
     /// <summary>Adds a service of the client.</summary>
     /// <param name="id">Service id.</param>
     /// <param name="productId">Product id.</param>
-    /// <param name="status">Status name.</param>
+    /// <param name="status">Status.</param>
     /// <param name="domain">Domain.</param>
     /// <returns>This fake.</returns>
-    public FakeHostApi With(int id, int productId, string status = "Active", string? domain = null)
+    public FakeHostApi With(int id, int productId, PluginServiceStatus status = PluginServiceStatus.Active, string? domain = null)
     {
-        Services.Add(new PluginClientService(id, productId, $"Product {productId}", status, domain ?? $"s{id}.example.test", DateTimeOffset.UnixEpoch, null));
+        Services.Add(new PluginClientService(id, productId, status, domain ?? $"s{id}.example.test", DateTimeOffset.UnixEpoch, null));
         return this;
     }
 
     /// <inheritdoc />
-    public Task<PluginClientProfile> GetClientProfileAsync(CancellationToken ct) =>
-        Task.FromResult(new PluginClientProfile("Ada Client", "ada@example.test", "en", "USD", null));
+    public Task<PluginClientProfile?> GetProfileAsync(CancellationToken ct) =>
+        Task.FromResult<PluginClientProfile?>(new PluginClientProfile("Ada Client", "ada@example.test", "USD", "en"));
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<PluginClientService>> GetServicesAsync(CancellationToken ct) =>
+    public Task<IReadOnlyList<PluginClientService>> ListServicesAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PluginClientService>>(Services.ToList());
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<PluginClientInvoice>> GetInvoicesAsync(CancellationToken ct) =>
+    public Task<IReadOnlyList<PluginClientInvoice>> ListInvoicesAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PluginClientInvoice>>([]);
 
     /// <inheritdoc />

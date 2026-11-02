@@ -61,8 +61,8 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
     public Task OnSubscriptionLapsedAsync(SubscriptionLapsedContext context, CancellationToken ct) => Credits().LapsedAsync(context, ct);
 
     /// <summary>
-    /// Dispatches a route the host has authorised: unconfigured settings answer 503, an unknown route 404, and a
-    /// service that fails answers a sentence, never its detail.
+    /// Dispatches a call the host matched and authorised, by area, method and the declared route template:
+    /// unconfigured settings answer 503, an unknown route 404, and a service that fails answers a sentence, never its detail.
     /// </summary>
     /// <param name="call">The call.</param>
     /// <param name="ct">The request's cancellation token.</param>
@@ -81,12 +81,12 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
         var adminRoutes = new AdminRoutes(settings, sites, ai, siteRoutes, _logger);
         try
         {
-            switch (call.RouteId)
+            switch (call.Area, call.Method, call.Route)
             {
-                case RouteIds.DashboardCredits:
+                case (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.DashboardCredits):
                     return await adminRoutes.DashboardAsync(call, ct);
-                case RouteIds.AdminOverview:
-                    return adminRoutes.Overview(call, (await GetStatusAsync(call.Language, ct)).Message);
+                case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminOverview):
+                    return adminRoutes.Overview(call, await CheckAsync(call.Language, ct));
             }
 
             var (route, problem) = await RouteContext.ReadAsync(call, settings, _logger, ct);
@@ -96,41 +96,47 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
             }
 
             var chatRoutes = new ChatRoutes(settings, ai, siteRoutes, _logger);
-            return call.RouteId switch
+            return (call.Area, call.Method, call.Route) switch
             {
-                RouteIds.SiteGet => await siteRoutes.GetAsync(route, ct),
-                RouteIds.SiteCreate => await siteRoutes.CreateAsync(route, ct),
-                RouteIds.SiteVersions => await siteRoutes.VersionsAsync(route, ct),
-                RouteIds.SitePublish => await siteRoutes.PublishAsync(route, ct),
-                RouteIds.SiteCredits => await siteRoutes.CreditsAsync(route, ct),
-                RouteIds.ChatSend => await chatRoutes.SendAsync(route, ct),
-                RouteIds.ChatHistory => await chatRoutes.HistoryAsync(route, ct),
-                RouteIds.ChatReset => await chatRoutes.ResetAsync(route, ct),
-                RouteIds.AdminService => await adminRoutes.ServiceAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Site) => await siteRoutes.GetAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Site) => await siteRoutes.CreateAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteVersions) => await siteRoutes.VersionsAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePublish) => await siteRoutes.PublishAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteCredits) => await siteRoutes.CreditsAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat) => await chatRoutes.SendAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Chat) => await chatRoutes.HistoryAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.ChatReset) => await chatRoutes.ResetAsync(route, ct),
+                (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService) => await adminRoutes.ServiceAsync(route, ct),
                 _ => RouteContext.Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"),
             };
         }
         catch (UpstreamException ex)
         {
-            _logger.LogWarning("Route {RouteId} failed upstream: {Failure}", call.RouteId, ex.Message);
+            _logger.LogWarning("{Area} {Method} {Route} failed upstream: {Failure}", call.Area, call.Method, call.Route, ex.Message);
             return RouteContext.Problem(call.Language, HttpStatusCode.BadGateway, "site.unavailable");
         }
     }
 
-    /// <summary>
-    /// Settings first, then one call to each service with its key: <see cref="PluginStatusLevel.Ok"/> when both answer,
-    /// <see cref="PluginStatusLevel.Error"/> for a bad setting or a refused key,
-    /// <see cref="PluginStatusLevel.Warning"/> for a service that is down or slow.
-    /// </summary>
-    /// <param name="language">The admin's language.</param>
+    /// <summary>The administrator's status line, in English: <see cref="CheckAsync"/> read for the plugins page.</summary>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The status line.</returns>
-    public async Task<PluginStatusReport> GetStatusAsync(string language, CancellationToken ct)
+    /// <returns>The status report.</returns>
+    public Task<PluginStatusReport> GetStatusAsync(CancellationToken ct) => CheckAsync(Texts.DefaultLanguage, ct);
+
+    /// <summary>
+    /// The connection check behind both the host's status line and the plugin's own admin overview. Settings first,
+    /// then one call to each service with its key: <see cref="PluginHealth.Healthy"/> when both answer,
+    /// <see cref="PluginHealth.Unavailable"/> for a bad setting or a refused key, <see cref="PluginHealth.Degraded"/>
+    /// for a service that is down or slow. The detail is always set, in the given language.
+    /// </summary>
+    /// <param name="language">The reader's language.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The status report.</returns>
+    internal async Task<PluginStatusReport> CheckAsync(string language, CancellationToken ct)
     {
         var read = PluginSettings.Read(_configuration);
         if (read.Settings is not { } settings)
         {
-            return new PluginStatusReport(PluginStatusLevel.Error, Texts.Get("status.settings", language, read.InvalidField!));
+            return new PluginStatusReport(PluginHealth.Unavailable, Texts.Get("status.settings", language, read.InvalidField!));
         }
 
         return await ProbeAsync(SitesApi.ClientName, () => new SitesApi(_httpClients, settings.SitesApi).WhoAmIAsync(ct), language)
@@ -138,7 +144,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                 AiSitesApi.ClientName,
                 () => new AiSitesApi(_httpClients, settings.AiApi).GetCreditsAsync($"{settings.OwnerPrefix}:status", ct),
                 language)
-            ?? new PluginStatusReport(PluginStatusLevel.Ok, Texts.Get("status.connected", language));
+            ?? new PluginStatusReport(PluginHealth.Healthy, Texts.Get("status.connected", language));
     }
 
     /// <summary>The settings, or a throw naming the field at fault: a hook must never pass as done unconfigured.</summary>
@@ -175,9 +181,9 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
             _logger.LogWarning("Status check of {Service} failed: {Failure}", service, ex.Message);
             return ex switch
             {
-                { Status: 401 or 403 } => new PluginStatusReport(PluginStatusLevel.Error, Texts.Get("status.refused", language, service)),
-                { IsTimeout: true } or { Status: 0 } => new PluginStatusReport(PluginStatusLevel.Warning, Texts.Get("status.unreachable", language, service)),
-                _ => new PluginStatusReport(PluginStatusLevel.Warning, Texts.Get("status.failed", language, service)),
+                { Status: 401 or 403 } => new PluginStatusReport(PluginHealth.Unavailable, Texts.Get("status.refused", language, service)),
+                { IsTimeout: true } or { Status: 0 } => new PluginStatusReport(PluginHealth.Degraded, Texts.Get("status.unreachable", language, service)),
+                _ => new PluginStatusReport(PluginHealth.Degraded, Texts.Get("status.failed", language, service)),
             };
         }
     }

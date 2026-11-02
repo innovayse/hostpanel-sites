@@ -8,6 +8,9 @@ namespace Innovayse.Sites.HostpanelPlugin.Endpoints;
 /// </summary>
 internal static class Texts
 {
+    /// <summary>The language of a sentence nobody asked a language for, such as the host's status line.</summary>
+    public const string DefaultLanguage = "en";
+
     /// <summary>Every sentence: English, Russian, Armenian.</summary>
     private static readonly Dictionary<string, (string En, string Ru, string Hy)> All = new(StringComparer.Ordinal)
     {

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Innovayse.SDK.Plugins.Enums;
 using Innovayse.Sites.HostpanelPlugin.Endpoints;
 using Innovayse.Sites.HostpanelPlugin.Tests.Fakes;
 
@@ -17,7 +18,7 @@ public sealed class SiteReadPublishTests
     private static Calls WithSite(string? liveStage = "r3", string? owner = null)
     {
         var world = new Calls();
-        world.Store.Values["site:10"] = JsonSerializer.SerializeToElement(new
+        world.Store.Values["site:10"] = JsonSerializer.Serialize(new
         {
             siteId = Calls.SiteId,
             stageServiceId = 13,
@@ -39,7 +40,7 @@ public sealed class SiteReadPublishTests
     {
         var world = WithSite();
 
-        var site = Calls.Json(await world.ClientAsync(RouteIds.SiteGet));
+        var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
 
         site.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
             "hasSite", "status", "statusText", "name", "stageUrl", "prodUrl", "domain", "nameservers", "lastVersion", "liveStage", "liveProd");
@@ -55,7 +56,7 @@ public sealed class SiteReadPublishTests
         var world = WithSite();
         world.Settings["integration:innovayse-sites:previewPort"] = "8088";
 
-        var site = Calls.Json(await world.ClientAsync(RouteIds.SiteGet));
+        var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
 
         site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test:8088/");
         site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test:8088/");
@@ -66,7 +67,7 @@ public sealed class SiteReadPublishTests
     {
         var world = new Calls();
 
-        var site = Calls.Json(await world.ClientAsync(RouteIds.SiteGet));
+        var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
 
         site.GetProperty("hasSite").GetBoolean().Should().BeFalse();
         site.GetProperty("status").GetString().Should().Be("none");
@@ -79,8 +80,8 @@ public sealed class SiteReadPublishTests
     {
         var world = WithSite(owner: "hp1:someoneelse");
 
-        Calls.Problem(await world.ClientAsync(RouteIds.SiteGet), HttpStatusCode.NotFound);
-        Calls.Problem(await world.ClientAsync(RouteIds.SitePublish), HttpStatusCode.NotFound);
+        Calls.Problem(await world.ClientAsync(Routes.SiteGet), HttpStatusCode.NotFound);
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish), HttpStatusCode.NotFound);
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
     }
 
@@ -89,11 +90,23 @@ public sealed class SiteReadPublishTests
     {
         var world = WithSite();
 
-        var versions = Calls.Json(await world.ClientAsync(RouteIds.SiteVersions, query: new() { ["page"] = "2" }));
+        var versions = Calls.Json(await world.ClientAsync(Routes.SiteVersions, query: new() { ["page"] = ["2"] }));
 
         versions.GetArrayLength().Should().Be(2);
         versions[0].EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("number", "message", "status", "createdAt");
         world.Http.Requests.Last().PathAndQuery.Should().EndWith("versions?pageNumber=2&pageSize=20");
+    }
+
+    [Theory]
+    [InlineData("1", "2")]
+    [InlineData("2", "3")]
+    public async Task A_repeated_page_reads_the_first_page(string first, string second)
+    {
+        var world = WithSite();
+
+        await world.ClientAsync(Routes.SiteVersions, query: new() { ["page"] = [first, second] });
+
+        world.Http.Requests.Last().PathAndQuery.Should().EndWith("versions?pageNumber=1&pageSize=20");
     }
 
     [Fact]
@@ -101,7 +114,7 @@ public sealed class SiteReadPublishTests
     {
         var world = WithSite(liveStage: "r3");
 
-        var versions = Calls.Json(await world.ClientAsync(RouteIds.SiteVersions));
+        var versions = Calls.Json(await world.ClientAsync(Routes.SiteVersions));
 
         versions[0].GetProperty("status").GetString().Should().Be("On stage");
         versions[1].GetProperty("status").GetString().Should().Be("Built");
@@ -115,7 +128,7 @@ public sealed class SiteReadPublishTests
             .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson("r3").Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r3\"", StringComparison.Ordinal))
             .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions", HttpStatusCode.OK, Versions);
 
-        var versions = Calls.Json(await world.ClientAsync(RouteIds.SiteVersions));
+        var versions = Calls.Json(await world.ClientAsync(Routes.SiteVersions));
 
         versions[0].GetProperty("status").GetString().Should().Be("Live");
         versions[1].GetProperty("status").GetString().Should().Be("Built");
@@ -126,7 +139,7 @@ public sealed class SiteReadPublishTests
     {
         var world = WithSite();
 
-        var reply = Calls.Json(await world.ClientAsync(RouteIds.SitePublish, new { }));
+        var reply = Calls.Json(await world.ClientAsync(Routes.SitePublish, new { }));
 
         reply.GetProperty("message").GetString().Should().Contain("3");
         world.Http.Requests.Last().PathAndQuery.Should().Be($"/api/v1/sites/{Calls.SiteId}/versions/3/publish");
@@ -137,7 +150,7 @@ public sealed class SiteReadPublishTests
     {
         var world = WithSite(liveStage: null);
 
-        Calls.Problem(await world.ClientAsync(RouteIds.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain("stage");
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain("stage");
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
     }
 
@@ -150,17 +163,17 @@ public sealed class SiteReadPublishTests
         var world = WithSite();
         world.Http.On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/versions/", HttpStatusCode.Conflict, $"{{\"type\":\"{code}\"}}");
 
-        Calls.Problem(await world.ClientAsync(RouteIds.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain(word);
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain(word);
     }
 
     [Fact]
     public async Task A_suspended_live_service_cannot_publish_but_can_read()
     {
         var world = WithSite();
-        world.Host.Services[0] = world.Host.Services[0] with { Status = "Suspended" };
+        world.Host.Services[0] = world.Host.Services[0] with { Status = PluginServiceStatus.Suspended };
 
-        Calls.Problem(await world.ClientAsync(RouteIds.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain("suspended");
-        Calls.Json(await world.ClientAsync(RouteIds.SiteGet)).GetProperty("hasSite").GetBoolean().Should().BeTrue();
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain("suspended");
+        Calls.Json(await world.ClientAsync(Routes.SiteGet)).GetProperty("hasSite").GetBoolean().Should().BeTrue();
     }
 
     [Fact]
@@ -168,7 +181,7 @@ public sealed class SiteReadPublishTests
     {
         var world = WithSite();
 
-        var credits = Calls.Json(await world.ClientAsync(RouteIds.SiteCredits));
+        var credits = Calls.Json(await world.ClientAsync(Routes.SiteCredits));
 
         credits.GetProperty("available").GetDecimal().Should().Be(720);
         credits.GetProperty("paused").GetBoolean().Should().BeFalse();
@@ -184,7 +197,7 @@ public sealed class SiteReadPublishTests
     {
         var world = WithSite();
 
-        Calls.Problem(await world.ClientAsync(RouteIds.SiteGet, serviceId: serviceId), HttpStatusCode.NotFound);
+        Calls.Problem(await world.ClientAsync(Routes.SiteGet, serviceId: serviceId), HttpStatusCode.NotFound);
         world.Http.Requests.Should().BeEmpty();
     }
 }

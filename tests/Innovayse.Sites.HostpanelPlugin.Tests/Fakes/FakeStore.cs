@@ -1,40 +1,48 @@
 using System.Text.Json;
-using Innovayse.SDK.Plugins.Endpoints;
+using Innovayse.SDK.Plugins.Store;
 
 namespace Innovayse.Sites.HostpanelPlugin.Tests.Fakes;
 
-/// <summary>The plugin store of one client, in memory.</summary>
+/// <summary>The plugin store of one client, in memory: text values by key, as the host keeps them.</summary>
 public sealed class FakeStore : IPluginStore
 {
     /// <summary>The stored values, by key.</summary>
-    public Dictionary<string, JsonElement> Values { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
 
     /// <inheritdoc />
-    public Task<JsonElement?> GetAsync(string key, CancellationToken ct)
+    public Task<string?> GetAsync(string key, CancellationToken ct)
     {
         Check(key);
-        return Task.FromResult<JsonElement?>(Values.TryGetValue(key, out var value) ? value : null);
+        return Task.FromResult(Values.GetValueOrDefault(key));
     }
 
     /// <inheritdoc />
-    public Task SetAsync(string key, JsonElement value, CancellationToken ct)
+    public Task SetAsync(string key, string value, CancellationToken ct)
     {
         Check(key);
-        Values[key] = value.Clone();
+        Values[key] = value;
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    public Task DeleteAsync(string key, CancellationToken ct)
+    public Task<bool> RemoveAsync(string key, CancellationToken ct)
     {
         Check(key);
-        Values.Remove(key);
-        return Task.CompletedTask;
+        return Task.FromResult(Values.Remove(key));
+    }
+
+    /// <summary>A stored value, parsed as the JSON the plugin writes.</summary>
+    /// <param name="key">The key.</param>
+    /// <returns>The JSON.</returns>
+    public JsonElement Json(string key)
+    {
+        using var document = JsonDocument.Parse(Values[key]);
+        return document.RootElement.Clone();
     }
 
     /// <summary>Every stored value as text, for leak checks.</summary>
     /// <returns>The text.</returns>
-    public string Dump() => string.Join("\n", Values.Select(pair => $"{pair.Key}={pair.Value.GetRawText()}"));
+    public string Dump() => string.Join("\n", Values.Select(pair => $"{pair.Key}={pair.Value}"));
 
     private static void Check(string key)
     {

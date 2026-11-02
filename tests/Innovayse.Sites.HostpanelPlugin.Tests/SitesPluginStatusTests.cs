@@ -6,7 +6,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Innovayse.Sites.HostpanelPlugin.Tests;
 
-/// <summary>The admin status line: settings first, then whether both services take their keys.</summary>
+/// <summary>
+/// The status check: settings first, then whether both services take their keys. The host's status line is English;
+/// the plugin's own admin overview reads the same check in the admin's language.
+/// </summary>
 public sealed class SitesPluginStatusTests
 {
     private static SitesPlugin Plugin(FakeHttp http, Dictionary<string, string?>? values = null) =>
@@ -20,12 +23,12 @@ public sealed class SitesPluginStatusTests
     [InlineData("en", "Connected")]
     [InlineData("ru", "Подключено")]
     [InlineData("hy", "Միացված է")]
-    public async Task Both_services_answering_is_ok_in_the_admins_language(string language, string text)
+    public async Task Both_services_answering_is_healthy_in_the_overviews_language(string language, string text)
     {
-        var report = await Plugin(Healthy()).GetStatusAsync(language, CancellationToken.None);
+        var report = await Plugin(Healthy()).CheckAsync(language, CancellationToken.None);
 
-        report.Level.Should().Be(PluginStatusLevel.Ok);
-        report.Message.Should().Contain(text);
+        report.Health.Should().Be(PluginHealth.Healthy);
+        report.Detail.Should().Contain(text);
     }
 
     [Fact]
@@ -35,28 +38,28 @@ public sealed class SitesPluginStatusTests
         values["integration:innovayse-sites:ownerPrefix"] = "BAD PREFIX";
         var http = Healthy();
 
-        var report = await Plugin(http, values).GetStatusAsync("en", CancellationToken.None);
+        var report = await Plugin(http, values).GetStatusAsync(CancellationToken.None);
 
-        report.Level.Should().Be(PluginStatusLevel.Error);
-        report.Message.Should().Contain("ownerPrefix").And.NotContain("BAD PREFIX");
+        report.Health.Should().Be(PluginHealth.Unavailable);
+        report.Detail.Should().Contain("ownerPrefix").And.NotContain("BAD PREFIX");
         http.Requests.Should().BeEmpty();
     }
 
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "/api/v1/access/whoami", "innovayse-sites")]
     [InlineData(HttpStatusCode.Forbidden, "/internal/sites/credits/", "innovayse-ai")]
-    public async Task A_refused_key_is_an_error_naming_the_service(HttpStatusCode status, string path, string service)
+    public async Task A_refused_key_is_unavailable_naming_the_service(HttpStatusCode status, string path, string service)
     {
         var http = Healthy().On(HttpMethod.Get, path, status, "{\"type\":\"UNAUTHORIZED\"}");
 
-        var report = await Plugin(http).GetStatusAsync("en", CancellationToken.None);
+        var report = await Plugin(http).GetStatusAsync(CancellationToken.None);
 
-        report.Level.Should().Be(PluginStatusLevel.Error);
-        report.Message.Should().Contain(service).And.NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
+        report.Health.Should().Be(PluginHealth.Unavailable);
+        report.Detail.Should().Contain(service).And.NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
     }
 
     [Fact]
-    public async Task A_service_that_does_not_answer_is_a_warning()
+    public async Task A_service_that_does_not_answer_is_degraded()
     {
         var values = PluginSettingsTests.Valid();
         values["integration:innovayse-sites:upstreamTimeoutSeconds"] = "1";
@@ -66,9 +69,20 @@ public sealed class SitesPluginStatusTests
             return FakeHttp.Json(HttpStatusCode.OK, "{}");
         });
 
-        var report = await Plugin(http, values).GetStatusAsync("en", CancellationToken.None);
+        var report = await Plugin(http, values).GetStatusAsync(CancellationToken.None);
 
-        report.Level.Should().Be(PluginStatusLevel.Warning);
-        report.Message.Should().Contain("innovayse-sites");
+        report.Health.Should().Be(PluginHealth.Degraded);
+        report.Detail.Should().Contain("innovayse-sites");
+    }
+
+    [Fact]
+    public async Task The_hosts_status_line_is_the_english_check()
+    {
+        var plugin = Plugin(Healthy());
+
+        var report = await plugin.GetStatusAsync(CancellationToken.None);
+
+        report.Should().Be(await plugin.CheckAsync("en", CancellationToken.None));
+        report.Detail.Should().Be("Connected to innovayse-sites and innovayse-ai.");
     }
 }

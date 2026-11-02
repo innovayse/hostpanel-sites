@@ -68,7 +68,7 @@ internal static class ChatEventMapper
             case "error":
                 return new ChatStep(Event("error", ErrorText(Str(data, "code"), language)), null, false, null, false);
             case "done":
-                return new ChatStep(new PluginEvent("done", JsonSerializer.SerializeToElement(new { })), null, false, null, true);
+                return new ChatStep(PluginEvent.FromJson(new { }, "done"), null, false, null, true);
             default:
                 return new ChatStep(null, null, false, null, false);
         }
@@ -123,7 +123,7 @@ internal static class ChatEventMapper
     /// <param name="type">The event type.</param>
     /// <param name="text">The text.</param>
     /// <returns>The event.</returns>
-    public static PluginEvent Event(string type, string text) => new(type, JsonSerializer.SerializeToElement(new { text }));
+    public static PluginEvent Event(string type, string text) => PluginEvent.FromJson(new { text }, type);
 
     /// <summary>A status step.</summary>
     /// <param name="text">The sentence.</param>

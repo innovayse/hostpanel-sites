@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using Innovayse.SDK.Plugins.Endpoints;
+using Innovayse.SDK.Plugins.Store;
 using Microsoft.Extensions.Logging;
 
 namespace Innovayse.Sites.HostpanelPlugin.Endpoints;
@@ -33,7 +33,8 @@ internal sealed record ChatEntry(string Role, string Text);
 /// The plugin's records in the host's store, which keys them by plugin and client, so another client never reads them:
 /// <c>site:{serviceId}</c> the site of a live service, <c>stage-used:{stageServiceId}</c> the live service a stage
 /// account is bound to, <c>conv:{serviceId}</c> the conversation, <c>chat:{serviceId}</c> the last 40 messages.
-/// A record that does not read is treated as missing, and logged.
+/// Each record is stored as JSON text, written and read only by <c>WriteAsync</c> and <c>ReadAsync</c>; a record that
+/// does not read is treated as missing, and logged.
 /// </summary>
 internal sealed class SiteLinks
 {
@@ -111,7 +112,7 @@ internal sealed class SiteLinks
     /// <param name="serviceId">The live service.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task ForgetConversationAsync(int serviceId, CancellationToken ct) => _store.DeleteAsync(Key("conv", serviceId), ct);
+    public Task ForgetConversationAsync(int serviceId, CancellationToken ct) => _store.RemoveAsync(Key("conv", serviceId), ct);
 
     /// <summary>
     /// The kept chat messages, oldest first. A message the client sent again after its turn failed (the host gives a
@@ -167,8 +168,8 @@ internal sealed class SiteLinks
     /// <returns>A task.</returns>
     public async Task ResetChatAsync(int serviceId, CancellationToken ct)
     {
-        await _store.DeleteAsync(Key("conv", serviceId), ct);
-        await _store.DeleteAsync(Key("chat", serviceId), ct);
+        await _store.RemoveAsync(Key("conv", serviceId), ct);
+        await _store.RemoveAsync(Key("chat", serviceId), ct);
     }
 
     /// <summary>A record key.</summary>
@@ -192,7 +193,7 @@ internal sealed class SiteLinks
 
         try
         {
-            return value.Deserialize<T>(Json);
+            return JsonSerializer.Deserialize<T>(value, Json);
         }
         catch (JsonException)
         {
@@ -207,7 +208,7 @@ internal sealed class SiteLinks
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
     private Task WriteAsync(string key, object value, CancellationToken ct) =>
-        _store.SetAsync(key, JsonSerializer.SerializeToElement(value, value.GetType(), Json), ct);
+        _store.SetAsync(key, JsonSerializer.Serialize(value, value.GetType(), Json), ct);
 
     /// <summary>The live service a stage account is bound to.</summary>
     /// <param name="ProdServiceId">The live service.</param>

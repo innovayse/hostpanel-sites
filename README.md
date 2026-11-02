@@ -13,11 +13,25 @@ stays generic; everything specific to Innovayse lives here.
 | Refund advice | Caps a refund at the other product lines plus the credits lines' amount × unused share. |
 | Invoice refunded | Takes back `floor(granted × min(1, refunded / credits lines' amount))` credits, as a cumulative target. |
 | Renewal lapsed | Pauses the owner's AI until a newer payment resumes it. |
-| `site.create` | Binds the live hosting service and a free stage hosting service to a new site; the host issues an SSH deploy key on each account and the plugin hands it straight to innovayse-sites. |
-| `site.get` / `site.versions` / `site.credits` | The site (no host, user, key, site id or owner), its versions, the client's credits. |
-| `site.publish` | Publishes the version live on stage to prod (client button only; `plugin-strict`, `PlaceNewOrders`). |
-| `chat.send` / `chat.history` / `chat.reset` | Streams an AI turn into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; starts a new conversation. |
-| `dashboard.credits`, `admin.overview`, `admin.service` | Dashboard card, admin overview (keys only as "configured"), admin service panel. |
+| `POST /services/{serviceId}/site` | Binds the live hosting service and a free stage hosting service to a new site; the host issues an SSH deploy key on each account and the plugin hands it straight to innovayse-sites. |
+| `GET /services/{serviceId}/site`, `…/site/versions` (`?page=`), `…/site/credits` | The site (no host, user, key, site id or owner), its versions, the client's credits. |
+| `POST /services/{serviceId}/site/publish` | Publishes the version live on stage to prod (client button only; `strict` rate limit, `PlaceNewOrders`). |
+| `POST` / `GET /services/{serviceId}/site/chat`, `POST …/site/chat/reset` | Streams an AI turn into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; starts a new conversation. |
+| `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}` | Dashboard card, admin overview (keys only as "configured"; its connection line is the status check in the admin's language), admin service panel. |
+| Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. |
+
+Routes are declared in `plugin.json` under `api.client` and `api.admin` (SDK 2.x endpoint contract). The host matches a
+request by area, method and template and hands the declared template back in `PluginCall.Route`; the plugin dispatches on
+that triple (`Endpoints/RouteTemplates.cs`). A body is read only when sent as `application/json` and at most 64 KB. A
+problem answers a snake_case code (the sentence key: `site.notFound` is `site_not_found`) and the sentence in the
+caller's language as its detail. The views in `package/views` still name routes by the old ids; how a view names a 2.x
+route belongs to innovayse/hostpanel#643/#644 and is not in the SDK yet.
+
+**Not working end to end yet.** hostpanel PR 791 (`upstream/feat/639-plugin-routes`, the 2.x host routes) still wires
+`UnavailablePluginCallServices`: `IPluginHostApi.ListServicesAsync` throws, so every client route (all of them read the
+caller's services) fails on that host until innovayse/hostpanel#642 lands. Admin calls on PR 791 carry no client
+(`ClientRef` null, a plugin-wide store, a host bound to no client), so the admin service panel cannot find the service's
+owner or the records kept in that client's store: it needs the host to bind an admin service call to the service's client.
 
 The owner of a hostpanel client is `{ownerPrefix}:{first 40 hex of SHA-256(ClientRef)}`, where `ClientRef` is the host's
 plugin-scoped reference to the client: the same in fulfilment contexts and endpoint calls.
@@ -63,12 +77,12 @@ three; the plugin explains what is missing when one is.
 
 ## Build, sign and package
 
-The plugin compiles against the hostpanel SDK commit pinned in `sdk.lock` (1.5: fulfilment `ClientRef` and plugin SSH
-access). `scripts/fetch-sdk.sh` checks it out into `.sdk` and refuses any other commit; while that commit is not on the
-public SDK repository, point `SDK_SOURCE` at a local clone.
+The plugin references the hostpanel SDK as the NuGet package `Innovayse.SDK`, pinned in the project files like any
+other package (`ExcludeAssets="runtime"` in the plugin: the host loads its own SDK). It is on `2.1.0-preview.1`, the
+prerelease of 2.1.0 (the 2.x endpoint contract, fulfilment `ClientRef` (innovayse/hostpanel#757) and plugin SSH access
+(#758)); move to `2.1.0` once it is released.
 
 ```bash
-scripts/fetch-sdk.sh                       # SDK_SOURCE=/path/to/hostpanel-sdk-clone scripts/fetch-sdk.sh
 scripts/test.sh                            # all tests, in a throwaway SDK container
 PREVIEW_ORIGINS="https://*.sites.example.com" scripts/build-package.sh 1.0.0 /path/to/signing.pem
 ```

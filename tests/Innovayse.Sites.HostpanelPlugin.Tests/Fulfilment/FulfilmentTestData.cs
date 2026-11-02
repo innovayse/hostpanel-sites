@@ -1,3 +1,4 @@
+using Innovayse.SDK.Plugins.Enums;
 using Innovayse.SDK.Plugins.Fulfilment;
 using Innovayse.Sites.HostpanelPlugin.Fulfilment;
 using Innovayse.Sites.HostpanelPlugin.Owners;
@@ -17,21 +18,21 @@ public static class FulfilmentTestData
     public static string Owner => OwnerRef.FromClientRef("hp1", ClientRef);
 
     public static FulfilmentLine CreditsLine(decimal amount = 10m, int quantity = 1) =>
-        new(6, "isites.credits", "{\"credits\":100}", quantity, amount, "USD", "monthly");
+        new(6, "isites.credits", "{\"credits\":100}", quantity, amount, "USD", PluginBillingCycle.Monthly);
 
-    public static FulfilmentLine HostingLine(decimal amount = 5m) => new(4, "isites.prod", null, 1, amount, "USD", "monthly");
+    public static FulfilmentLine HostingLine(decimal amount = 5m) => new(4, "isites.prod", null, 1, amount, "USD", PluginBillingCycle.Monthly);
 
     public static InvoicePaidContext Paid(params FulfilmentLine[] lines) =>
-        new(7, 42, null, lines, "tx-1", DateTimeOffset.UnixEpoch) { ClientRef = ClientRef };
+        new(7, 42, ClientRef, null, lines, "tx-1", DateTimeOffset.UnixEpoch);
 
     public static RefundAdviceContext Advice(decimal requested, params FulfilmentLine[] lines) =>
-        new(7, 42, null, lines, requested, "USD") { ClientRef = ClientRef };
+        new(7, 42, ClientRef, null, lines, requested, "USD");
 
     public static InvoiceRefundedContext Refunded(decimal refunded, params FulfilmentLine[] lines) =>
-        new(7, 42, null, lines, refunded, "USD", "rf-1", DateTimeOffset.UnixEpoch) { ClientRef = ClientRef };
+        new(7, 42, ClientRef, null, lines, refunded, "USD", "rf-1", DateTimeOffset.UnixEpoch);
 
     public static SubscriptionLapsedContext Lapsed(params FulfilmentLine[] lines) =>
-        new(7, 42, null, lines, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch) { ClientRef = ClientRef };
+        new(7, 42, ClientRef, null, lines, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
 
     public static string Grant(decimal granted, decimal unspent) =>
         $"{{\"externalRef\":\"hp1-inv-7\",\"packageCode\":\"isites.credits\",\"granted\":{granted},\"spent\":{granted - unspent},\"unspent\":{unspent},\"refunded\":0,\"isRefunded\":false}}";

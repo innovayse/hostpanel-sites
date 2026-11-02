@@ -1,5 +1,6 @@
 using System.Reflection;
 using Innovayse.SDK.Plugins.Endpoints;
+using Innovayse.SDK.Plugins.Lifecycle;
 using Innovayse.Sites.HostpanelPlugin.Owners;
 using Innovayse.Sites.HostpanelPlugin.Settings;
 using Innovayse.Sites.HostpanelPlugin.Upstream;
@@ -43,22 +44,19 @@ internal sealed class AdminRoutes
         _logger = logger;
     }
 
-    /// <summary>The caller's AI credits and how many of its live services have a site.</summary>
+    /// <summary>The caller's AI credits and how many of its live services have a site; a client area call always has a client.</summary>
     /// <param name="call">The call.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The card.</returns>
     public async Task<PluginReply> DashboardAsync(PluginCall call, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(call);
-        if (call.Host is null || string.IsNullOrWhiteSpace(call.Caller.ClientRef))
-        {
-            return RouteContext.Ok(new { available = 0m, sites = 0 });
-        }
-
-        var credits = await _ai.GetCreditsAsync(OwnerRef.FromClientRef(_settings.OwnerPrefix, call.Caller.ClientRef), ct);
+        var clientRef = call.Caller.ClientRef
+            ?? throw new InvalidOperationException("The host sent a client area call without a client, which its contract forbids.");
+        var credits = await _ai.GetCreditsAsync(OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
         var links = new SiteLinks(call.Store, _logger);
         var sites = 0;
-        foreach (var service in (await call.Host.GetServicesAsync(ct)).Where(service => _settings.ProdProductIds.Contains(service.ProductId)))
+        foreach (var service in (await call.Host.ListServicesAsync(ct)).Where(service => _settings.ProdProductIds.Contains(service.ProductId)))
         {
             sites += await links.SiteAsync(service.Id, ct) is { State: SiteState.Ready } ? 1 : 0;
         }
@@ -68,15 +66,16 @@ internal sealed class AdminRoutes
 
     /// <summary>The admin overview.</summary>
     /// <param name="call">The call.</param>
-    /// <param name="status">The status line, already read.</param>
+    /// <param name="status">The connection check, already read in the call's language.</param>
     /// <returns>The overview.</returns>
-    public PluginReply Overview(PluginCall call, string status)
+    public PluginReply Overview(PluginCall call, PluginStatusReport status)
     {
         ArgumentNullException.ThrowIfNull(call);
+        ArgumentNullException.ThrowIfNull(status);
         var version = typeof(AdminRoutes).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
         return RouteContext.Ok(new
         {
-            connection = status,
+            connection = status.Detail,
             sitesApi = _settings.SitesApi.BaseUrl.ToString(),
             aiApi = _settings.AiApi.BaseUrl.ToString(),
             keys = Texts.Get("admin.keysConfigured", call.Language),

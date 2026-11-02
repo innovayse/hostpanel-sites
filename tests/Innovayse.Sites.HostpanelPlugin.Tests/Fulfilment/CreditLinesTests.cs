@@ -1,3 +1,4 @@
+using Innovayse.SDK.Plugins.Enums;
 using Innovayse.SDK.Plugins.Fulfilment;
 using Innovayse.Sites.HostpanelPlugin.Fulfilment;
 using Innovayse.Sites.HostpanelPlugin.Settings;
@@ -11,7 +12,7 @@ public sealed class CreditLinesTests
     private static PluginSettings Settings() => PluginSettings.Read(PluginSettingsTests.Config(PluginSettingsTests.Valid())).Settings!;
 
     private static FulfilmentLine Line(int productId, string? sku, string? metadata, int quantity, decimal amount) =>
-        new(productId, sku, metadata, quantity, amount, "USD", "monthly");
+        new(productId, sku, metadata, quantity, amount, "USD", PluginBillingCycle.Monthly);
 
     [Fact]
     public void A_line_counts_by_sku_in_any_case_or_by_product_id_and_carries_credits_times_quantity()

@@ -11,7 +11,7 @@ namespace Innovayse.Sites.HostpanelPlugin.Endpoints;
 
 /// <summary>
 /// The chat of a site: a message goes to innovayse-ai as the client's owner and the answer streams back event by event
-/// (nothing is buffered, and the caller's disconnect cancels the turn); the history and a new conversation.
+/// (nothing is buffered, and the caller's disconnect, which the host signals on the stream's enumerator, cancels the turn); the history and a new conversation.
 /// </summary>
 internal sealed class ChatRoutes
 {
@@ -47,16 +47,16 @@ internal sealed class ChatRoutes
     }
 
     /// <summary>
-    /// Sends a message. A refusal before the turn (no site, no credits, paused, suspended hosting) is a one-event stream
-    /// the chat block shows; the message is kept in the history first.
+    /// Sends a message. A refusal before the turn (no site, no credits, suspended hosting) is a one-event stream the chat
+    /// block shows. The turn itself, from keeping the message to the last event, runs only while the host reads the stream.
     /// </summary>
     /// <param name="route">The route context.</param>
-    /// <param name="ct">The request's cancellation token, which also ends the turn.</param>
+    /// <param name="ct">The request's cancellation token, for the checks before the stream; the host ends the stream itself.</param>
     /// <returns>The stream, or 400 for a missing or too long message.</returns>
     public async Task<PluginReply> SendAsync(RouteContext route, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(route);
-        var body = await route.BodyAsync(ct);
+        var body = route.Body();
         var message = body is { } json && json.TryGetProperty("message", out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()!.Trim()
             : string.Empty;
@@ -81,35 +81,7 @@ internal sealed class ChatRoutes
             return One(Texts.Get("chat.orderCredits", route.Language, _settings.OrderUrl?.ToString() ?? string.Empty));
         }
 
-        await route.Links.AppendChatAsync(route.ServiceId, "user", message, ct);
-        var conversation = await route.Links.ConversationAsync(route.ServiceId, ct);
-        var turn = await _ai.StartChatAsync(new ChatRequest(route.Owner, site.Id, conversation, message, route.Language), ct);
-        if (turn.Failure is { Code: "CONVERSATION_NOT_FOUND" } && conversation is not null)
-        {
-            await route.Links.ForgetConversationAsync(route.ServiceId, ct);
-            turn = await _ai.StartChatAsync(new ChatRequest(route.Owner, site.Id, null, message, route.Language), ct);
-        }
-
-        if (turn.Failure is { } failure)
-        {
-            if (ChatEventMapper.IsAdminSide(failure.Code))
-            {
-                _logger.LogError("The AI refused a turn of service {ServiceId} because of a configuration problem: {Code}", route.ServiceId, failure.Code);
-            }
-            else
-            {
-                _logger.LogInformation("The AI refused a turn of service {ServiceId}: {Code}", route.ServiceId, failure.Code);
-            }
-            var text = ChatEventMapper.ErrorText(failure.Code, route.Language);
-            if (failure.Code == "BUDGET_EXCEEDED" && _settings.OrderUrl is { } order)
-            {
-                text = $"{text} {order}";
-            }
-
-            return One(text);
-        }
-
-        return new PluginStreamReply(StreamAsync(route, turn.Frames!, _sites.Url(site.Stage), ct));
+        return PluginReply.Stream(TurnAsync(route, site, message, CancellationToken.None));
     }
 
     /// <summary>The kept chat history.</summary>
@@ -133,10 +105,45 @@ internal sealed class ChatRoutes
         return RouteContext.Ok(new { message = Texts.Get("chat.reset", route.Language) });
     }
 
+    /// <summary>Starts a turn; innovayse-ai out of reach is a refusal like any other, shown in the stream.</summary>
+    /// <param name="request">The turn.</param>
+    /// <param name="ct">The stream's cancellation token.</param>
+    /// <returns>The turn.</returns>
+    private async Task<ChatTurn> StartAsync(ChatRequest request, CancellationToken ct)
+    {
+        try
+        {
+            return await _ai.StartChatAsync(request, ct);
+        }
+        catch (UpstreamException ex)
+        {
+            return new ChatTurn(null, new ChatFailure(ex.Code, ex.Status, ex.Message));
+        }
+    }
+
+    /// <summary>The sentence for a turn the AI refused, logged by whose side the problem is on.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="failure">The refusal.</param>
+    /// <returns>The sentence.</returns>
+    private string RefusalText(RouteContext route, ChatFailure failure)
+    {
+        if (ChatEventMapper.IsAdminSide(failure.Code))
+        {
+            _logger.LogError("The AI refused a turn of service {ServiceId} because of a configuration problem: {Code}", route.ServiceId, failure.Code);
+        }
+        else
+        {
+            _logger.LogInformation("The AI refused a turn of service {ServiceId}: {Code}", route.ServiceId, failure.Code);
+        }
+
+        var text = ChatEventMapper.ErrorText(failure.Code, route.Language);
+        return failure.Code == "BUDGET_EXCEEDED" && _settings.OrderUrl is { } order ? $"{text} {order}" : text;
+    }
+
     /// <summary>A stream of one error event, which the chat block shows.</summary>
     /// <param name="text">The sentence.</param>
     /// <returns>The reply.</returns>
-    private static PluginStreamReply One(string text) => new(OneAsync(text));
+    private static PluginReply One(string text) => PluginReply.Stream(OneAsync(text));
 
     /// <summary>Yields one error event.</summary>
     /// <param name="text">The sentence.</param>
@@ -148,20 +155,38 @@ internal sealed class ChatRoutes
     }
 
     /// <summary>
-    /// Maps the AI's events as they arrive, keeps the conversation and, at the end, the answer. A turn whose
+    /// The turn, started when the host first reads the stream: keeps the message, asks innovayse-ai as the owner (a
+    /// conversation it no longer knows is forgotten and the turn asked again without it), and maps the AI's events as
+    /// they arrive, keeping the conversation and, at the end, the answer. A refusal is one error event. A turn whose
     /// <c>deploy_stage</c> step worked offers the stage address as a <c>link</c> just before it ends.
     /// </summary>
     /// <param name="route">The route context.</param>
-    /// <param name="frames">The AI's events.</param>
-    /// <param name="stageUrl">The site's stage address, or null when it has none.</param>
-    /// <param name="ct">The request's cancellation token.</param>
+    /// <param name="site">The site.</param>
+    /// <param name="message">The message.</param>
+    /// <param name="ct">The token the host enumerates the stream with; it ends the turn when the caller leaves.</param>
     /// <returns>The chat block's events.</returns>
-    private async IAsyncEnumerable<PluginEvent> StreamAsync(RouteContext route, IAsyncEnumerable<SseFrame> frames, string? stageUrl, [EnumeratorCancellation] CancellationToken ct)
+    private async IAsyncEnumerable<PluginEvent> TurnAsync(RouteContext route, SiteInfo site, string message, [EnumeratorCancellation] CancellationToken ct)
     {
+        await route.Links.AppendChatAsync(route.ServiceId, "user", message, ct);
+        var conversation = await route.Links.ConversationAsync(route.ServiceId, ct);
+        var turn = await StartAsync(new ChatRequest(route.Owner, site.Id, conversation, message, route.Language), ct);
+        if (turn.Failure is { Code: "CONVERSATION_NOT_FOUND" } && conversation is not null)
+        {
+            await route.Links.ForgetConversationAsync(route.ServiceId, ct);
+            turn = await StartAsync(new ChatRequest(route.Owner, site.Id, null, message, route.Language), ct);
+        }
+
+        if (turn.Failure is { } failure)
+        {
+            yield return ChatEventMapper.Event("error", RefusalText(route, failure));
+            yield break;
+        }
+
+        var stageUrl = _sites.Url(site.Stage);
         var answer = new StringBuilder();
         var lastTool = (string?)null;
         var staged = false;
-        await foreach (var frame in frames.WithCancellation(ct))
+        await foreach (var frame in turn.Frames!.WithCancellation(ct))
         {
             var step = ChatEventMapper.Map(frame, route.Language);
             if (ChatEventMapper.ToolOf(frame) is { } tool)
@@ -175,12 +200,12 @@ internal sealed class ChatRoutes
 
             if (step.IsDone && staged && stageUrl is not null)
             {
-                yield return new PluginEvent("link", JsonSerializer.SerializeToElement(new { text = Texts.Get("chat.openPreview", route.Language), url = stageUrl }));
+                yield return PluginEvent.FromJson(new { text = Texts.Get("chat.openPreview", route.Language), url = stageUrl }, "link");
             }
 
-            if (step.ConversationId is { } conversation)
+            if (step.ConversationId is { } started)
             {
-                await route.Links.SaveConversationAsync(route.ServiceId, conversation, ct);
+                await route.Links.SaveConversationAsync(route.ServiceId, started, ct);
             }
 
             if (step.ForgetConversation)

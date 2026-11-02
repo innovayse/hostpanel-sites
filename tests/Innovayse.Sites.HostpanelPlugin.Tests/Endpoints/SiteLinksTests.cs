@@ -30,8 +30,8 @@ public sealed class SiteLinksTests
     public async Task A_malformed_record_is_treated_as_missing()
     {
         var (links, store) = Create();
-        store.Values["site:10"] = JsonDocument.Parse("{\"siteId\":\"not-a-guid\"}").RootElement;
-        store.Values["conv:10"] = JsonDocument.Parse("[1,2]").RootElement;
+        store.Values["site:10"] = "{\"siteId\":\"not-a-guid\"}";
+        store.Values["conv:10"] = "[1,2]";
 
         (await links.SiteAsync(10, CancellationToken.None)).Should().BeNull();
         (await links.ConversationAsync(10, CancellationToken.None)).Should().BeNull();

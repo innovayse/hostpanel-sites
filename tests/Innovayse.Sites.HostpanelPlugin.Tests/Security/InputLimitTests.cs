@@ -7,16 +7,28 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Security;
 /// <summary>Bodies over 64 KB, and route values that are not positive integers, never reach an upstream.</summary>
 public sealed class InputLimitTests
 {
+    public static TheoryData<HostRoute> BodyRoutes => new() { Routes.SiteCreate, Routes.ChatSend };
+
     [Theory]
-    [InlineData(RouteIds.SiteCreate)]
-    [InlineData(RouteIds.ChatSend)]
-    public async Task A_body_over_64_KB_is_refused(string route)
+    [MemberData(nameof(BodyRoutes))]
+    public async Task A_body_over_64_KB_is_refused(HostRoute route)
     {
         var world = new Calls();
 
         var reply = await world.ClientAsync(route, $"{{\"message\":\"{new string('a', 70_000)}\",\"name\":\"x\",\"slug\":\"abc\"}}");
 
         Calls.Problem(reply, HttpStatusCode.BadRequest);
+        world.Http.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(BodyRoutes))]
+    public async Task A_body_not_sent_as_json_is_refused(HostRoute route)
+    {
+        var world = new Calls();
+        var call = world.Call(route, new { message = "Hi", name = "Bakery", slug = "bakery" }, "10", contentType: "text/plain");
+
+        Calls.Problem(await world.Plugin().HandleAsync(call, CancellationToken.None), HttpStatusCode.BadRequest);
         world.Http.Requests.Should().BeEmpty();
     }
 
@@ -30,7 +42,7 @@ public sealed class InputLimitTests
     {
         var world = new Calls();
 
-        Calls.Problem(await world.ClientAsync(RouteIds.SiteGet, serviceId: serviceId), HttpStatusCode.NotFound);
+        Calls.Problem(await world.ClientAsync(Routes.SiteGet, serviceId: serviceId), HttpStatusCode.NotFound);
         world.Http.Requests.Should().BeEmpty();
     }
 
@@ -39,6 +51,6 @@ public sealed class InputLimitTests
     {
         var world = new Calls { ClientRef = string.Empty };
 
-        Calls.Problem(await world.ClientAsync(RouteIds.SiteGet), HttpStatusCode.NotFound);
+        Calls.Problem(await world.ClientAsync(Routes.SiteGet), HttpStatusCode.NotFound);
     }
 }
