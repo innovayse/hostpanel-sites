@@ -14,6 +14,9 @@ namespace Innovayse.Sites.HostpanelPlugin.Endpoints;
 /// </summary>
 internal sealed class AdminRoutes
 {
+    /// <summary>The panel's status when the host bound no client to the admin call.</summary>
+    public const string UnboundStatus = "unbound";
+
     /// <summary>The settings.</summary>
     private readonly PluginSettings _settings;
 
@@ -50,7 +53,6 @@ internal sealed class AdminRoutes
     /// <returns>The card.</returns>
     public async Task<PluginReply> DashboardAsync(PluginCall call, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(call);
         var clientRef = call.Caller.ClientRef
             ?? throw new InvalidOperationException("The host sent a client area call without a client, which its contract forbids.");
         var credits = await _ai.GetCreditsAsync(OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
@@ -70,8 +72,6 @@ internal sealed class AdminRoutes
     /// <returns>The overview.</returns>
     public PluginReply Overview(PluginCall call, PluginStatusReport status)
     {
-        ArgumentNullException.ThrowIfNull(call);
-        ArgumentNullException.ThrowIfNull(status);
         var version = typeof(AdminRoutes).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
         return RouteContext.Ok(new
         {
@@ -84,13 +84,29 @@ internal sealed class AdminRoutes
         });
     }
 
+    /// <summary>
+    /// The admin service panel when the host binds no client to the call, which is every admin call today: the plugin cannot
+    /// verify whose service it is nor read that client's records, so it shows an explicit notice and no site rather than
+    /// guessing or answering "not found".
+    /// </summary>
+    /// <param name="call">The admin call, without a client.</param>
+    /// <returns><c>status: unbound</c>, the notice in the caller's language and no versions.</returns>
+    public PluginReply UnboundService(PluginCall call)
+    {
+        return RouteContext.Ok(new
+        {
+            status = UnboundStatus,
+            notice = Texts.Get("admin.serviceUnbound", call.Language),
+            versions = Array.Empty<object>(),
+        });
+    }
+
     /// <summary>The site of one service, for its admin panel.</summary>
     /// <param name="route">The route context, bound by the host to the service's client.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The site's status, domain and latest versions, or <c>status: none</c>.</returns>
     public async Task<PluginReply> ServiceAsync(RouteContext route, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(route);
         var (site, problem) = await _siteRoutes.SiteAsync(route, ct);
         if (problem is not null || site is null)
         {

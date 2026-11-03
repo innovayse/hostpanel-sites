@@ -24,8 +24,10 @@ public sealed class Calls
     /// <summary>The site innovayse-sites creates.</summary>
     public static readonly Guid SiteId = Guid.Parse("0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d");
 
+    /// <summary>The host API of a client call: the live, stage and credits services of this client.</summary>
     public FakeHostApi Host { get; } = new FakeHostApi().With(Prod, 4, domain: "bakery.example.test").With(Stage, 5, domain: "stage-bakery.example.test").With(12, 6);
 
+    /// <summary>The client-scoped store a client call gets.</summary>
     public FakeStore Store { get; } = new();
 
     /// <summary>The plugin-wide store an admin call gets: the host binds no client to it.</summary>
@@ -34,14 +36,19 @@ public sealed class Calls
     /// <summary>The host API of an admin call: bound to no client, so it lists nothing.</summary>
     public FakeHostApi AdminHost { get; } = new();
 
+    /// <summary>The fake upstreams, innovayse-sites and innovayse-ai.</summary>
     public FakeHttp Http { get; } = new();
 
+    /// <summary>Every line the plugin logged, for leak checks.</summary>
     public CapturingLogger Logs { get; } = new();
 
+    /// <summary>The plugin's settings as configuration keys and values; a test may change them before building the plugin.</summary>
     public Dictionary<string, string?> Settings { get; } = PluginSettingsTests.Valid();
 
+    /// <summary>The plugin-scoped client reference the host binds to a client call; empty means no client.</summary>
     public string ClientRef { get; set; } = FulfilmentTestData.ClientRef;
 
+    /// <summary>This client's owner reference, as the plugin derives it from the client reference.</summary>
     public string Owner => FulfilmentTestData.Owner;
 
     /// <summary>The site as innovayse-sites answers it.</summary>
@@ -142,17 +149,27 @@ public sealed class Calls
 /// <summary>A logger that keeps every line it was given, formatted, for leak checks.</summary>
 public sealed class CapturingLogger
 {
+    /// <summary>Every formatted line logged, with its exception, in order.</summary>
     public List<string> Lines { get; } = [];
 
+    /// <summary>A logger for one category that writes into this capture.</summary>
+    /// <typeparam name="T">The category the logger is for.</typeparam>
+    /// <returns>The logger.</returns>
     public ILogger<T> For<T>() => new Logger<T>(this);
 
+    /// <summary>A logger for one category that writes every formatted line into its capture.</summary>
+    /// <typeparam name="T">The category the logger is for.</typeparam>
+    /// <param name="owner">The capture every line is added to.</param>
     private sealed class Logger<T>(CapturingLogger owner) : ILogger<T>
     {
+        /// <inheritdoc />
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
 
+        /// <inheritdoc />
         public bool IsEnabled(LogLevel logLevel) => true;
 
+        /// <inheritdoc />
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             owner.Lines.Add($"{formatter(state, exception)} {exception}");

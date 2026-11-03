@@ -9,10 +9,14 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Settings;
 /// </summary>
 public sealed class PluginSettingsTests
 {
+    /// <summary>The test innovayse-sites API key.</summary>
     public const string SitesKey = "sk-SITES-SECRET";
 
+    /// <summary>The test innovayse-ai service key.</summary>
     public const string AiKey = "sk-AI-SECRET";
 
+    /// <summary>A complete, valid set of plugin settings.</summary>
+    /// <returns>Configuration keys and values; a fresh copy each call.</returns>
     public static Dictionary<string, string?> Valid() => new()
     {
         ["integration:innovayse-sites:sitesApiBaseUrl"] = "http://sites-api:8080",
@@ -30,8 +34,12 @@ public sealed class PluginSettingsTests
         ["integration:innovayse-sites:upstreamTimeoutSeconds"] = "15",
     };
 
+    /// <summary>Configuration over the given values, as the host hands it to the plugin.</summary>
+    /// <param name="values">Configuration keys and values; a null value is an unset key.</param>
+    /// <returns>The configuration.</returns>
     public static IConfiguration Config(Dictionary<string, string?> values) => new ConfigurationBuilder().AddInMemoryCollection(values).Build();
 
+    /// <summary>Reads every setting.</summary>
     [Fact]
     public void Reads_every_setting()
     {
@@ -50,12 +58,15 @@ public sealed class PluginSettingsTests
         settings.Nameservers.Should().Equal("ns1.example.test", "ns2.example.test");
     }
 
+    /// <summary>Reads the bound products.</summary>
     [Fact]
     public void Reads_the_bound_products()
     {
         PluginSettings.Read(Config(Valid())).Settings!.BoundProductIds.Should().BeEquivalentTo([4, 5, 7]);
     }
 
+    /// <summary>Bound products must be ids covering every live and stage product.</summary>
+    /// <param name="value">The bound-products setting under test, or null for unset.</param>
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -70,6 +81,7 @@ public sealed class PluginSettingsTests
         PluginSettings.Read(Config(values)).InvalidField.Should().Be("bound_products");
     }
 
+    /// <summary>Optional settings have their defaults.</summary>
     [Fact]
     public void Optional_settings_have_their_defaults()
     {
@@ -88,6 +100,9 @@ public sealed class PluginSettingsTests
         settings.SitesApi.Timeout.Should().Be(TimeSpan.FromSeconds(20));
     }
 
+    /// <summary>A bad value is invalid by field name never by value.</summary>
+    /// <param name="field">The setting's field name.</param>
+    /// <param name="value">The bad value, or null for unset.</param>
     [Theory]
     [InlineData("sitesApiBaseUrl", "not a url")]
     [InlineData("sitesApiBaseUrl", "ftp://sites-api")]
@@ -123,6 +138,7 @@ public sealed class PluginSettingsTests
         }
     }
 
+    /// <summary>Https anywhere and plain HTTP to container names and local hosts are accepted.</summary>
     [Fact]
     public void Https_anywhere_and_plain_http_to_container_names_and_local_hosts_are_accepted()
     {
@@ -135,6 +151,7 @@ public sealed class PluginSettingsTests
         }
     }
 
+    /// <summary>Nothing printed carries a key.</summary>
     [Fact]
     public void Nothing_printed_carries_a_key()
     {

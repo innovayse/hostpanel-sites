@@ -65,7 +65,11 @@ internal static class OwnerRef
             throw new ArgumentException("The owner prefix must be 1 to 16 lowercase letters or digits.", nameof(prefix));
         }
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(clientRef);
+        if (string.IsNullOrWhiteSpace(clientRef))
+        {
+            throw new ArgumentException("The client reference must not be blank: every client would share one owner.", nameof(clientRef));
+        }
+
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(clientRef)));
         return $"{prefix}:{hash[..HashLength]}";
     }

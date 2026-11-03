@@ -9,17 +9,23 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Upstream;
 /// <summary><see cref="AiSitesApi"/>: the innovayse-ai <c>/internal/sites</c> calls and the chat stream reader.</summary>
 public sealed class AiSitesApiTests
 {
+    /// <summary>The innovayse-ai service key the client sends.</summary>
     private const string Key = "sk-AI-SECRET";
 
+    /// <summary>A credit grant as innovayse-ai answers it, JSON.</summary>
     private const string GrantJson =
         "{\"externalRef\":\"hp1-inv-7\",\"packageCode\":\"isites.credits\",\"granted\":100,\"spent\":30,\"unspent\":70,\"refunded\":0,\"isRefunded\":false,\"expired\":0}";
 
+    /// <summary>The innovayse-ai client over a fake upstream.</summary>
+    /// <param name="timeout">The upstream timeout, or null for the default.</param>
+    /// <returns>The client and the upstream it calls.</returns>
     private static (AiSitesApi Api, FakeHttp Http) Create(TimeSpan? timeout = null)
     {
         var http = new FakeHttp();
         return (new AiSitesApi(http, new UpstreamEndpoint(new Uri("http://ai-api:8080"), Key, timeout ?? TimeSpan.FromSeconds(20))), http);
     }
 
+    /// <summary>Credit calls send the service key and normalised owners on the documented routes.</summary>
     [Fact]
     public async Task Credit_calls_send_the_service_key_and_normalised_owners_on_the_documented_routes()
     {
@@ -56,6 +62,7 @@ public sealed class AiSitesApiTests
         JsonDocument.Parse(http.Requests[2].Body).RootElement.GetProperty("refundedCredits").GetDecimal().Should().Be(40);
     }
 
+    /// <summary>An unknown grant reads as null.</summary>
     [Fact]
     public async Task An_unknown_grant_reads_as_null()
     {
@@ -65,6 +72,7 @@ public sealed class AiSitesApiTests
         (await api.GetGrantAsync("hp1:abc", "hp1-inv-1", CancellationToken.None)).Should().BeNull();
     }
 
+    /// <summary>A grant conflict is an UpstreamException with its code.</summary>
     [Fact]
     public async Task A_grant_conflict_is_an_UpstreamException_with_its_code()
     {
@@ -76,6 +84,7 @@ public sealed class AiSitesApiTests
         thrown.Code.Should().Be("CREDIT_GRANT_CONFLICT");
     }
 
+    /// <summary>Chat reads frames split across reads ignores comments and needs no timeout.</summary>
     [Fact]
     public async Task Chat_reads_frames_split_across_reads_ignores_comments_and_needs_no_timeout()
     {
@@ -105,6 +114,9 @@ public sealed class AiSitesApiTests
         body.GetProperty("locale").GetString().Should().Be("en");
     }
 
+    /// <summary>A refusal before the stream is a typed failure.</summary>
+    /// <param name="status">The HTTP status the upstream answers with.</param>
+    /// <param name="code">The error type innovayse-ai answers with.</param>
     [Theory]
     [InlineData(HttpStatusCode.PaymentRequired, "BUDGET_EXCEEDED")]
     [InlineData(HttpStatusCode.PaymentRequired, "SITES_OWNER_PAUSED")]
@@ -124,6 +136,7 @@ public sealed class AiSitesApiTests
         turn.Failure.Message.Should().NotContain(Key);
     }
 
+    /// <summary>Cancelling the caller cancels the upstream request.</summary>
     [Fact]
     public async Task Cancelling_the_caller_cancels_the_upstream_request()
     {
@@ -145,10 +158,14 @@ public sealed class AiSitesApiTests
     }
 
     /// <summary>A stream that hands out at most a few bytes per read, so frames arrive split.</summary>
+    /// <param name="data">The whole body the stream hands out.</param>
+    /// <param name="chunk">The most bytes one read returns.</param>
     private sealed class TrickleStream(byte[] data, int chunk) : MemoryStream(data)
     {
+        /// <inheritdoc />
         public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(count, chunk));
 
+        /// <inheritdoc />
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
             base.ReadAsync(buffer[..Math.Min(buffer.Length, chunk)], cancellationToken);
     }

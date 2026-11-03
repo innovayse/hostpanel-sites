@@ -12,13 +12,22 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests;
 /// </summary>
 public sealed class SitesPluginStatusTests
 {
+    /// <summary>The plugin over a fake upstream.</summary>
+    /// <param name="http">The fake upstreams the plugin calls.</param>
+    /// <param name="values">The settings, or null for the valid ones.</param>
+    /// <returns>The plugin.</returns>
     private static SitesPlugin Plugin(FakeHttp http, Dictionary<string, string?>? values = null) =>
         new(PluginSettingsTests.Config(values ?? PluginSettingsTests.Valid()), http, NullLogger<SitesPlugin>.Instance, TimeProvider.System);
 
+    /// <summary>Both services answering and taking their keys.</summary>
+    /// <returns>The scripted upstream.</returns>
     private static FakeHttp Healthy() => new FakeHttp()
         .On(HttpMethod.Get, "/api/v1/access/whoami", HttpStatusCode.OK, "{}")
         .On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, "{\"balance\":0,\"held\":0,\"available\":0,\"paused\":false}");
 
+    /// <summary>Both services answering is healthy in the overviews language.</summary>
+    /// <param name="language">The caller's language code the sentence is written in.</param>
+    /// <param name="text">A fragment the status text must contain.</param>
     [Theory]
     [InlineData("en", "Connected")]
     [InlineData("ru", "Подключено")]
@@ -31,6 +40,7 @@ public sealed class SitesPluginStatusTests
         report.Detail.Should().Contain(text);
     }
 
+    /// <summary>Invalid settings are an error naming the field and call nothing.</summary>
     [Fact]
     public async Task Invalid_settings_are_an_error_naming_the_field_and_call_nothing()
     {
@@ -45,6 +55,10 @@ public sealed class SitesPluginStatusTests
         http.Requests.Should().BeEmpty();
     }
 
+    /// <summary>A refused key is unavailable naming the service.</summary>
+    /// <param name="status">The HTTP status the upstream answers with.</param>
+    /// <param name="path">The route of the service that refuses the key.</param>
+    /// <param name="service">The service the report must name.</param>
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "/api/v1/access/whoami", "innovayse-sites")]
     [InlineData(HttpStatusCode.Forbidden, "/internal/sites/credits/", "innovayse-ai")]
@@ -58,6 +72,7 @@ public sealed class SitesPluginStatusTests
         report.Detail.Should().Contain(service).And.NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
     }
 
+    /// <summary>A service that does not answer is degraded.</summary>
     [Fact]
     public async Task A_service_that_does_not_answer_is_degraded()
     {
@@ -75,6 +90,7 @@ public sealed class SitesPluginStatusTests
         report.Detail.Should().Contain("innovayse-sites");
     }
 
+    /// <summary>The hosts status line is the english check.</summary>
     [Fact]
     public async Task The_hosts_status_line_is_the_english_check()
     {

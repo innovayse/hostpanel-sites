@@ -16,14 +16,20 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Security;
 /// </summary>
 public sealed class NoSecretLeakTests
 {
+    /// <summary>What must never reach a client: keys, private keys, the owner, the site id, upstream accounts, names and paths.</summary>
     private static readonly string[] Secrets =
     [
         PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, "PRIVATE KEY", "FAKEKEY", FulfilmentTestData.Owner,
         Calls.SiteId.ToString(), "u10", "u13", "sites-api", "ai-api", "/srv/secret",
     ];
 
+    /// <summary>The upstream failures each test is run against.</summary>
+    /// <returns>The failure names.</returns>
     public static TheoryData<string> Failures() => new() { "401", "500-echo", "timeout", "malformed", "sse-error" };
 
+    /// <summary>A client world whose upstreams fail in the named way, echoing secrets where they can.</summary>
+    /// <param name="failure">Which failure: <c>401</c>, <c>500-echo</c>, <c>timeout</c>, <c>malformed</c> or <c>sse-error</c>.</param>
+    /// <returns>The prepared world.</returns>
     private static Calls Hostile(string failure)
     {
         var world = new Calls();
@@ -48,12 +54,19 @@ public sealed class NoSecretLeakTests
         return world;
     }
 
+    /// <summary>An answer that arrives after the plugin's upstream timeout.</summary>
+    /// <param name="request">The request being answered.</param>
+    /// <param name="ct">Cancels the wait when the plugin gives up.</param>
+    /// <returns>An empty JSON 200, if it is ever reached.</returns>
     private static async Task<HttpResponseMessage> SlowAsync(SeenRequest request, CancellationToken ct)
     {
         await Task.Delay(TimeSpan.FromSeconds(5), ct);
         return FakeHttp.Json(HttpStatusCode.OK, "{}");
     }
 
+    /// <summary>An upstream 200 answer carrying an event stream.</summary>
+    /// <param name="payload">The raw SSE frames the stream holds.</param>
+    /// <returns>The response, typed <c>text/event-stream</c>.</returns>
     private static HttpResponseMessage Sse(string payload)
     {
         var content = new StringContent(payload);
@@ -61,6 +74,9 @@ public sealed class NoSecretLeakTests
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     }
 
+    /// <summary>Everything a reply shows a client, as text, streams read to the end.</summary>
+    /// <param name="reply">The plugin's reply.</param>
+    /// <returns>The reply's text.</returns>
     private static async Task<string> TextOfAsync(PluginReply reply)
     {
         switch (reply.Kind)
@@ -85,6 +101,10 @@ public sealed class NoSecretLeakTests
     /// <summary>What the plugin's own server-side records may hold (the site id) but never a key.</summary>
     private static readonly string[] Keys = [PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, "PRIVATE KEY", "FAKEKEY"];
 
+    /// <summary>Asserts a text holds none of the secrets.</summary>
+    /// <param name="text">What was shown, stored or logged.</param>
+    /// <param name="where">Names the place, for the failure message.</param>
+    /// <param name="secrets">The secrets to look for, or null for <see cref="Secrets"/>.</param>
     private static void ShouldNotLeak(string text, string where, string[]? secrets = null)
     {
         foreach (var secret in secrets ?? Secrets)
@@ -93,6 +113,8 @@ public sealed class NoSecretLeakTests
         }
     }
 
+    /// <summary>No route leaks whatever the upstream does.</summary>
+    /// <param name="failure">Which way the upstreams fail.</param>
     [Theory]
     [MemberData(nameof(Failures))]
     public async Task No_route_leaks_whatever_the_upstream_does(string failure)
@@ -114,6 +136,8 @@ public sealed class NoSecretLeakTests
         }
     }
 
+    /// <summary>No hook or status line leaks whatever the upstream does.</summary>
+    /// <param name="failure">Which way the upstreams fail.</param>
     [Theory]
     [MemberData(nameof(Failures))]
     public async Task No_hook_or_status_line_leaks_whatever_the_upstream_does(string failure)

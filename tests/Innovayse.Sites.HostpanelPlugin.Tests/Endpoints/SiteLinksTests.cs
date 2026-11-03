@@ -8,12 +8,15 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Endpoints;
 /// <summary><see cref="SiteLinks"/>: the plugin's records in the host store, per client.</summary>
 public sealed class SiteLinksTests
 {
+    /// <summary>Site links over an empty fake store.</summary>
+    /// <returns>The links and the store they write to.</returns>
     private static (SiteLinks Links, FakeStore Store) Create()
     {
         var store = new FakeStore();
         return (new SiteLinks(store, NullLogger.Instance), store);
     }
 
+    /// <summary>A site record round trips and an unknown one is null.</summary>
     [Fact]
     public async Task A_site_record_round_trips_and_an_unknown_one_is_null()
     {
@@ -26,6 +29,7 @@ public sealed class SiteLinksTests
         (await links.SiteAsync(11, CancellationToken.None)).Should().BeNull();
     }
 
+    /// <summary>A malformed record is treated as missing.</summary>
     [Fact]
     public async Task A_malformed_record_is_treated_as_missing()
     {
@@ -37,6 +41,7 @@ public sealed class SiteLinksTests
         (await links.ConversationAsync(10, CancellationToken.None)).Should().BeNull();
     }
 
+    /// <summary>Stage claims conversations and their reset round trip.</summary>
     [Fact]
     public async Task Stage_claims_conversations_and_their_reset_round_trip()
     {
@@ -54,6 +59,7 @@ public sealed class SiteLinksTests
         (await links.ChatAsync(10, CancellationToken.None)).Should().BeEmpty();
     }
 
+    /// <summary>The chat keeps the last 40 messages each cut to 4000 characters.</summary>
     [Fact]
     public async Task The_chat_keeps_the_last_40_messages_each_cut_to_4000_characters()
     {

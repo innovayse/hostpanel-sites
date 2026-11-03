@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Innovayse.SDK.Plugins.Enums;
 using Innovayse.Sites.HostpanelPlugin.Endpoints;
 using Innovayse.Sites.HostpanelPlugin.Tests.Fakes;
 using Innovayse.Sites.HostpanelPlugin.Tests.Settings;
@@ -10,6 +9,9 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Endpoints;
 /// <summary>The dashboard card, the admin overview and the admin service panel.</summary>
 public sealed class AdminRoutesTests
 {
+    /// <summary>A world whose client has the site on service 10, with innovayse-sites and innovayse-ai answering for it.</summary>
+    /// <param name="withSite">Whether the client's store already records the site of service 10.</param>
+    /// <returns>The world.</returns>
     private static Calls World(bool withSite = true)
     {
         var world = new Calls();
@@ -27,6 +29,8 @@ public sealed class AdminRoutesTests
         return world;
     }
 
+    /// <summary>The client's dashboard card shows their available credits and how many of their services have a site.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]
     public async Task The_dashboard_card_shows_the_clients_credits_and_sites()
     {
@@ -39,6 +43,8 @@ public sealed class AdminRoutesTests
         card.GetProperty("sites").GetInt32().Should().Be(1);
     }
 
+    /// <summary>The admin overview shows the connection, the products and the version, and never a key value.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]
     public async Task The_admin_overview_shows_connection_products_and_version_and_never_a_key()
     {
@@ -53,25 +59,41 @@ public sealed class AdminRoutesTests
         overview.GetRawText().Should().NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
     }
 
-    [Fact]
-    public async Task The_admin_service_panel_shows_the_site_of_the_verified_service_from_that_clients_store()
+    /// <summary>
+    /// Today's host binds no client to an admin call, so the service panel says so in the caller's language instead of
+    /// answering "not found", and shows no site even though the client's own store records one.
+    /// </summary>
+    /// <param name="language">The admin's language.</param>
+    /// <param name="notice">A fragment of the notice in that language.</param>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Theory]
+    [InlineData("en", "does not tell the plugin whose service")]
+    [InlineData("ru", "не сообщает плагину")]
+    [InlineData("hy", "չի հայտնում պլագինին")]
+    public async Task The_admin_service_panel_without_a_client_bound_by_the_host_answers_unbound_with_a_notice(string language, string notice)
     {
         var world = World();
 
-        var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(Routes.AdminService, null, "10"), CancellationToken.None));
+        var reply = await world.Plugin().HandleAsync(world.Call(Routes.AdminService, null, "10", language), CancellationToken.None);
 
-        panel.GetProperty("status").GetString().Should().Be("Active");
-        panel.GetProperty("domain").GetString().Should().Be("bakery.example.test");
-        panel.GetProperty("versions").EnumerateArray().Single().GetProperty("number").GetInt32().Should().Be(3);
+        var panel = Calls.Json(reply);
+        panel.GetProperty("status").GetString().Should().Be(AdminRoutes.UnboundStatus);
+        panel.GetProperty("notice").GetString().Should().Contain(notice);
+        panel.GetProperty("versions").EnumerateArray().Should().BeEmpty();
+        panel.TryGetProperty("domain", out _).Should().BeFalse();
     }
 
+    /// <summary>The unbound panel reads nothing: no upstream call and no store read can leak another client's site into it.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]
-    public async Task The_admin_service_panel_without_a_site_says_none()
+    public async Task The_unbound_admin_service_panel_calls_no_upstream_and_writes_no_store()
     {
-        var world = World(withSite: false);
+        var world = World();
+        var before = world.AdminStore.Dump();
 
-        var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(Routes.AdminService, null, "10"), CancellationToken.None));
+        await world.Plugin().HandleAsync(world.Call(Routes.AdminService, null, "10"), CancellationToken.None);
 
-        panel.GetProperty("status").GetString().Should().Be("none");
+        world.Http.Requests.Should().BeEmpty();
+        world.AdminStore.Dump().Should().Be(before);
     }
 }

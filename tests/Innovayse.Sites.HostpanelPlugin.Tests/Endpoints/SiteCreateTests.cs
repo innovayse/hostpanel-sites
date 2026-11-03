@@ -12,8 +12,11 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Endpoints;
 /// </summary>
 public sealed class SiteCreateTests
 {
+    /// <summary>A valid create body: the site's display name and slug.</summary>
     private static readonly object Body = new { name = "Bakery", slug = "bakery" };
 
+    /// <summary>A client world with a free stage account and an upstream that answers every create step.</summary>
+    /// <returns>The prepared world.</returns>
     private static Calls World()
     {
         var world = new Calls();
@@ -25,6 +28,7 @@ public sealed class SiteCreateTests
         return world;
     }
 
+    /// <summary>The happy path makes exactly these calls in order and stores ready.</summary>
     [Fact]
     public async Task The_happy_path_makes_exactly_these_calls_in_order_and_stores_ready()
     {
@@ -49,6 +53,7 @@ public sealed class SiteCreateTests
         world.Store.Json("stage-used:13").GetProperty("prodServiceId").GetInt32().Should().Be(10);
     }
 
+    /// <summary>A second create is refused without upstream calls.</summary>
     [Fact]
     public async Task A_second_create_is_refused_without_upstream_calls()
     {
@@ -64,6 +69,7 @@ public sealed class SiteCreateTests
         world.Host.Calls.Should().BeEmpty();
     }
 
+    /// <summary>Without a free stage account the client is told to order one.</summary>
     [Fact]
     public async Task Without_a_free_stage_account_the_client_is_told_to_order_one()
     {
@@ -76,6 +82,7 @@ public sealed class SiteCreateTests
         world.Http.Requests.Should().BeEmpty();
     }
 
+    /// <summary>A failure after the site exists revokes the key and a retry resumes without a second site.</summary>
     [Fact]
     public async Task A_failure_after_the_site_exists_revokes_the_key_and_a_retry_resumes_without_a_second_site()
     {
@@ -98,6 +105,9 @@ public sealed class SiteCreateTests
         world.Host.LiveKeys.Should().HaveCount(2);
     }
 
+    /// <summary>Upstream conflicts are sentences.</summary>
+    /// <param name="code">The error code the upstream answers with.</param>
+    /// <param name="word">A fragment the shown sentence must contain.</param>
     [Theory]
     [InlineData("SITE_SLUG_EXISTS", "taken")]
     [InlineData("HOSTING_TARGET_SHARED_CONFLICT", "already")]
@@ -112,6 +122,7 @@ public sealed class SiteCreateTests
         Calls.Problem(reply, HttpStatusCode.Conflict).Should().Contain(word);
     }
 
+    /// <summary>A host that refuses SSH access is a sentence and nothing dangles.</summary>
     [Fact]
     public async Task A_host_that_refuses_ssh_access_is_a_sentence_and_nothing_dangles()
     {
@@ -124,6 +135,8 @@ public sealed class SiteCreateTests
         world.Host.LiveKeys.Should().BeEmpty();
     }
 
+    /// <summary>A bad body is 400 without upstream calls.</summary>
+    /// <param name="body">The request body, as sent.</param>
     [Theory]
     [InlineData("{\"name\":\"\",\"slug\":\"bakery\"}")]
     [InlineData("{\"name\":\"Bakery\",\"slug\":\"Ba\"}")]
@@ -141,6 +154,7 @@ public sealed class SiteCreateTests
         world.Http.Requests.Should().BeEmpty();
     }
 
+    /// <summary>A suspended live service cannot create.</summary>
     [Fact]
     public async Task A_suspended_live_service_cannot_create()
     {
@@ -150,6 +164,7 @@ public sealed class SiteCreateTests
         Calls.Problem(await world.ClientAsync(Routes.SiteCreate, Body), HttpStatusCode.Conflict).Should().Contain("suspended");
     }
 
+    /// <summary>Private keys never appear in the reply the store or the logs.</summary>
     [Fact]
     public async Task Private_keys_never_appear_in_the_reply_the_store_or_the_logs()
     {

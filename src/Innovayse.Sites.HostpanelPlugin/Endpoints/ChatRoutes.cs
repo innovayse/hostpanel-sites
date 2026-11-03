@@ -55,7 +55,6 @@ internal sealed class ChatRoutes
     /// <returns>The stream, or 400 for a missing or too long message.</returns>
     public async Task<PluginReply> SendAsync(RouteContext route, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(route);
         var body = route.Body();
         var message = body is { } json && json.TryGetProperty("message", out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()!.Trim()
@@ -90,7 +89,6 @@ internal sealed class ChatRoutes
     /// <returns>The messages, oldest first.</returns>
     public async Task<PluginReply> HistoryAsync(RouteContext route, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(route);
         return RouteContext.Ok(await route.Links.ChatAsync(route.ServiceId, ct));
     }
 
@@ -100,7 +98,6 @@ internal sealed class ChatRoutes
     /// <returns>A sentence.</returns>
     public async Task<PluginReply> ResetAsync(RouteContext route, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(route);
         await route.Links.ResetChatAsync(route.ServiceId, ct);
         return RouteContext.Ok(new { message = Texts.Get("chat.reset", route.Language) });
     }

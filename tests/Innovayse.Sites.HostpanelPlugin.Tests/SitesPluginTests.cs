@@ -9,6 +9,7 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests;
 /// <summary>The entry point the host builds: one type for the fulfilment hooks, the endpoints and the status line.</summary>
 public sealed class SitesPluginTests
 {
+    /// <summary>Entry point implements the three contracts.</summary>
     [Fact]
     public void Entry_point_implements_the_three_contracts()
     {
@@ -22,6 +23,7 @@ public sealed class SitesPluginTests
             }));
     }
 
+    /// <summary>Entry point is named as the manifest names it.</summary>
     [Fact]
     public void Entry_point_is_named_as_the_manifest_names_it()
     {

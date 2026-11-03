@@ -9,6 +9,7 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Fulfilment;
 /// <summary>A lapsed AI credits renewal pauses the client's owner in innovayse-ai.</summary>
 public sealed class CreditFulfilmentLapseTests
 {
+    /// <summary>A lapsed credits renewal pauses the owner and a replay pauses again.</summary>
     [Fact]
     public async Task A_lapsed_credits_renewal_pauses_the_owner_and_a_replay_pauses_again()
     {
@@ -24,6 +25,7 @@ public sealed class CreditFulfilmentLapseTests
         body.GetProperty("externalRef").GetString().Should().Be("hp1-inv-7");
     }
 
+    /// <summary>A lapse without credits lines does nothing.</summary>
     [Fact]
     public async Task A_lapse_without_credits_lines_does_nothing()
     {
@@ -34,6 +36,7 @@ public sealed class CreditFulfilmentLapseTests
         http.Requests.Should().BeEmpty();
     }
 
+    /// <summary>A failure throws.</summary>
     [Fact]
     public async Task A_failure_throws()
     {

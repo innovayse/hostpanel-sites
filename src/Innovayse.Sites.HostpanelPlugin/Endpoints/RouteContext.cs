@@ -61,26 +61,25 @@ internal sealed class RouteContext
     /// <param name="logger">Logger.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The context, or the reply.</returns>
-    public static async Task<(RouteContext? Context, PluginReply? Reply)> ReadAsync(
+    public static async Task<RouteRead> ReadAsync(
         PluginCall call, PluginSettings settings, ILogger logger, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(call);
         if (!call.RouteValues.TryGetValue("serviceId", out var raw)
             || !int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var serviceId)
             || serviceId <= 0
             || string.IsNullOrWhiteSpace(call.Caller.ClientRef))
         {
-            return (null, Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
+            return RouteRead.Ended(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
         }
 
         var services = await new ServiceRoles(settings).ReadAsync(call.Host, serviceId, ct);
         if (services.Prod is null)
         {
-            return (null, Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
+            return RouteRead.Ended(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
         }
 
         var owner = OwnerRef.FromClientRef(settings.OwnerPrefix, call.Caller.ClientRef);
-        return (new RouteContext(call, serviceId, owner, new SiteLinks(call.Store, logger), services), null);
+        return RouteRead.Verified(new RouteContext(call, serviceId, owner, new SiteLinks(call.Store, logger), services));
     }
 
     /// <summary>

@@ -30,9 +30,6 @@ internal sealed record CreditLines(long Credits, decimal CreditAmount, decimal O
     /// </exception>
     public static CreditLines From(int invoiceId, IReadOnlyList<FulfilmentLine> lines, PluginSettings settings)
     {
-        ArgumentNullException.ThrowIfNull(lines);
-        ArgumentNullException.ThrowIfNull(settings);
-
         long credits = 0;
         decimal creditAmount = 0m, otherAmount = 0m;
         string? package = null;

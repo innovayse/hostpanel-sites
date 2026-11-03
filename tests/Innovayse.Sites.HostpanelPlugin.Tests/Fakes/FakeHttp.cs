@@ -20,6 +20,7 @@ public sealed record SeenRequest(HttpMethod Method, Uri Url, IReadOnlyDictionary
 /// </summary>
 public sealed class FakeHttp : HttpMessageHandler, IHttpClientFactory
 {
+    /// <summary>The scripted answers: method, path prefix and the answer to give; the latest match wins.</summary>
     private readonly List<(HttpMethod Method, string Path, Func<SeenRequest, CancellationToken, Task<HttpResponseMessage>> Answer)> _rules = [];
 
     /// <summary>Every request seen, in order.</summary>

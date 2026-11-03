@@ -11,8 +11,11 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Endpoints;
 /// </summary>
 public sealed class ServiceRolesTests
 {
+    /// <summary>The service role resolver over the valid test settings.</summary>
+    /// <returns>The resolver.</returns>
     private static ServiceRoles Roles() => new(FulfilmentTestData.Settings());
 
+    /// <summary>A live hosting service of the caller is found with its status.</summary>
     [Fact]
     public async Task A_live_hosting_service_of_the_caller_is_found_with_its_status()
     {
@@ -25,6 +28,8 @@ public sealed class ServiceRolesTests
         snapshot.HasActiveCredits.Should().BeTrue();
     }
 
+    /// <summary>A service that is not live hosting or not the callers is not found.</summary>
+    /// <param name="serviceId">The service id the route is called with.</param>
     [Theory]
     [InlineData(11)]
     [InlineData(12)]
@@ -36,6 +41,7 @@ public sealed class ServiceRolesTests
         (await Roles().ReadAsync(host, serviceId, CancellationToken.None)).Prod.Should().BeNull();
     }
 
+    /// <summary>A suspended live hosting service is found but not active.</summary>
     [Fact]
     public async Task A_suspended_live_hosting_service_is_found_but_not_active()
     {
@@ -47,6 +53,7 @@ public sealed class ServiceRolesTests
         snapshot.ProdIsActive.Should().BeFalse();
     }
 
+    /// <summary>The free stage is an active stage service no other live service uses.</summary>
     [Fact]
     public async Task The_free_stage_is_an_active_stage_service_no_other_live_service_uses()
     {
@@ -60,6 +67,7 @@ public sealed class ServiceRolesTests
         (await snapshot.FreeStageAsync(links, CancellationToken.None))!.Id.Should().Be(14);
     }
 
+    /// <summary>A stage already claimed by the same live service is its own.</summary>
     [Fact]
     public async Task A_stage_already_claimed_by_the_same_live_service_is_its_own()
     {
@@ -72,6 +80,7 @@ public sealed class ServiceRolesTests
         (await snapshot.FreeStageAsync(links, CancellationToken.None))!.Id.Should().Be(13);
     }
 
+    /// <summary>Without an active credits service there are no credits.</summary>
     [Fact]
     public async Task Without_an_active_credits_service_there_are_no_credits()
     {

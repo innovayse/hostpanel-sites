@@ -67,7 +67,6 @@ internal sealed record PluginSettings(
     /// <returns>The settings, or the first field at fault.</returns>
     public static SettingsRead Read(IConfiguration configuration)
     {
-        ArgumentNullException.ThrowIfNull(configuration);
         string? Value(string field) => configuration[$"integration:{PluginId}:{field}"]?.Trim();
         SettingsRead Invalid(string field) => new(null, field);
 

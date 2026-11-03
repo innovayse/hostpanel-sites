@@ -11,10 +11,13 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Fulfilment;
 /// <summary>A paid invoice with AI credits grants them to the client's owner, once per invoice, and resumes a paused owner.</summary>
 public sealed class CreditFulfilmentPaidTests
 {
+    /// <summary>An innovayse-ai that grants credits and resumes owners.</summary>
+    /// <returns>The scripted upstream.</returns>
     private static FakeHttp Ai() => new FakeHttp()
         .On(HttpMethod.Post, "/internal/sites/credits/grant", HttpStatusCode.OK, Grant(200, 200))
         .On(HttpMethod.Post, "/internal/sites/owners/resume", HttpStatusCode.NoContent);
 
+    /// <summary>An invoice without credits calls nothing.</summary>
     [Fact]
     public async Task An_invoice_without_credits_calls_nothing()
     {
@@ -25,6 +28,7 @@ public sealed class CreditFulfilmentPaidTests
         http.Requests.Should().BeEmpty();
     }
 
+    /// <summary>Credits are granted to the clients owner under the invoice then the owner is resumed.</summary>
     [Fact]
     public async Task Credits_are_granted_to_the_clients_owner_under_the_invoice_then_the_owner_is_resumed()
     {
@@ -43,6 +47,7 @@ public sealed class CreditFulfilmentPaidTests
         resume.GetProperty("externalRef").GetString().Should().Be("hp1-inv-7");
     }
 
+    /// <summary>A replay makes the same calls and succeeds.</summary>
     [Fact]
     public async Task A_replay_makes_the_same_calls_and_succeeds()
     {
@@ -56,6 +61,9 @@ public sealed class CreditFulfilmentPaidTests
         http.Requests[2].Body.Should().Be(http.Requests[0].Body);
     }
 
+    /// <summary>A conflict or a failure throws so the host retries and records it.</summary>
+    /// <param name="status">The HTTP status the upstream answers with.</param>
+    /// <param name="body">The upstream's error body, or null for none.</param>
     [Theory]
     [InlineData(HttpStatusCode.Conflict, "{\"type\":\"CREDIT_GRANT_CONFLICT\"}")]
     [InlineData(HttpStatusCode.InternalServerError, null)]
@@ -68,6 +76,7 @@ public sealed class CreditFulfilmentPaidTests
         await act.Should().ThrowAsync<UpstreamException>();
     }
 
+    /// <summary>A context without a client reference throws instead of granting to nobody.</summary>
     [Fact]
     public async Task A_context_without_a_client_reference_throws_instead_of_granting_to_nobody()
     {
@@ -80,6 +89,7 @@ public sealed class CreditFulfilmentPaidTests
         http.Requests.Should().BeEmpty();
     }
 
+    /// <summary>The entry point with invalid settings throws naming the field never silently done.</summary>
     [Fact]
     public async Task The_entry_point_with_invalid_settings_throws_naming_the_field_never_silently_done()
     {
@@ -94,6 +104,7 @@ public sealed class CreditFulfilmentPaidTests
         http.Requests.Should().BeEmpty();
     }
 
+    /// <summary>The entry point grants through the configured service.</summary>
     [Fact]
     public async Task The_entry_point_grants_through_the_configured_service()
     {

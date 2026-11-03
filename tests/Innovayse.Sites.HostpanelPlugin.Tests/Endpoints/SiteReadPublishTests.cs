@@ -9,12 +9,17 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Endpoints;
 /// <summary><c>site.get</c>, <c>site.versions</c>, <c>site.publish</c> and <c>site.credits</c>.</summary>
 public sealed class SiteReadPublishTests
 {
+    /// <summary>A page of versions as innovayse-sites answers it, JSON.</summary>
     private const string Versions = """
         {"items":[{"number":3,"message":"Bakery","status":"Built","releaseId":"r3","createdAt":"2026-10-31T10:00:00Z","commitSha":"abc"},
                   {"number":2,"message":"First","status":"Built","releaseId":"r2","createdAt":"2026-10-30T10:00:00Z","commitSha":"def"}],
          "pageNumber":1,"pageSize":20,"totalCount":2}
         """;
 
+    /// <summary>A client world whose live service has a site, which innovayse-sites answers.</summary>
+    /// <param name="liveStage">The release live on stage, or null when nothing is on stage.</param>
+    /// <param name="owner">The owner the site names, or null for this client's own.</param>
+    /// <returns>The prepared world.</returns>
     private static Calls WithSite(string? liveStage = "r3", string? owner = null)
     {
         var world = new Calls();
@@ -35,6 +40,7 @@ public sealed class SiteReadPublishTests
         return world;
     }
 
+    /// <summary>The site shows only what the client needs.</summary>
     [Fact]
     public async Task The_site_shows_only_what_the_client_needs()
     {
@@ -50,6 +56,7 @@ public sealed class SiteReadPublishTests
         site.GetRawText().Should().NotContain("u10").And.NotContain("sites-host").And.NotContain(Calls.SiteId.ToString()).And.NotContain(world.Owner).And.NotContain("SHA256");
     }
 
+    /// <summary>Preview links carry the configured port and keep HTTPS outside dev domains.</summary>
     [Fact]
     public async Task Preview_links_carry_the_configured_port_and_keep_https_outside_dev_domains()
     {
@@ -62,6 +69,7 @@ public sealed class SiteReadPublishTests
         site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test:8088/");
     }
 
+    /// <summary>Without a site the service has none.</summary>
     [Fact]
     public async Task Without_a_site_the_service_has_none()
     {
@@ -75,6 +83,7 @@ public sealed class SiteReadPublishTests
         world.Http.Requests.Should().BeEmpty();
     }
 
+    /// <summary>A record naming another owners site is not found.</summary>
     [Fact]
     public async Task A_record_naming_another_owners_site_is_not_found()
     {
@@ -85,6 +94,7 @@ public sealed class SiteReadPublishTests
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
     }
 
+    /// <summary>Versions are paged and show number message status and time only.</summary>
     [Fact]
     public async Task Versions_are_paged_and_show_number_message_status_and_time_only()
     {
@@ -97,6 +107,9 @@ public sealed class SiteReadPublishTests
         world.Http.Requests.Last().PathAndQuery.Should().EndWith("versions?pageNumber=2&pageSize=20");
     }
 
+    /// <summary>A repeated page reads the first page.</summary>
+    /// <param name="first">The page number asked for the first time.</param>
+    /// <param name="second">The page number asked for after it.</param>
     [Theory]
     [InlineData("1", "2")]
     [InlineData("2", "3")]
@@ -109,6 +122,7 @@ public sealed class SiteReadPublishTests
         world.Http.Requests.Last().PathAndQuery.Should().EndWith("versions?pageNumber=1&pageSize=20");
     }
 
+    /// <summary>A version on stage or live shows where it is instead of built.</summary>
     [Fact]
     public async Task A_version_on_stage_or_live_shows_where_it_is_instead_of_built()
     {
@@ -120,6 +134,7 @@ public sealed class SiteReadPublishTests
         versions[1].GetProperty("status").GetString().Should().Be("Built");
     }
 
+    /// <summary>A published version shows live.</summary>
     [Fact]
     public async Task A_published_version_shows_live()
     {
@@ -134,6 +149,7 @@ public sealed class SiteReadPublishTests
         versions[1].GetProperty("status").GetString().Should().Be("Built");
     }
 
+    /// <summary>Publish publishes the version live on stage.</summary>
     [Fact]
     public async Task Publish_publishes_the_version_live_on_stage()
     {
@@ -145,6 +161,7 @@ public sealed class SiteReadPublishTests
         world.Http.Requests.Last().PathAndQuery.Should().Be($"/api/v1/sites/{Calls.SiteId}/versions/3/publish");
     }
 
+    /// <summary>Publish without anything on stage is a sentence.</summary>
     [Fact]
     public async Task Publish_without_anything_on_stage_is_a_sentence()
     {
@@ -154,6 +171,9 @@ public sealed class SiteReadPublishTests
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
     }
 
+    /// <summary>Publish conflicts are sentences.</summary>
+    /// <param name="code">The error code the upstream answers with.</param>
+    /// <param name="word">A fragment the shown sentence must contain.</param>
     [Theory]
     [InlineData("DEPLOYMENT_IN_PROGRESS_CONFLICT", "already")]
     [InlineData("PUBLISH_RULE_REQUIRED_CONFLICT", "approv")]
@@ -166,6 +186,7 @@ public sealed class SiteReadPublishTests
         Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain(word);
     }
 
+    /// <summary>A suspended live service cannot publish but can read.</summary>
     [Fact]
     public async Task A_suspended_live_service_cannot_publish_but_can_read()
     {
@@ -176,6 +197,7 @@ public sealed class SiteReadPublishTests
         Calls.Json(await world.ClientAsync(Routes.SiteGet)).GetProperty("hasSite").GetBoolean().Should().BeTrue();
     }
 
+    /// <summary>Credits show whole available credits and the pause.</summary>
     [Fact]
     public async Task Credits_show_whole_available_credits_and_the_pause()
     {
@@ -187,6 +209,8 @@ public sealed class SiteReadPublishTests
         credits.GetProperty("paused").GetBoolean().Should().BeFalse();
     }
 
+    /// <summary>A service that is not a positive live hosting id is not found.</summary>
+    /// <param name="serviceId">The service id the route is called with.</param>
     [Theory]
     [InlineData("abc")]
     [InlineData("-1")]

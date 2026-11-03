@@ -8,8 +8,10 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Upstream;
 /// <summary><see cref="SitesApi"/>: the innovayse-sites calls, their headers and bodies, and how a refusal surfaces.</summary>
 public sealed class SitesApiTests
 {
+    /// <summary>The innovayse-sites API key the client sends.</summary>
     private const string Key = "sk-SITES-SECRET";
 
+    /// <summary>A site as innovayse-sites answers it, JSON.</summary>
     private const string SiteJson = """
         {"id":"0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d","slug":"bakery","displayName":"Bakery","ownerRef":"hp1:abc","status":"Active",
          "stage":{"host":"stage.example.test","port":22,"user":"st","domain":"st.example.test","hasKey":true,"keyFingerprint":"SHA256:x"},
@@ -17,14 +19,19 @@ public sealed class SitesApiTests
          "createdAt":"2026-10-31T10:00:00Z","updatedAt":"2026-10-31T10:00:00Z"}
         """;
 
+    /// <summary>The id of the site in <see cref="SiteJson"/>.</summary>
     private static readonly Guid SiteId = Guid.Parse("0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d");
 
+    /// <summary>The innovayse-sites client over a fake upstream.</summary>
+    /// <param name="baseUrl">The configured base URL, with or without a trailing slash.</param>
+    /// <returns>The client and the upstream it calls.</returns>
     private static (SitesApi Api, FakeHttp Http) Create(string baseUrl = "http://sites-api:8080/")
     {
         var http = new FakeHttp();
         return (new SitesApi(http, new UpstreamEndpoint(new Uri(baseUrl), Key, TimeSpan.FromSeconds(20))), http);
     }
 
+    /// <summary>Every call sends the sites key and no other and joins the base without double slashes.</summary>
     [Fact]
     public async Task Every_call_sends_the_sites_key_and_no_other_and_joins_the_base_without_double_slashes()
     {
@@ -40,6 +47,7 @@ public sealed class SitesApiTests
         http.ClientNames.Should().Equal(SitesApi.ClientName);
     }
 
+    /// <summary>Create posts camel case with the owner normalised.</summary>
     [Fact]
     public async Task Create_posts_camel_case_with_the_owner_normalised()
     {
@@ -56,6 +64,7 @@ public sealed class SitesApiTests
         body.GetProperty("ownerRef").GetString().Should().Be("hp1:abc");
     }
 
+    /// <summary>List by owner get versions targets and publish use the documented routes.</summary>
     [Fact]
     public async Task List_by_owner_get_versions_targets_and_publish_use_the_documented_routes()
     {
@@ -84,6 +93,7 @@ public sealed class SitesApiTests
         JsonDocument.Parse(http.Requests[3].Body).RootElement.GetProperty("privateKey").GetString().Should().Be("KEY");
     }
 
+    /// <summary>A refusal is an UpstreamException with the code and status and no body URL or key.</summary>
     [Fact]
     public async Task A_refusal_is_an_UpstreamException_with_the_code_and_status_and_no_body_url_or_key()
     {
@@ -99,6 +109,7 @@ public sealed class SitesApiTests
         thrown.Message.Should().NotContain(Key).And.NotContain("/home").And.NotContain("sites-api").And.NotContain("echo");
     }
 
+    /// <summary>A refusal without a JSON body has a code from the status.</summary>
     [Fact]
     public async Task A_refusal_without_a_json_body_has_a_code_from_the_status()
     {
@@ -114,6 +125,7 @@ public sealed class SitesApiTests
         thrown.Status.Should().Be(502);
     }
 
+    /// <summary>A call that outlasts the timeout is an UpstreamException marked as a timeout.</summary>
     [Fact]
     public async Task A_call_that_outlasts_the_timeout_is_an_UpstreamException_marked_as_a_timeout()
     {

@@ -38,10 +38,6 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
     /// <param name="time">The clock.</param>
     public SitesPlugin(IConfiguration configuration, IHttpClientFactory httpClients, ILogger<SitesPlugin> logger, TimeProvider time)
     {
-        ArgumentNullException.ThrowIfNull(configuration);
-        ArgumentNullException.ThrowIfNull(httpClients);
-        ArgumentNullException.ThrowIfNull(logger);
-        ArgumentNullException.ThrowIfNull(time);
         _configuration = configuration;
         _httpClients = httpClients;
         _logger = logger;
@@ -69,7 +65,6 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
     /// <returns>The reply.</returns>
     public async Task<PluginReply> HandleAsync(PluginCall call, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(call);
         if (PluginSettings.Read(_configuration).Settings is not { } settings)
         {
             return RouteContext.Problem(call.Language, HttpStatusCode.ServiceUnavailable, "plugin.notConfigured");
@@ -87,6 +82,10 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                     return await adminRoutes.DashboardAsync(call, ct);
                 case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminOverview):
                     return adminRoutes.Overview(call, await CheckAsync(call.Language, ct));
+                case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService) when string.IsNullOrWhiteSpace(call.Caller.ClientRef):
+                    // Today's host binds no client to an admin call, so whose service this is cannot be verified and the
+                    // client's records cannot be read; the panel says so instead of answering "not found" (rules/project.md).
+                    return adminRoutes.UnboundService(call);
             }
 
             var (route, problem) = await RouteContext.ReadAsync(call, settings, _logger, ct);

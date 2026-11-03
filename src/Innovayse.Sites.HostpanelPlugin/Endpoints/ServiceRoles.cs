@@ -23,7 +23,6 @@ internal sealed record ServiceSnapshot(PluginClientService? Prod, IReadOnlyList<
     /// <returns>The stage service, or null when the caller has none free.</returns>
     public async Task<PluginClientService?> FreeStageAsync(SiteLinks links, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(links);
         PluginClientService? free = null;
         foreach (var stage in Stages.Where(stage => stage.Status == PluginServiceStatus.Active).OrderBy(stage => stage.Id))
         {
@@ -51,7 +50,6 @@ internal sealed class ServiceRoles(PluginSettings settings)
     /// <returns>The snapshot.</returns>
     public async Task<ServiceSnapshot> ReadAsync(IPluginHostApi host, int serviceId, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(host);
         var services = await host.ListServicesAsync(ct);
         return new ServiceSnapshot(
             services.FirstOrDefault(service => service.Id == serviceId && settings.ProdProductIds.Contains(service.ProductId)),

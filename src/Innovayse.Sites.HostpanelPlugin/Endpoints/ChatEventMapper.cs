@@ -41,7 +41,6 @@ internal static class ChatEventMapper
     /// <returns>What it means.</returns>
     public static ChatStep Map(SseFrame frame, string language)
     {
-        ArgumentNullException.ThrowIfNull(frame);
         var data = frame.Data;
         switch (frame.Event)
         {
@@ -79,7 +78,6 @@ internal static class ChatEventMapper
     /// <returns>The tool's name for a <c>tool.call</c>; otherwise null.</returns>
     public static string? ToolOf(SseFrame frame)
     {
-        ArgumentNullException.ThrowIfNull(frame);
         return frame.Event == "tool.call" ? Str(frame.Data, "tool") : null;
     }
 
@@ -88,7 +86,6 @@ internal static class ChatEventMapper
     /// <returns>True for a <c>tool.result</c> with <c>ok: true</c>.</returns>
     public static bool IsSuccessfulResult(SseFrame frame)
     {
-        ArgumentNullException.ThrowIfNull(frame);
         return frame.Event == "tool.result" && frame.Data.ValueKind == JsonValueKind.Object
             && frame.Data.TryGetProperty("ok", out var flag) && flag.ValueKind == JsonValueKind.True;
     }

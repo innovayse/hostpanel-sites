@@ -141,7 +141,6 @@ internal sealed class AiSitesApi : UpstreamClient
     /// <exception cref="UpstreamException">innovayse-ai could not be reached.</exception>
     public async Task<ChatTurn> StartChatAsync(ChatRequest request, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(request);
         HttpResponseMessage response;
         try
         {

@@ -10,6 +10,9 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Owners;
 /// </summary>
 public sealed class OwnerRefTests
 {
+    /// <summary>Normalize trims and lowercases ascii.</summary>
+    /// <param name="input">The owner reference as given.</param>
+    /// <param name="expected">A fragment the shown sentence must contain.</param>
     [Theory]
     [InlineData("  HP-Abc:12_x ", "hp-abc:12_x")]
     [InlineData("svc-1", "svc-1")]
@@ -19,6 +22,7 @@ public sealed class OwnerRefTests
         OwnerRef.Normalize(input).Should().Be(expected);
     }
 
+    /// <summary>Normalize null is empty and non ascii is not folded.</summary>
     [Fact]
     public void Normalize_null_is_empty_and_non_ascii_is_not_folded()
     {
@@ -28,6 +32,9 @@ public sealed class OwnerRefTests
         OwnerRef.IsValid("\u212A").Should().BeFalse();
     }
 
+    /// <summary>IsValid follows the character set.</summary>
+    /// <param name="value">The value under test.</param>
+    /// <param name="valid">Whether the value is expected to be valid.</param>
     [Theory]
     [InlineData("Svc-1", true)]
     [InlineData("a:b_c-d", true)]
@@ -42,6 +49,7 @@ public sealed class OwnerRefTests
         OwnerRef.IsValid(value).Should().Be(valid);
     }
 
+    /// <summary>IsValid length limit is 64.</summary>
     [Fact]
     public void IsValid_length_limit_is_64()
     {
@@ -50,6 +58,7 @@ public sealed class OwnerRefTests
         OwnerRef.IsValid(null).Should().BeFalse();
     }
 
+    /// <summary>FromClientRef is the prefix and 40 lower hex of the SHA-256 of the reference.</summary>
     [Fact]
     public void FromClientRef_is_the_prefix_and_40_lower_hex_of_the_sha256_of_the_reference()
     {
@@ -64,6 +73,7 @@ public sealed class OwnerRefTests
         OwnerRef.IsValid(owner).Should().BeTrue();
     }
 
+    /// <summary>FromClientRef with the longest prefix fits 64 characters.</summary>
     [Fact]
     public void FromClientRef_with_the_longest_prefix_fits_64_characters()
     {
@@ -73,6 +83,7 @@ public sealed class OwnerRefTests
         OwnerRef.IsValid(owner).Should().BeTrue();
     }
 
+    /// <summary>FromClientRef differs for different clients and for references that differ only in case.</summary>
     [Fact]
     public void FromClientRef_differs_for_different_clients_and_for_references_that_differ_only_in_case()
     {
@@ -80,6 +91,8 @@ public sealed class OwnerRefTests
         OwnerRef.FromClientRef("hp1", "abc").Should().NotBe(OwnerRef.FromClientRef("hp1", "ABC"));
     }
 
+    /// <summary>FromClientRef refuses a missing reference.</summary>
+    /// <param name="clientRef">The client reference under test; null or blank.</param>
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -91,6 +104,8 @@ public sealed class OwnerRefTests
         act.Should().Throw<ArgumentException>();
     }
 
+    /// <summary>FromClientRef refuses a prefix that is not 1 to 16 lowercase letters or digits.</summary>
+    /// <param name="prefix">The owner prefix under test.</param>
     [Theory]
     [InlineData("")]
     [InlineData("HP1")]

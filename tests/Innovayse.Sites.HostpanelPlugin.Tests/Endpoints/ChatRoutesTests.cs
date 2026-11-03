@@ -12,6 +12,8 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Endpoints;
 /// <summary><c>chat.send</c>, <c>chat.history</c> and <c>chat.reset</c>.</summary>
 public sealed class ChatRoutesTests
 {
+    /// <summary>A client world whose live service already has a ready site, which innovayse-sites answers.</summary>
+    /// <returns>The prepared world.</returns>
     private static Calls WithSite()
     {
         var world = new Calls();
@@ -20,6 +22,9 @@ public sealed class ChatRoutesTests
         return world;
     }
 
+    /// <summary>An upstream 200 answer carrying an event stream.</summary>
+    /// <param name="payload">The raw SSE frames the stream holds.</param>
+    /// <returns>The response, typed <c>text/event-stream</c>.</returns>
     private static HttpResponseMessage Sse(string payload)
     {
         var content = new StringContent(payload, Encoding.UTF8);
@@ -27,12 +32,18 @@ public sealed class ChatRoutesTests
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     }
 
+    /// <summary>Asserts a reply is a stream and hands out its events.</summary>
+    /// <param name="reply">The plugin's reply to a chat call.</param>
+    /// <returns>The reply's events, unread.</returns>
     private static IAsyncEnumerable<PluginEvent> StreamOf(PluginReply reply)
     {
         reply.Kind.Should().Be(PluginReplyKind.Stream);
         return reply.Events!;
     }
 
+    /// <summary>Reads every event of a streamed reply to the end.</summary>
+    /// <param name="reply">The plugin's reply to a chat call.</param>
+    /// <returns>The events, in the order they were streamed.</returns>
     private static async Task<List<PluginEvent>> EventsAsync(PluginReply reply)
     {
         var events = new List<PluginEvent>();
@@ -44,6 +55,7 @@ public sealed class ChatRoutesTests
         return events;
     }
 
+    /// <summary>A turn streams keeps the conversation and stores both messages.</summary>
     [Fact]
     public async Task A_turn_streams_keeps_the_conversation_and_stores_both_messages()
     {
@@ -64,6 +76,7 @@ public sealed class ChatRoutesTests
         sent.GetProperty("siteId").GetGuid().Should().Be(Calls.SiteId);
     }
 
+    /// <summary>A turn that put a version on stage offers the preview link before it ends.</summary>
     [Fact]
     public async Task A_turn_that_put_a_version_on_stage_offers_the_preview_link_before_it_ends()
     {
@@ -80,6 +93,7 @@ public sealed class ChatRoutesTests
         link.GetProperty("url").GetString().Should().Be("http://stage-bakery.example.test/");
     }
 
+    /// <summary>A turn whose stage step failed or did not run offers no link.</summary>
     [Fact]
     public async Task A_turn_whose_stage_step_failed_or_did_not_run_offers_no_link()
     {
@@ -93,6 +107,7 @@ public sealed class ChatRoutesTests
         events.Select(e => e.Name).Should().NotContain("link");
     }
 
+    /// <summary>A long answer streams without waiting for the end.</summary>
     [Fact]
     public async Task A_long_answer_streams_without_waiting_for_the_end()
     {
@@ -134,6 +149,8 @@ public sealed class ChatRoutesTests
         count.Should().Be(2002);
     }
 
+    /// <summary>An empty or too long message is 400.</summary>
+    /// <param name="message">The message the client sends.</param>
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -145,6 +162,9 @@ public sealed class ChatRoutesTests
         Calls.Problem(await world.ClientAsync(Routes.ChatSend, new { message = new string('a', 8001) }), HttpStatusCode.BadRequest);
     }
 
+    /// <summary>A refusal before the stream is one error event and the message is kept.</summary>
+    /// <param name="code">The refusal code innovayse-ai answers before streaming.</param>
+    /// <param name="expected">A fragment the shown sentence must contain.</param>
     [Theory]
     [InlineData("BUDGET_EXCEEDED", "Not enough")]
     [InlineData("SITES_OWNER_PAUSED", "paused")]
@@ -159,6 +179,7 @@ public sealed class ChatRoutesTests
         world.Store.Json("chat:10").GetArrayLength().Should().Be(1);
     }
 
+    /// <summary>A message sent again after a failed turn is kept once.</summary>
     [Fact]
     public async Task A_message_sent_again_after_a_failed_turn_is_kept_once()
     {
@@ -171,6 +192,7 @@ public sealed class ChatRoutesTests
         world.Store.Json("chat:10").GetArrayLength().Should().Be(1);
     }
 
+    /// <summary>The history shows a run of the same user message once.</summary>
     [Fact]
     public async Task The_history_shows_a_run_of_the_same_user_message_once()
     {
@@ -187,6 +209,7 @@ public sealed class ChatRoutesTests
             .Should().Equal("user:Hi", "assistant:Hello", "user:Hi");
     }
 
+    /// <summary>An unknown conversation is forgotten and the turn retried once as new.</summary>
     [Fact]
     public async Task An_unknown_conversation_is_forgotten_and_the_turn_retried_once_as_new()
     {
@@ -205,6 +228,7 @@ public sealed class ChatRoutesTests
         world.Store.Values.Should().NotContainKey("conv:10");
     }
 
+    /// <summary>Without an active credits service the client is told to order credits.</summary>
     [Fact]
     public async Task Without_an_active_credits_service_the_client_is_told_to_order_credits()
     {
@@ -217,6 +241,7 @@ public sealed class ChatRoutesTests
         world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath == "/internal/sites/chat");
     }
 
+    /// <summary>Without a site the client is told to create one.</summary>
     [Fact]
     public async Task Without_a_site_the_client_is_told_to_create_one()
     {
@@ -227,6 +252,7 @@ public sealed class ChatRoutesTests
         events.Single().Name.Should().Be("error");
     }
 
+    /// <summary>Leaving before the AI answers cancels the turn.</summary>
     [Fact]
     public async Task Leaving_before_the_ai_answers_cancels_the_turn()
     {
@@ -254,6 +280,7 @@ public sealed class ChatRoutesTests
         watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3));
     }
 
+    /// <summary>An unread stream starts no turn and keeps no message.</summary>
     [Fact]
     public async Task An_unread_stream_starts_no_turn_and_keeps_no_message()
     {
@@ -267,6 +294,7 @@ public sealed class ChatRoutesTests
         world.Store.Values.Should().NotContainKey("chat:10");
     }
 
+    /// <summary>Leaving the stream cancels the turn even after the request token is spent.</summary>
     [Fact]
     public async Task Leaving_the_stream_cancels_the_turn_even_after_the_request_token_is_spent()
     {
@@ -293,37 +321,51 @@ public sealed class ChatRoutesTests
     }
 
     /// <summary>A stream that reports a read cancelled by its token.</summary>
+    /// <param name="inner">The upstream body every read is passed to.</param>
+    /// <param name="cancelled">Completed when a read's token is cancelled.</param>
     private sealed class ObservedStream(Stream inner, TaskCompletionSource cancelled) : Stream
     {
+        /// <inheritdoc />
         public override bool CanRead => true;
 
+        /// <inheritdoc />
         public override bool CanSeek => false;
 
+        /// <inheritdoc />
         public override bool CanWrite => false;
 
+        /// <inheritdoc />
         public override long Length => throw new NotSupportedException();
 
+        /// <inheritdoc />
         public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
 
+        /// <inheritdoc />
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             using var registration = cancellationToken.Register(() => cancelled.TrySetResult());
             return await inner.ReadAsync(buffer, cancellationToken);
         }
 
+        /// <inheritdoc />
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
+        /// <inheritdoc />
         public override void Flush()
         {
         }
 
+        /// <inheritdoc />
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
 
+        /// <inheritdoc />
         public override void SetLength(long value) => throw new NotSupportedException();
 
+        /// <inheritdoc />
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
+    /// <summary>Reset forgets the conversation and the history.</summary>
     [Fact]
     public async Task Reset_forgets_the_conversation_and_the_history()
     {

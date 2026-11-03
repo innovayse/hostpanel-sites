@@ -14,12 +14,16 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests;
 /// </summary>
 public sealed class PackageSignatureTests : IDisposable
 {
+    /// <summary>A temporary package folder the test signs and tampers with.</summary>
     private readonly string _folder = Directory.CreateTempSubdirectory("isites-pkg-").FullName;
 
+    /// <summary>Path of the temporary Ed25519 private key, PEM.</summary>
     private readonly string _key = Path.Combine(Path.GetTempPath(), $"isites-{Guid.NewGuid():N}.pem");
 
+    /// <summary>The raw public key of <see cref="_key"/>, as the host holds it.</summary>
     private readonly byte[] _publicKey;
 
+    /// <summary>Creates a key pair and a small package to sign.</summary>
     public PackageSignatureTests()
     {
         // The key is made by OpenSSL, as the signing key is, and its public half read back by BouncyCastle, as the host does.
@@ -36,6 +40,7 @@ public sealed class PackageSignatureTests : IDisposable
         File.WriteAllText(Path.Combine(_folder, "Innovayse.Sites.HostpanelPlugin.dll"), "binary");
     }
 
+    /// <summary>A signed package verifies with the hosts rule.</summary>
     [Fact]
     public void A_signed_package_verifies_with_the_hosts_rule()
     {
@@ -45,6 +50,7 @@ public sealed class PackageSignatureTests : IDisposable
         PublicKeyOfSignature().Should().Equal(_publicKey);
     }
 
+    /// <summary>A changed byte fails.</summary>
     [Fact]
     public void A_changed_byte_fails()
     {
@@ -54,6 +60,7 @@ public sealed class PackageSignatureTests : IDisposable
         Verify().Should().BeFalse();
     }
 
+    /// <summary>An added file fails.</summary>
     [Fact]
     public void An_added_file_fails()
     {
@@ -63,12 +70,15 @@ public sealed class PackageSignatureTests : IDisposable
         Verify().Should().BeFalse();
     }
 
+    /// <inheritdoc />
     public void Dispose()
     {
         Directory.Delete(_folder, recursive: true);
         File.Delete(_key);
     }
 
+    /// <summary>Finds the plugin's signing script by walking up from the test output.</summary>
+    /// <returns>The script's full path.</returns>
     private static string Script()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -80,6 +90,9 @@ public sealed class PackageSignatureTests : IDisposable
         return Path.Combine(directory!.FullName, "scripts", "sign-package.sh");
     }
 
+    /// <summary>Runs a program and asserts it succeeds within a minute.</summary>
+    /// <param name="program">The executable to start.</param>
+    /// <param name="arguments">Its command-line arguments.</param>
     private static void Run(string program, params string[] arguments)
     {
         using var process = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardError = true })!;
@@ -87,8 +100,11 @@ public sealed class PackageSignatureTests : IDisposable
         process.ExitCode.Should().Be(0, process.StandardError.ReadToEnd());
     }
 
+    /// <summary>Signs the package folder with the temporary key.</summary>
     private void Sign() => Run("sh", Script(), _folder, _key);
 
+    /// <summary>Derives the raw public key from the temporary private key.</summary>
+    /// <returns>The 32-byte public key.</returns>
     private byte[] PublicKeyOfSignature()
     {
         using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(_folder, "plugin.sig")));

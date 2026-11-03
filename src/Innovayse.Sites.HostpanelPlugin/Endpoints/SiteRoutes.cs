@@ -63,7 +63,6 @@ internal sealed partial class SiteRoutes
     /// <returns>The site, as <see cref="GetAsync"/> shows it, or a problem.</returns>
     public async Task<PluginReply> CreateAsync(RouteContext route, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(route);
         if (route.Body() is not { } body)
         {
             return route.Problem(HttpStatusCode.BadRequest, "create.badBody");
@@ -145,7 +144,6 @@ internal sealed partial class SiteRoutes
     /// <returns>The site, or <c>hasSite: false</c>.</returns>
     public async Task<PluginReply> GetAsync(RouteContext route, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(route);
         var nameservers = _settings.Nameservers.Select(server => new { name = server }).ToList();
         var (site, problem) = await SiteAsync(route, ct);
         if (problem is not null)
@@ -190,7 +188,6 @@ internal sealed partial class SiteRoutes
     /// <returns>The versions, or an empty list without a site.</returns>
     public async Task<PluginReply> VersionsAsync(RouteContext route, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(route);
         var (site, problem) = await SiteAsync(route, ct);
         if (problem is not null || site is null)
         {
@@ -224,7 +221,6 @@ internal sealed partial class SiteRoutes
     /// <returns>A sentence, or a problem.</returns>
     public async Task<PluginReply> PublishAsync(RouteContext route, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(route);
         if (!route.Services.ProdIsActive)
         {
             return route.Problem(HttpStatusCode.Conflict, "site.suspended");
@@ -271,7 +267,6 @@ internal sealed partial class SiteRoutes
     /// <returns>Available credits and whether the AI is paused.</returns>
     public async Task<PluginReply> CreditsAsync(RouteContext route, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(route);
         var credits = await _ai.GetCreditsAsync(route.Owner, ct);
         return RouteContext.Ok(new { available = Math.Max(0m, Math.Floor(credits.Available)), credits.Paused });
     }
@@ -283,11 +278,11 @@ internal sealed partial class SiteRoutes
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The site, null without one, or a problem.</returns>
-    internal async Task<(SiteInfo? Site, PluginReply? Problem)> SiteAsync(RouteContext route, CancellationToken ct)
+    internal async Task<SiteLookup> SiteAsync(RouteContext route, CancellationToken ct)
     {
         if (await route.Links.SiteAsync(route.ServiceId, ct) is not { State: SiteState.Ready } record)
         {
-            return (null, null);
+            return SiteLookup.None;
         }
 
         SiteInfo site;
@@ -297,10 +292,12 @@ internal sealed partial class SiteRoutes
         }
         catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
         {
-            return (null, route.Problem(HttpStatusCode.NotFound, "site.notFound"));
+            return SiteLookup.Refused(route.Problem(HttpStatusCode.NotFound, "site.notFound"));
         }
 
-        return site.OwnerRef == route.Owner ? (site, null) : (null, route.Problem(HttpStatusCode.NotFound, "site.notFound"));
+        return site.OwnerRef == route.Owner
+            ? SiteLookup.Found(site)
+            : SiteLookup.Refused(route.Problem(HttpStatusCode.NotFound, "site.notFound"));
     }
 
     /// <summary>The address of a target's domain: plain http on a reserved test or local domain, https otherwise.</summary>

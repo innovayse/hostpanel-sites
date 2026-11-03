@@ -12,13 +12,21 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Fulfilment;
 /// </summary>
 public sealed class CreditFulfilmentRefundTests
 {
+    /// <summary>An innovayse-ai holding one grant, which it reads and revokes from.</summary>
+    /// <param name="granted">Credits the grant gave.</param>
+    /// <param name="unspent">Credits of the grant not spent yet.</param>
+    /// <returns>The scripted upstream.</returns>
     private static FakeHttp Ai(decimal granted, decimal unspent) => new FakeHttp()
         .On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, Grant(granted, unspent))
         .On(HttpMethod.Post, "/internal/sites/credits/revoke", HttpStatusCode.OK, Grant(granted, unspent));
 
+    /// <summary>The cumulative refunded-credits target the plugin sent.</summary>
+    /// <param name="http">The upstream the single revoke was sent to.</param>
+    /// <returns>The target, in credits.</returns>
     private static decimal Target(FakeHttp http) =>
         JsonDocument.Parse(http.Requests.Single(r => r.Method == HttpMethod.Post).Body).RootElement.GetProperty("refundedCredits").GetDecimal();
 
+    /// <summary>A full refund targets every credit.</summary>
     [Fact]
     public async Task A_full_refund_targets_every_credit()
     {
@@ -32,6 +40,7 @@ public sealed class CreditFulfilmentRefundTests
         body.GetProperty("externalRef").GetString().Should().Be("hp1-inv-7");
     }
 
+    /// <summary>Partial refunds send the cumulative target and a replay sends the same.</summary>
     [Fact]
     public async Task Partial_refunds_send_the_cumulative_target_and_a_replay_sends_the_same()
     {
@@ -48,6 +57,7 @@ public sealed class CreditFulfilmentRefundTests
         Target(replay).Should().Be(60);
     }
 
+    /// <summary>On a mixed invoice the refund is read against the credits lines amount and capped at all credits.</summary>
     [Fact]
     public async Task On_a_mixed_invoice_the_refund_is_read_against_the_credits_lines_amount_and_capped_at_all_credits()
     {
@@ -61,6 +71,7 @@ public sealed class CreditFulfilmentRefundTests
         Target(beyond).Should().Be(100);
     }
 
+    /// <summary>A refund of an invoice never granted here does nothing.</summary>
     [Fact]
     public async Task A_refund_of_an_invoice_never_granted_here_does_nothing()
     {
@@ -71,6 +82,7 @@ public sealed class CreditFulfilmentRefundTests
         http.Requests.Should().ContainSingle(r => r.Method == HttpMethod.Get);
     }
 
+    /// <summary>A refund without credits lines does nothing.</summary>
     [Fact]
     public async Task A_refund_without_credits_lines_does_nothing()
     {
@@ -81,6 +93,7 @@ public sealed class CreditFulfilmentRefundTests
         http.Requests.Should().BeEmpty();
     }
 
+    /// <summary>Advice caps by the unused share of the credits lines plus the other lines.</summary>
     [Fact]
     public async Task Advice_caps_by_the_unused_share_of_the_credits_lines_plus_the_other_lines()
     {
@@ -92,6 +105,7 @@ public sealed class CreditFulfilmentRefundTests
         advice.Reason.Should().Contain("70").And.Contain("100");
     }
 
+    /// <summary>Advice allows a request within the cap and an invoice never granted here.</summary>
     [Fact]
     public async Task Advice_allows_a_request_within_the_cap_and_an_invoice_never_granted_here()
     {
@@ -105,6 +119,7 @@ public sealed class CreditFulfilmentRefundTests
         ungranted.Should().Be(new SDK.Plugins.Fulfilment.RefundAdvice(15m, null));
     }
 
+    /// <summary>Advice rounds the cap down to the cent.</summary>
     [Fact]
     public async Task Advice_rounds_the_cap_down_to_the_cent()
     {
@@ -115,6 +130,7 @@ public sealed class CreditFulfilmentRefundTests
         advice.MaxRefundableAmount.Should().Be(3.33m);
     }
 
+    /// <summary>Advice when innovayse AI is down throws so the host blocks the refund.</summary>
     [Fact]
     public async Task Advice_when_innovayse_ai_is_down_throws_so_the_host_blocks_the_refund()
     {

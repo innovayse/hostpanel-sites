@@ -84,11 +84,10 @@ public sealed partial class PackageManifestTests
     private static PluginManifest Manifest() =>
         JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(PackageFolder, "plugin.json")), HostOptions)!;
 
-    /// <summary>Reads one locale file.</summary>
+    /// <summary>Reads one locale from the manifest's inline <c>locales</c>, the only place the host reads texts from.</summary>
     /// <param name="language">The language code, <c>en</c>, <c>ru</c> or <c>hy</c>.</param>
     /// <returns>The locale's keys and texts.</returns>
-    private static Dictionary<string, string> Locale(string language) =>
-        JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(PackageFolder, "locales", $"{language}.json")))!;
+    private static IReadOnlyDictionary<string, string> Locale(string language) => Manifest().Locales[language];
 
     /// <summary>Every view the manifest shows, with the panel that shows it.</summary>
     /// <param name="manifest">The manifest.</param>
@@ -329,7 +328,8 @@ public sealed partial class PackageManifestTests
         {
             var slot = PluginSlots.Find(widget.Slot);
             slot.Should().NotBeNull(widget.Slot);
-            widget.ContextKeys.Should().OnlyContain(key => slot!.Offers(key), widget.Slot);
+            // "None break the rule", not OnlyContain: a widget may ask for no context key at all, and OnlyContain fails an empty set.
+            widget.ContextKeys.Where(key => !slot!.Offers(key)).Should().BeEmpty(widget.Slot);
             if (slot!.Offers(PluginSlotContextKeys.ServiceId))
             {
                 widget.ContextKeys.Should().Contain(PluginSlotContextKeys.ServiceId, widget.Slot);
@@ -395,7 +395,8 @@ public sealed partial class PackageManifestTests
                 .Select(match => match.Value[1..^1])
                 .Distinct(StringComparer.Ordinal);
 
-            parameters.Should().OnlyContain(parameter => slot.Offers(parameter) && widget.ContextKeys.Contains(parameter), widget.View);
+            // A view whose routes take no parameter is valid, so the check is "none is unoffered" (OnlyContain fails an empty set).
+            parameters.Where(parameter => !slot.Offers(parameter) || !widget.ContextKeys.Contains(parameter)).Should().BeEmpty(widget.View);
         }
     }
 
@@ -408,8 +409,10 @@ public sealed partial class PackageManifestTests
             Members(View(path), ["href", "url"])
                 .Where(property => property.Value.ValueKind == JsonValueKind.String)
                 .Select(property => property.Value.GetString()!)
-                .Should().OnlyContain(link => (link.StartsWith('/') && !link.StartsWith("//", StringComparison.Ordinal))
-                    || link.StartsWith("https://", StringComparison.Ordinal), path);
+                // A view with no literal link is valid, so the check is "none is off-scheme" (OnlyContain fails an empty set).
+                .Where(link => !((link.StartsWith('/') && !link.StartsWith("//", StringComparison.Ordinal))
+                    || link.StartsWith("https://", StringComparison.Ordinal)))
+                .Should().BeEmpty(path);
         }
     }
 

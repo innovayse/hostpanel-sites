@@ -58,7 +58,6 @@ internal sealed class CreditFulfilment
     /// <returns>A task.</returns>
     public async Task PaidAsync(InvoicePaidContext context, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(context);
         var lines = CreditLines.From(context.InvoiceId, context.Lines, _settings);
         if (lines.IsEmpty)
         {
@@ -77,7 +76,6 @@ internal sealed class CreditFulfilment
     /// <returns>The advice.</returns>
     public async Task<RefundAdvice> AdviseAsync(RefundAdviceContext context, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(context);
         var allowed = new RefundAdvice(context.RequestedAmount, null);
         var lines = CreditLines.From(context.InvoiceId, context.Lines, _settings);
         if (lines.IsEmpty)
@@ -106,7 +104,6 @@ internal sealed class CreditFulfilment
     /// <returns>A task.</returns>
     public async Task RefundedAsync(InvoiceRefundedContext context, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(context);
         var lines = CreditLines.From(context.InvoiceId, context.Lines, _settings);
         if (lines.IsEmpty || lines.CreditAmount <= 0)
         {
@@ -132,7 +129,6 @@ internal sealed class CreditFulfilment
     /// <returns>A task.</returns>
     public async Task LapsedAsync(SubscriptionLapsedContext context, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(context);
         if (CreditLines.From(context.InvoiceId, context.Lines, _settings).IsEmpty)
         {
             return;
@@ -148,14 +144,15 @@ internal sealed class CreditFulfilment
     /// <param name="clientRef">The context's client reference.</param>
     /// <returns>The owner and purchase reference.</returns>
     /// <exception cref="InvalidOperationException">The host gave no client reference (an SDK before 1.5).</exception>
-    private (string Owner, string Purchase) Keys(int invoiceId, string clientRef)
+    private CreditKeys Keys(int invoiceId, string clientRef)
     {
         if (string.IsNullOrWhiteSpace(clientRef))
         {
             throw new InvalidOperationException($"Invoice {invoiceId} came without a client reference; the host must be on SDK 1.5 or later.");
         }
 
-        return (OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef),
+        return new CreditKeys(
+            OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef),
             string.Create(CultureInfo.InvariantCulture, $"{_settings.OwnerPrefix}-inv-{invoiceId}"));
     }
 }

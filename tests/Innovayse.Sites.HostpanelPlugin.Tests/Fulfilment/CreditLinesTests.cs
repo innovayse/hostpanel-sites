@@ -9,11 +9,21 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Fulfilment;
 /// <summary><see cref="CreditLines"/>: which invoice lines are AI credits, how many credits they carry, and what the rest cost.</summary>
 public sealed class CreditLinesTests
 {
+    /// <summary>The valid test settings, read.</summary>
+    /// <returns>The settings.</returns>
     private static PluginSettings Settings() => PluginSettings.Read(PluginSettingsTests.Config(PluginSettingsTests.Valid())).Settings!;
 
+    /// <summary>A monthly USD invoice line.</summary>
+    /// <param name="productId">The hostpanel product the line bills.</param>
+    /// <param name="sku">The product's SKU, or null.</param>
+    /// <param name="metadata">The product's metadata JSON carrying its credits, or null.</param>
+    /// <param name="quantity">How many units the line bills.</param>
+    /// <param name="amount">The line's total in USD.</param>
+    /// <returns>The line.</returns>
     private static FulfilmentLine Line(int productId, string? sku, string? metadata, int quantity, decimal amount) =>
         new(productId, sku, metadata, quantity, amount, "USD", PluginBillingCycle.Monthly);
 
+    /// <summary>A line counts by sku in any case or by product id and carries credits times quantity.</summary>
     [Fact]
     public void A_line_counts_by_sku_in_any_case_or_by_product_id_and_carries_credits_times_quantity()
     {
@@ -30,6 +40,7 @@ public sealed class CreditLinesTests
         lines.PackageCode.Should().Be("isites.credits");
     }
 
+    /// <summary>An invoice without a credit line is empty.</summary>
     [Fact]
     public void An_invoice_without_a_credit_line_is_empty()
     {
@@ -40,6 +51,8 @@ public sealed class CreditLinesTests
         lines.OtherAmount.Should().Be(5m);
     }
 
+    /// <summary>A credit line without a positive whole credits value throws naming invoice and product.</summary>
+    /// <param name="metadata">The product metadata JSON carrying a bad credits value, or null.</param>
     [Theory]
     [InlineData(null)]
     [InlineData("")]

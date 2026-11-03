@@ -44,6 +44,9 @@ public sealed class FakeStore : IPluginStore
     /// <returns>The text.</returns>
     public string Dump() => string.Join("\n", Values.Select(pair => $"{pair.Key}={pair.Value}"));
 
+    /// <summary>Refuses a key the host would refuse.</summary>
+    /// <param name="key">The store key the plugin asked for.</param>
+    /// <exception cref="ArgumentException">The key is empty or longer than 200 characters.</exception>
     private static void Check(string key)
     {
         if (string.IsNullOrEmpty(key) || key.Length > 200)

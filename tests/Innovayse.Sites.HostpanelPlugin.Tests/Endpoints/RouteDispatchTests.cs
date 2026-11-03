@@ -11,6 +11,7 @@ namespace Innovayse.Sites.HostpanelPlugin.Tests.Endpoints;
 /// </summary>
 public sealed class RouteDispatchTests
 {
+    /// <summary>Calls whose area, method or template the plugin does not declare.</summary>
     public static TheoryData<HostRoute> Undeclared => new()
     {
         new HostRoute(PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.Site),
@@ -19,6 +20,8 @@ public sealed class RouteDispatchTests
         new HostRoute(PluginArea.Client, PluginRouteMethod.Get, "/services/{serviceId}/site/unknown"),
     };
 
+    /// <summary>A call outside the declared area method and template is not found.</summary>
+    /// <param name="route">The host route being called.</param>
     [Theory]
     [MemberData(nameof(Undeclared))]
     public async Task A_call_outside_the_declared_area_method_and_template_is_not_found(HostRoute route)
@@ -32,6 +35,9 @@ public sealed class RouteDispatchTests
         world.Http.Requests.Should().BeEmpty();
     }
 
+    /// <summary>A problem code is the sentence key in snake case.</summary>
+    /// <param name="key">The sentence key a route refuses with.</param>
+    /// <param name="code">The problem code expected for the key.</param>
     [Theory]
     [InlineData("site.notFound", "site_not_found")]
     [InlineData("create.noStage", "create_no_stage")]
@@ -42,6 +48,7 @@ public sealed class RouteDispatchTests
         RouteContext.ProblemCode(key).Should().Be(code);
     }
 
+    /// <summary>A problem carries the code and the sentence in the callers language.</summary>
     [Fact]
     public async Task A_problem_carries_the_code_and_the_sentence_in_the_callers_language()
     {
