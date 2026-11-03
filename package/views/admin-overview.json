@@ -1,9 +1,9 @@
 { "schema": 1, "blocks": [
   { "kind": "header", "title": "pages.overview" },
-  { "kind": "stat", "label": "admin.connection", "source": { "route": "admin.overview", "field": "connection" } },
-  { "kind": "stat", "label": "admin.sitesApi", "source": { "route": "admin.overview", "field": "sitesApi" } },
-  { "kind": "stat", "label": "admin.aiApi", "source": { "route": "admin.overview", "field": "aiApi" } },
-  { "kind": "stat", "label": "admin.keys", "source": { "route": "admin.overview", "field": "keys" } },
-  { "kind": "stat", "label": "admin.products", "source": { "route": "admin.overview", "field": "products" } },
-  { "kind": "stat", "label": "admin.version", "source": { "route": "admin.overview", "field": "version" } }
+  { "kind": "stat", "label": "admin.connection", "source": { "route": { "method": "get", "path": "/overview" }, "field": "connection" } },
+  { "kind": "stat", "label": "admin.sitesApi", "source": { "route": { "method": "get", "path": "/overview" }, "field": "sitesApi" } },
+  { "kind": "stat", "label": "admin.aiApi", "source": { "route": { "method": "get", "path": "/overview" }, "field": "aiApi" } },
+  { "kind": "stat", "label": "admin.keys", "source": { "route": { "method": "get", "path": "/overview" }, "field": "keys" } },
+  { "kind": "stat", "label": "admin.products", "source": { "route": { "method": "get", "path": "/overview" }, "field": "products" } },
+  { "kind": "stat", "label": "admin.version", "source": { "route": { "method": "get", "path": "/overview" }, "field": "version" } }
 ] }

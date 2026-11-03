@@ -1,7 +1,7 @@
 { "schema": 1, "blocks": [
-  { "kind": "stat", "label": "site.status", "source": { "route": "admin.service", "field": "status" } },
-  { "kind": "stat", "label": "dns.domain", "source": { "route": "admin.service", "field": "domain" } },
-  { "kind": "table", "id": "adminVersions", "source": { "route": "admin.service", "field": "versions" }, "columns": [
+  { "kind": "stat", "label": "site.status", "source": { "route": { "method": "get", "path": "/services/{serviceId}" }, "field": "status" } },
+  { "kind": "stat", "label": "dns.domain", "source": { "route": { "method": "get", "path": "/services/{serviceId}" }, "field": "domain" } },
+  { "kind": "table", "id": "adminVersions", "source": { "route": { "method": "get", "path": "/services/{serviceId}" }, "field": "versions" }, "columns": [
     { "field": "number", "label": "versions.number" },
     { "field": "status", "label": "versions.status", "format": "badge" },
     { "field": "createdAt", "label": "versions.createdAt", "format": "datetime" } ] }

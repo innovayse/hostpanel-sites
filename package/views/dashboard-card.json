@@ -1,4 +1,4 @@
 { "schema": 1, "blocks": [
-  { "kind": "stat", "label": "dashboard.credits", "source": { "route": "dashboard.credits", "field": "available" } },
-  { "kind": "stat", "label": "dashboard.sites", "source": { "route": "dashboard.credits", "field": "sites" } }
+  { "kind": "stat", "label": "dashboard.credits", "source": { "route": { "method": "get", "path": "/credits" }, "field": "available" } },
+  { "kind": "stat", "label": "dashboard.sites", "source": { "route": { "method": "get", "path": "/credits" }, "field": "sites" } }
 ] }

@@ -12,6 +12,7 @@
   "sdkVersion": "2.1",
   "locales": "locales",
   "hostAccess": ["ssh"],
+  "capabilities": ["endpoints"],
   "settings": [
     { "key": "sitesApiBaseUrl", "type": "url", "required": true, "label": "settings.sitesApiBaseUrl" },
     { "key": "sitesApiKey", "type": "secret", "required": true, "label": "settings.sitesApiKey" },
@@ -47,14 +48,14 @@
   },
   "ui": {
     "admin": {
-      "menu": [ { "page": "overview", "label": "nav.overview", "icon": "globe", "group": "addons" } ],
-      "pages": [ { "id": "overview", "title": "pages.overview", "view": "views/admin-overview.json" } ]
+      "menus": [ { "id": "overview", "page": "overview", "label": "nav.overview", "icon": "globe" } ],
+      "pages": [ { "id": "overview", "path": "/overview", "title": "pages.overview", "view": "views/admin-overview.json" } ]
     },
     "slots": [
-      { "slot": "client.service.tabs", "id": "site", "title": "slots.site", "permission": "ViewProductsServices", "view": "views/service-site.json", "order": 10, "products": "bound" },
+      { "slot": "client.service.tabs", "id": "site", "title": "slots.site", "permission": "ViewProductsServices", "view": "views/service-site.json", "order": 10, "contextKeys": ["serviceId"], "products": "bound" },
       { "slot": "client.dashboard.cards", "id": "credits", "title": "slots.credits", "permission": "ViewProductsServices", "view": "views/dashboard-card.json", "order": 10 },
-      { "slot": "admin.service.panels", "id": "site", "title": "slots.adminSite", "view": "views/admin-service.json", "order": 10, "products": "bound" }
-    ],
-    "externalOrigins": []
-  }
+      { "slot": "admin.service.panels", "id": "site", "title": "slots.adminSite", "view": "views/admin-service.json", "order": 10, "contextKeys": ["serviceId"], "products": "bound" }
+    ]
+  },
+  "externalOrigins": []
 }

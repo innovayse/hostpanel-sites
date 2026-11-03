@@ -20,18 +20,23 @@ stays generic; everything specific to Innovayse lives here.
 | `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}` | Dashboard card, admin overview (keys only as "configured"; its connection line is the status check in the admin's language), admin service panel. |
 | Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. |
 
-Routes are declared in `plugin.json` under `api.client` and `api.admin` (SDK 2.x endpoint contract). The host matches a
-request by area, method and template and hands the declared template back in `PluginCall.Route`; the plugin dispatches on
-that triple (`Endpoints/RouteTemplates.cs`). A body is read only when sent as `application/json` and at most 64 KB. A
-problem answers a snake_case code (the sentence key: `site.notFound` is `site_not_found`) and the sentence in the
-caller's language as its detail. The views in `package/views` still name routes by the old ids; how a view names a 2.x
-route belongs to innovayse/hostpanel#643/#644 and is not in the SDK yet.
+Routes are declared in `plugin.json` under `api.client` and `api.admin` (SDK 2.x endpoint contract), and the manifest
+declares the `endpoints` capability, without which the host serves a Fulfilment plugin no routes and no UI. The host
+matches a request by area, method and template and hands the declared template back in `PluginCall.Route`; the plugin
+dispatches on that triple (`Endpoints/RouteTemplates.cs`). A body is read only when sent as `application/json` and at most
+64 KB. A problem answers a snake_case code (the sentence key: `site.notFound` is `site_not_found`) and the sentence in the
+caller's language as its detail. Routes have no ids, so the views in `package/views` name a route by method and path
+(`PluginViewRoute`: `{ "method": "post", "path": "/services/{serviceId}/site/publish" }`), written exactly as declared;
+the area is that of the page or slot showing the view, and each `{serviceId}` is filled from the slot context key the
+widget asks for (`contextKeys`).
 
-**Not working end to end yet.** hostpanel PR 791 (`upstream/feat/639-plugin-routes`, the 2.x host routes) still wires
-`UnavailablePluginCallServices`: `IPluginHostApi.ListServicesAsync` throws, so every client route (all of them read the
-caller's services) fails on that host until innovayse/hostpanel#642 lands. Admin calls on PR 791 carry no client
-(`ClientRef` null, a plugin-wide store, a host bound to no client), so the admin service panel cannot find the service's
-owner or the records kept in that client's store: it needs the host to bind an admin service call to the service's client.
+**Not working end to end yet.** The slot index with a verified context (innovayse/hostpanel#820) is merged. The host halves
+of the UI index and page views (innovayse/hostpanel#643) and of the view route references (#818) are still pending, so
+no panel renders these views yet. Every client route reads the caller's services, which fails until
+innovayse/hostpanel#642 lands (`IPluginHostApi.ListServicesAsync` still throws on the 2.x host routes). Admin calls carry
+no client (`ClientRef` null, a plugin-wide store, a host bound to no client), so the admin service panel cannot find the
+service's owner or the records kept in that client's store: it needs the host to bind an admin service call to the
+service's client.
 
 The owner of a hostpanel client is `{ownerPrefix}:{first 40 hex of SHA-256(ClientRef)}`, where `ClientRef` is the host's
 plugin-scoped reference to the client: the same in fulfilment contexts and endpoint calls.
@@ -78,9 +83,9 @@ three; the plugin explains what is missing when one is.
 ## Build, sign and package
 
 The plugin references the hostpanel SDK as the NuGet package `Innovayse.SDK`, pinned in the project files like any
-other package (`ExcludeAssets="runtime"` in the plugin: the host loads its own SDK). It is on `2.1.0-preview.1`, the
+other package (`ExcludeAssets="runtime"` in the plugin: the host loads its own SDK). It is on `2.1.0-preview.2`, the
 prerelease of 2.1.0 (the 2.x endpoint contract, fulfilment `ClientRef` (innovayse/hostpanel#757) and plugin SSH access
-(#758)); move to `2.1.0` once it is released.
+(#758), and the view schema with `PluginViewRoute` and the slot list with its context keys); move to `2.1.0` once it is released.
 
 ```bash
 scripts/test.sh                            # all tests, in a throwaway SDK container
