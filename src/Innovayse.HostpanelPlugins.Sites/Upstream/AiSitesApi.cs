@@ -1,0 +1,219 @@
+using System.Globalization;
+using System.Net;
+using System.Runtime.CompilerServices;
+using Innovayse.HostpanelPlugins.Sites.Owners;
+using Innovayse.HostpanelPlugins.Sites.Upstream.Extensions;
+
+namespace Innovayse.HostpanelPlugins.Sites.Upstream;
+
+/// <summary>
+/// The innovayse-ai <c>/internal/sites</c> calls the plugin makes with its service key (<c>X-Service-Key</c>, Sites
+/// scope): owners' credits, grants, partial revokes, pause and resume, and the streamed chat turn. The chat's start is
+/// held to the call timeout and its stream to the same limit per silence, never to a total, so a long turn survives.
+/// </summary>
+internal sealed class AiSitesApi : UpstreamClient
+{
+    /// <summary>The named client.</summary>
+    public const string ClientName = "innovayse-ai";
+
+    /// <summary>The header the service key goes in.</summary>
+    private const string ServiceKeyHeader = "X-Service-Key";
+
+    /// <summary>The credits of owners; an owner's are below it.</summary>
+    private const string CreditsRoute = "internal/sites/credits";
+
+    /// <summary>The grant of an invoice's credits.</summary>
+    private const string GrantRoute = "internal/sites/credits/grant";
+
+    /// <summary>The partial take-back of an invoice's credits.</summary>
+    private const string RevokeRoute = "internal/sites/credits/revoke";
+
+    /// <summary>The pause of an owner after a lapsed renewal.</summary>
+    private const string PauseRoute = "internal/sites/owners/pause";
+
+    /// <summary>The resume of an owner after a payment.</summary>
+    private const string ResumeRoute = "internal/sites/owners/resume";
+
+    /// <summary>The streamed chat turn.</summary>
+    private const string ChatRoute = "internal/sites/chat";
+
+    /// <summary>The media type of a chat stream; any other answer to a turn is not the contract.</summary>
+    private const string EventStreamMediaType = "text/event-stream";
+
+    /// <summary>The escaped form of the colon in an owner reference.</summary>
+    private const string EscapedColon = "%3A";
+
+    /// <summary>The colon, which innovayse-ai routes take unescaped in an owner reference.</summary>
+    private const string Colon = ":";
+
+    /// <summary>Initializes a new instance of the <see cref="AiSitesApi"/> class.</summary>
+    /// <param name="clients">Creates the named client.</param>
+    /// <param name="endpoint">innovayse-ai: its address, the service key and the call time limit.</param>
+    public AiSitesApi(IHttpClientFactory clients, UpstreamEndpoint endpoint)
+        : base(clients, endpoint)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override string Name => ClientName;
+
+    /// <inheritdoc />
+    protected override string KeyHeader => ServiceKeyHeader;
+
+    /// <summary>An owner's credits; zero for an owner that never bought any.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The credits.</returns>
+    /// <exception cref="UpstreamException">innovayse-ai refused, failed or did not answer in time.</exception>
+    public Task<CreditsInfo> GetCreditsAsync(string ownerRef, CancellationToken ct) =>
+        SendForAsync<CreditsInfo>(HttpMethod.Get, OwnerCreditsPath(ownerRef), null, ct);
+
+    /// <summary>Grants an invoice's credits; a replay of the same purchase answers the same.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
+    /// <param name="credits">The credits the invoice bought.</param>
+    /// <param name="externalRef">The invoice reference.</param>
+    /// <param name="packageCode">The credit package sold.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The grant.</returns>
+    /// <exception cref="UpstreamException">innovayse-ai refused, failed or did not answer in time.</exception>
+    public Task<GrantInfo> GrantAsync(
+        string ownerRef, decimal credits, string externalRef, string packageCode, CancellationToken ct) =>
+        SendForAsync<GrantInfo>(
+            HttpMethod.Post,
+            GrantRoute,
+            new GrantBody(OwnerRef.Normalize(ownerRef), credits, externalRef, packageCode),
+            ct);
+
+    /// <summary>Takes back an invoice's credits up to a cumulative target.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
+    /// <param name="externalRef">The invoice reference.</param>
+    /// <param name="refundedCredits">The credits that should have been taken back in total.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The grant after it.</returns>
+    /// <exception cref="UpstreamException">innovayse-ai refused, failed or did not answer in time.</exception>
+    public Task<GrantInfo> RevokeAsync(
+        string ownerRef, string externalRef, decimal refundedCredits, CancellationToken ct) =>
+        SendForAsync<GrantInfo>(
+            HttpMethod.Post,
+            RevokeRoute,
+            new RevokeBody(OwnerRef.Normalize(ownerRef), externalRef, refundedCredits),
+            ct);
+
+    /// <summary>One purchase of an owner, or null when the owner has none under that reference.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
+    /// <param name="externalRef">The invoice reference.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The grant, or null.</returns>
+    /// <exception cref="UpstreamException">innovayse-ai refused (other than 404), failed or timed out.</exception>
+    public async Task<GrantInfo?> GetGrantAsync(string ownerRef, string externalRef, CancellationToken ct)
+    {
+        var path = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{OwnerCreditsPath(ownerRef)}/grants/{Uri.EscapeDataString(externalRef)}");
+        try
+        {
+            return await SendForAsync<GrantInfo>(HttpMethod.Get, path, null, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Pauses an owner after a lapsed renewal.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
+    /// <param name="externalRef">The lapsed invoice.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">innovayse-ai refused, failed or did not answer in time.</exception>
+    public Task PauseAsync(string ownerRef, string externalRef, CancellationToken ct) =>
+        SendAsync<object>(
+            HttpMethod.Post, PauseRoute, new OwnerInvoiceBody(OwnerRef.Normalize(ownerRef), externalRef), ct);
+
+    /// <summary>Resumes an owner after a payment.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
+    /// <param name="externalRef">The paid invoice.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">innovayse-ai refused, failed or did not answer in time.</exception>
+    public Task ResumeAsync(string ownerRef, string externalRef, CancellationToken ct) =>
+        SendAsync<object>(
+            HttpMethod.Post, ResumeRoute, new OwnerInvoiceBody(OwnerRef.Normalize(ownerRef), externalRef), ct);
+
+    /// <summary>
+    /// Starts a chat turn: the frames as they arrive, or the refusal that came before any. Call it from where the frames
+    /// are read, so the turn starts only when someone reads it. The headers must arrive within the call timeout; after
+    /// that the stream is held only to the same limit per silence (see <see cref="SseReader"/>).
+    /// </summary>
+    /// <param name="request">The turn.</param>
+    /// <param name="ct">Cancels the turn, while starting and while its frames are read.</param>
+    /// <returns>The turn.</returns>
+    /// <exception cref="UpstreamException">innovayse-ai could not be reached or did not start the turn in time.</exception>
+    public async Task<ChatTurn> StartChatAsync(ChatRequest request, CancellationToken ct)
+    {
+        // The start's own token: it bounds the wait for the headers and for a refusal's body, and is disposed before
+        // the frames are read, so it can never cut a stream that is still talking.
+        using var start = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        start.CancelAfter(Endpoint.Timeout);
+        HttpResponseMessage? response = null;
+        try
+        {
+            response = await SendRawAsync(
+                HttpMethod.Post, ChatRoute, request.ToBody(), HttpCompletionOption.ResponseHeadersRead, start.Token);
+            if (response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == EventStreamMediaType)
+            {
+                var streaming = response;
+                response = null;
+                return new ChatTurn(ReadFramesAsync(streaming, ct), null);
+            }
+
+            var code = response.IsSuccessStatusCode
+                ? UpstreamErrorCodes.MalformedResponse
+                : await CodeOfAsync(response, start.Token);
+            var message = string.Create(CultureInfo.InvariantCulture, $"{Name} refused the turn: {code}.");
+            return new ChatTurn(null, new ChatFailure(code, (int)response.StatusCode, message));
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new UpstreamException(Name, UpstreamErrorCodes.Timeout, 0, isTimeout: true);
+        }
+        catch (HttpRequestException)
+        {
+            throw new UpstreamException(Name, UpstreamErrorCodes.Unreachable, 0);
+        }
+        finally
+        {
+            // Null once the stream was handed to the reader, which disposes it at the end of the turn.
+            response?.Dispose();
+        }
+    }
+
+    /// <summary>Reads the frames of a stream lazily, one event at a time, and disposes the response at the end.</summary>
+    /// <param name="response">The streaming response.</param>
+    /// <param name="ct">Cancellation token, which ends the turn.</param>
+    /// <returns>The frames.</returns>
+    private async IAsyncEnumerable<SseFrame> ReadFramesAsync(
+        HttpResponseMessage response, [EnumeratorCancellation] CancellationToken ct)
+    {
+        using (response)
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            await foreach (var frame in SseReader.ReadAsync(stream, Endpoint.Timeout, ct))
+            {
+                yield return frame;
+            }
+        }
+    }
+
+    /// <summary>The credits path of an owner.</summary>
+    /// <param name="ownerRef">The owner reference.</param>
+    /// <returns>The path, e.g. <c>internal/sites/credits/hp1:abc</c>.</returns>
+    private static string OwnerCreditsPath(string ownerRef) =>
+        string.Create(CultureInfo.InvariantCulture, $"{CreditsRoute}/{Owner(ownerRef)}");
+
+    /// <summary>An owner reference as a path segment.</summary>
+    /// <param name="ownerRef">The owner reference.</param>
+    /// <returns>The normalised, escaped reference, its colon left as is.</returns>
+    private static string Owner(string ownerRef) =>
+        Uri.EscapeDataString(OwnerRef.Normalize(ownerRef)).Replace(EscapedColon, Colon, StringComparison.Ordinal);
+}

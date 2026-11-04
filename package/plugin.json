@@ -8,7 +8,7 @@
   "type": "Fulfilment",
   "category": "Sites",
   "color": "#0f766e",
-  "entryPoint": "Innovayse.Hostpanel.Plugins.Sites.SitesPlugin",
+  "entryPoint": "Innovayse.HostpanelPlugins.Sites.SitesPlugin",
   "sdkVersion": "1.0",
   "locales": {
     "en": {
@@ -215,6 +215,7 @@
   },
   "hostAccess": ["ssh"],
   "capabilities": ["endpoints"],
+  "showInIntegrations": true,
   "settings": [
     { "key": "sitesApiBaseUrl", "type": "url", "required": true, "label": "settings.sitesApiBaseUrl" },
     { "key": "sitesApiKey", "type": "secret", "required": true, "label": "settings.sitesApiKey" },
@@ -237,9 +238,9 @@
       { "method": "get", "path": "/services/{serviceId}/site/versions", "permission": "ViewProductsServices" },
       { "method": "post", "path": "/services/{serviceId}/site/publish", "permission": "PlaceNewOrders", "rateLimit": "strict" },
       { "method": "get", "path": "/services/{serviceId}/site/credits", "permission": "ViewProductsServices" },
-      { "method": "post", "path": "/services/{serviceId}/site/chat", "permission": "ViewProductsServices", "streaming": true, "rateLimit": "heavy" },
+      { "method": "post", "path": "/services/{serviceId}/site/chat", "permission": "PlaceNewOrders", "streaming": true, "rateLimit": "heavy" },
       { "method": "get", "path": "/services/{serviceId}/site/chat", "permission": "ViewProductsServices" },
-      { "method": "post", "path": "/services/{serviceId}/site/chat/reset", "permission": "ViewProductsServices" },
+      { "method": "post", "path": "/services/{serviceId}/site/chat/reset", "permission": "PlaceNewOrders" },
       { "method": "get", "path": "/credits", "permission": "ViewProductsServices" }
     ],
     "admin": [

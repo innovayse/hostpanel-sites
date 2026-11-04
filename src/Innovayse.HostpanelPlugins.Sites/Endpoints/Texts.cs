@@ -1,0 +1,99 @@
+using System.Globalization;
+
+namespace Innovayse.HostpanelPlugins.Sites.Endpoints;
+
+/// <summary>
+/// The sentences the plugin answers with, in the three languages the host speaks (English when the call names another).
+/// A sentence never carries a key, an address, an owner reference or an upstream detail.
+/// </summary>
+internal static class Texts
+{
+    /// <summary>The language of a sentence nobody asked a language for, such as the host's status line.</summary>
+    public const string DefaultLanguage = "en";
+
+    /// <summary>Every sentence: English, Russian, Armenian.</summary>
+    private static readonly Dictionary<string, Sentence> All = new(StringComparer.Ordinal)
+    {
+        ["status.connected"] = new("Connected to innovayse-sites and innovayse-ai.", "Подключено к innovayse-sites и innovayse-ai.", "Միացված է innovayse-sites-ին և innovayse-ai-ին։"),
+        ["status.settings"] = new("Setting \"{0}\" is missing or invalid.", "Настройка «{0}» не задана или неверна.", "«{0}» կարգավորումը բացակայում է կամ սխալ է։"),
+        ["status.refused"] = new("Key refused by {0}.", "{0} не принимает ключ.", "{0}-ն չի ընդունում բանալին։"),
+        ["status.unreachable"] = new("{0} is not reachable.", "{0} недоступен.", "{0}-ն հասանելի չէ։"),
+        ["status.failed"] = new("{0} answered with an error.", "{0} ответил ошибкой.", "{0}-ն պատասխանեց սխալով։"),
+        ["plugin.notConfigured"] = new("The site builder is not configured yet.", "Конструктор сайтов ещё не настроен.", "Կայքերի կառուցիչը դեռ կարգավորված չէ։"),
+        ["site.notFound"] = new("No such site.", "Такого сайта нет.", "Այդպիսի կայք չկա։"),
+        ["site.suspended"] = new("Your hosting is suspended; the AI site builder is available again once it is active.", "Ваш хостинг приостановлен; конструктор сайтов снова будет доступен, когда он станет активным.", "Ձեր հոսթինգը կասեցված է. ԱԲ կայքերի կառուցիչը կրկին հասանելի կլինի, երբ այն ակտիվ լինի։"),
+        ["site.unavailable"] = new("The site builder is not available right now. Please try again shortly.", "Конструктор сайтов сейчас недоступен. Попробуйте чуть позже.", "Կայքերի կառուցիչը հիմա հասանելի չէ։ Խնդրում ենք փորձել քիչ անց։"),
+        ["create.badBody"] = new("Send a site name and an address name.", "Укажите название сайта и имя адреса.", "Նշեք կայքի անունը և հասցեի անունը։"),
+        ["create.badName"] = new("The site name must be 1 to {0} characters.", "Название сайта должно быть от 1 до {0} символов.", "Կայքի անունը պետք է լինի 1-ից {0} նիշ։"),
+        ["create.badSlug"] = new("The address name must be 3 to 30 lowercase letters, digits or dashes, not starting or ending with a dash.", "Имя адреса: от 3 до 30 строчных букв, цифр или дефисов, без дефиса в начале и в конце.", "Հասցեի անունը՝ 3-ից 30 փոքրատառ, թվանշան կամ գծիկ, առանց գծիկի սկզբում և վերջում։"),
+        ["create.exists"] = new("This hosting already has its site.", "У этого хостинга уже есть сайт.", "Այս հոսթինգն արդեն ունի իր կայքը։"),
+        ["create.noStage"] = new("A site needs a free stage hosting account. Order one: {0}", "Для сайта нужен свободный тестовый хостинг. Закажите его: {0}", "Կայքի համար անհրաժեշտ է ազատ փորձնական հոսթինգ։ Պատվիրեք այն՝ {0}"),
+        ["create.slugTaken"] = new("That address name is taken; choose another.", "Это имя адреса занято, выберите другое.", "Այդ հասցեի անունը զբաղված է, ընտրեք այլ անուն։"),
+        ["create.targetShared"] = new("That hosting account is already used by another site.", "Этот хостинг уже используется другим сайтом.", "Այդ հոսթինգն արդեն օգտագործվում է այլ կայքի կողմից։"),
+        ["create.noSsh"] = new("SSH access to your hosting is not available, so the site cannot be deployed to it.", "SSH-доступ к хостингу недоступен, поэтому сайт нельзя на него развернуть.", "Ձեր հոսթինգի SSH մուտքը հասանելի չէ, ուստի կայքը չի կարող տեղադրվել դրա վրա։"),
+        ["create.sshNotAllowed"] = new("This hosting service is not set up for AI sites, so the site cannot be deployed to it. Please contact support.", "Этот хостинг не подключён к ИИ-сайтам, поэтому сайт нельзя на него развернуть. Обратитесь в поддержку.", "Այս հոսթինգը միացված չէ ԱԲ կայքերին, ուստի կայքը չի կարող տեղադրվել դրա վրա։ Դիմեք աջակցությանը։"),
+        ["create.sshNotFound"] = new("The hosting service was not found.", "Хостинг не найден.", "Հոսթինգը չի գտնվել։"),
+        ["create.sshUnavailable"] = new("The hosting service cannot take the site right now: it is not active or SSH is not available for it.", "Хостинг сейчас не может принять сайт: он не активен или SSH для него недоступен.", "Հոսթինգը հիմա չի կարող ընդունել կայքը. այն ակտիվ չէ կամ SSH-ը հասանելի չէ։"),
+        ["create.sshLimitReached"] = new("The hosting service already has as many SSH keys as allowed. Remove one in the hosting panel and try again.", "У хостинга уже максимальное число SSH-ключей. Удалите один в панели хостинга и попробуйте снова.", "Հոսթինգն արդեն ունի թույլատրված առավելագույն SSH բանալիները։ Հեռացրեք մեկը հոսթինգի վահանակում և կրկին փորձեք։"),
+        ["create.sshServerUnavailable"] = new("The hosting server did not answer. Please try again in a few minutes.", "Сервер хостинга не ответил. Попробуйте снова через несколько минут.", "Հոսթինգի սերվերը չպատասխանեց։ Կրկին փորձեք մի քանի րոպեից։"),
+        ["create.done"] = new("Your site is created. Describe it to the AI on the Chat tab.", "Сайт создан. Опишите его ИИ на вкладке «Чат».", "Կայքը ստեղծված է։ Նկարագրեք այն ԱԲ-ին «Զրույց» ներդիրում։"),
+        ["site.state.active"] = new("Active", "Активен", "Ակտիվ"),
+        ["site.state.none"] = new("Not created yet", "Ещё не создан", "Դեռ ստեղծված չէ"),
+        ["versions.live"] = new("Live", "Опубликована", "Հրապարակված"),
+        ["versions.onStage"] = new("On stage", "На тестовом сайте", "Փորձնական կայքում"),
+        ["versions.state.draft"] = new("Draft", "Черновик", "Սևագիր"),
+        ["versions.state.checking"] = new("Checking", "Проверяется", "Ստուգվում է"),
+        ["versions.state.checked"] = new("Checked", "Проверена", "Ստուգված է"),
+        ["versions.state.failed"] = new("Failed", "Ошибка", "Ձախողված"),
+        ["versions.state.building"] = new("Building", "Собирается", "Կառուցվում է"),
+        ["versions.state.built"] = new("Built", "Собрана", "Կառուցված է"),
+        ["publish.started"] = new("Version {0} is being published to your live site.", "Версия {0} публикуется на рабочий сайт.", "{0} տարբերակը հրապարակվում է ձեր գործող կայքում։"),
+        ["publish.nothingOnStage"] = new("Nothing is live on stage yet; ask the AI for a change first.", "На тестовом сайте ещё ничего нет; сначала попросите ИИ что-нибудь изменить.", "Փորձնական կայքում դեռ ոչինչ չկա. նախ խնդրեք ԱԲ-ին ինչ-որ բան փոխել։"),
+        ["publish.inProgress"] = new("A publish is already running; wait for it to finish.", "Публикация уже идёт; дождитесь её окончания.", "Հրապարակումն արդեն ընթանում է. սպասեք դրա ավարտին։"),
+        ["publish.needsApproval"] = new("This version changes the database in a way that needs approval before it can be published.", "Эта версия меняет базу данных так, что перед публикацией нужно одобрение.", "Այս տարբերակը փոխում է տվյալների բազան այնպես, որ հրապարակելուց առաջ պահանջվում է հաստատում։"),
+        ["publish.notReady"] = new("This version is not ready to be published yet.", "Эта версия ещё не готова к публикации.", "Այս տարբերակը դեռ պատրաստ չէ հրապարակման։"),
+        ["chat.badMessage"] = new("Write a message of up to {0} characters.", "Напишите сообщение длиной до {0} символов.", "Գրեք մինչև {0} նիշ հաղորդագրություն։"),
+        ["chat.noSite"] = new("Create your site first, on the Create tab.", "Сначала создайте сайт на вкладке «Создание».", "Նախ ստեղծեք կայքը «Ստեղծում» ներդիրում։"),
+        ["chat.orderCredits"] = new("The AI needs AI credits. Order them: {0}", "Для работы ИИ нужны кредиты ИИ. Закажите их: {0}", "ԱԲ-ի համար անհրաժեշտ են ԱԲ կրեդիտներ։ Պատվիրեք դրանք՝ {0}"),
+        ["chat.noCredits"] = new("Not enough AI credits for this request.", "Недостаточно кредитов ИИ для этого запроса.", "Այս հարցման համար ԱԲ կրեդիտները բավարար չեն։"),
+        ["chat.paused"] = new("The AI is paused because the AI credits renewal is unpaid.", "ИИ приостановлен: продление кредитов ИИ не оплачено.", "ԱԲ-ն դադարեցված է, քանի որ ԱԲ կրեդիտների երկարաձգումը վճարված չէ։"),
+        ["chat.rateLimited"] = new("The AI has reached its usage limit for the moment. Please try again in a few minutes.", "ИИ временно достиг лимита запросов. Попробуйте через несколько минут.", "ԱԲ-ն ժամանակավորապես հասել է հարցումների սահմանաչափին։ Խնդրում ենք փորձել մի քանի րոպեից։"),
+        ["chat.oneAtATime"] = new("The AI is still working on your previous message; wait for it to finish.", "ИИ ещё работает над предыдущим сообщением; дождитесь окончания.", "ԱԲ-ն դեռ աշխատում է նախորդ հաղորդագրության վրա. սպասեք դրա ավարտին։"),
+        ["chat.unavailable"] = new("The AI service is temporarily unavailable. Please try again shortly.", "Сервис ИИ временно недоступен. Попробуйте чуть позже.", "ԱԲ ծառայությունը ժամանակավորապես հասանելի չէ։ Խնդրում ենք փորձել քիչ անց։"),
+        ["chat.timeout"] = new("The AI took too long to answer. Please try again.", "ИИ отвечал слишком долго. Попробуйте ещё раз.", "ԱԲ-ն չափազանց երկար էր պատասխանում։ Խնդրում ենք կրկին փորձել։"),
+        ["chat.adminIssue"] = new("The AI is temporarily unavailable. We have been notified and are fixing it.", "ИИ временно недоступен. Мы уже уведомлены и исправляем это.", "ԱԲ-ն ժամանակավորապես հասանելի չէ։ Մենք արդեն տեղեկացված ենք և շտկում ենք խնդիրը։"),
+        ["chat.failed"] = new("The AI could not finish this request. Please try again.", "ИИ не смог выполнить запрос. Попробуйте ещё раз.", "ԱԲ-ն չկարողացավ ավարտել հարցումը։ Խնդրում ենք կրկին փորձել։"),
+        ["chat.newConversationNext"] = new("The AI got stuck; your next message starts a new conversation.", "ИИ зашёл в тупик; следующее сообщение начнёт новый разговор.", "ԱԲ-ն խճճվեց. ձեր հաջորդ հաղորդագրությունը կսկսի նոր զրույց։"),
+        ["chat.creditsLeft"] = new("AI credits left: {0}", "Осталось кредитов ИИ: {0}", "Մնացած ԱԲ կրեդիտներ՝ {0}"),
+        ["chat.reset"] = new("A new conversation starts with your next message.", "Новый разговор начнётся со следующего сообщения.", "Նոր զրույցը կսկսվի ձեր հաջորդ հաղորդագրությամբ։"),
+        ["chat.openPreview"] = new("Open preview", "Открыть превью", "Բացել նախադիտումը"),
+        ["tool.reading"] = new("Reading your site…", "Читаю сайт…", "Կարդում եմ կայքը…"),
+        ["tool.writing"] = new("Editing your site…", "Редактирую сайт…", "Խմբագրում եմ կայքը…"),
+        ["tool.saving"] = new("Saving a new version…", "Сохраняю новую версию…", "Պահպանում եմ նոր տարբերակը…"),
+        ["tool.checking"] = new("Checking the new version…", "Проверяю новую версию…", "Ստուգում եմ նոր տարբերակը…"),
+        ["tool.deploying"] = new("Putting it on your stage address…", "Выкладываю на тестовый адрес…", "Տեղադրում եմ փորձնական հասցեում…"),
+        ["tool.working"] = new("Working on your site…", "Работаю над сайтом…", "Աշխատում եմ կայքի վրա…"),
+        ["tool.failed"] = new("A step did not work; the AI tries another way.", "Шаг не удался; ИИ попробует иначе.", "Քայլը չստացվեց. ԱԲ-ն կփորձի այլ կերպ։"),
+        ["admin.serviceUnbound"] = new(
+            "The host does not tell the plugin whose service this is yet, so its site cannot be shown here. The client sees it in their own panel.",
+            "Хостинг пока не сообщает плагину, чья это услуга, поэтому её сайт здесь не показать. Клиент видит его в своей панели.",
+            "Հոսթինգը դեռ չի հայտնում պլագինին, թե ում ծառայությունն է սա, ուստի դրա կայքը այստեղ ցույց տալ հնարավոր չէ։ Հաճախորդը այն տեսնում է իր վահանակում։"),
+        ["admin.keysConfigured"] = new("Both keys are configured.", "Оба ключа заданы.", "Երկու բանալիներն էլ կարգավորված են։"),
+        ["admin.products"] = new("live {0} · stage {1} · credits {2} / {3}", "рабочий {0} · тестовый {1} · кредиты {2} / {3}", "աշխատող {0} · փորձնական {1} · կրեդիտներ {2} / {3}"),
+        ["admin.versionUnknown"] = new("unknown", "неизвестна", "անհայտ"),
+    };
+
+    /// <summary>Gets the keys of every sentence.</summary>
+    public static IReadOnlyCollection<string> Keys => All.Keys;
+
+    /// <summary>A sentence in a language.</summary>
+    /// <param name="key">The sentence.</param>
+    /// <param name="language">The call's two-letter language.</param>
+    /// <param name="args">Values for its placeholders.</param>
+    /// <returns>The sentence.</returns>
+    public static string Get(string key, string? language, params object[] args)
+    {
+        var text = All[key].In(language);
+        return args.Length == 0 ? text : string.Format(CultureInfo.InvariantCulture, text, args);
+    }
+}

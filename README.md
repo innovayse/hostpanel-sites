@@ -52,7 +52,7 @@ plugin-scoped reference to the client: the same in fulfilment contexts and endpo
 | `orderUrl` | url | The storefront page that sells the products; shown when something is missing. |
 | `nameservers` | textarea | One per line, shown on the Domain tab. |
 | `previewPort` | number | Optional, 1-65535: the port the stage/prod preview links carry. Only for a hosting stand-in that serves the sites on a non-default port; the package's `PREVIEW_ORIGINS` must then carry the same port (`https://*.sites.example.com:8443`). Leave empty when sites answer on 443. |
-| `upstreamTimeoutSeconds` | number | 1-120, default 20 (the chat stream is not held to it). |
+| `upstreamTimeoutSeconds` | number | 1-120, default 20. Bounds every call to innovayse-sites and innovayse-ai, the start of a chat turn, and each silence inside a chat stream (a stream quiet for longer is ended). innovayse-ai sends a keepalive every 15 s (its `ChatOptions.KeepAliveSeconds` default), so keep this above that interval. |
 
 **Product binding is the host's, not a plugin setting.** On hostpanel's Plugins page the operator binds the plugin's slot
 widgets (the client service tab `site` and the admin service panel `site`) to the live hosting product(s), and the stage
@@ -97,8 +97,7 @@ three; the plugin explains what is missing when one is.
 
 ## Build, test, sign and package
 
-Naming follows the .NET extension convention `<Company>.<Product>.<Type>.<Name>` (as `Microsoft.Extensions.Http`):
-`src/Innovayse.Hostpanel.Plugins.Sites`, `tests/Innovayse.Hostpanel.Plugins.Sites.Tests`; the plugin id stays `innovayse-sites`.
+Naming is `<Company>.HostpanelPlugins.<Name>`: the host reserves the `Innovayse.Hostpanel.` assembly prefix for its own assemblies and refuses a plugin that uses it. Projects: `src/Innovayse.HostpanelPlugins.Sites` and `tests/Innovayse.HostpanelPlugins.Sites.Tests`; the plugin id stays `innovayse-sites`.
 
 The plugin references the hostpanel SDK as the NuGet package `Innovayse.SDK` from nuget.org (`nuget.config` lists no
 other source), pinned to an exact version in both project files (`ExcludeAssets="runtime"` in the plugin: the host
