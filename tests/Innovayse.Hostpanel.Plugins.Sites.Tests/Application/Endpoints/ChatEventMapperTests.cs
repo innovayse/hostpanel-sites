@@ -83,7 +83,7 @@ public sealed class ChatEventMapperTests
         Map("usage", "{\"tokensIn\":1,\"tokensOut\":2,\"chargedCredits\":0,\"remainingCredits\":null}").Event.Should().BeNull();
     }
 
-    /// <summary>An error is a sentence by code never the upstream message.</summary>
+    /// <summary>An error ends the turn with a sentence by code, never the upstream message, and shows no event of its own.</summary>
     /// <param name="code">The error code the upstream answers with.</param>
     /// <param name="expected">A fragment the shown sentence must contain.</param>
     [Theory]
@@ -94,8 +94,9 @@ public sealed class ChatEventMapperTests
     {
         var step = Map("error", $"{{\"code\":\"{code}\",\"message\":\"sk-AI-SECRET at /srv\",\"partial\":false}}");
 
-        step.Event!.Name.Should().Be("error");
-        Text(step).Should().Contain(expected).And.NotContain("sk-").And.NotContain("/srv");
+        step.Event.Should().BeNull("the host reserves the name error; the routes write the sentence into the reply");
+        step.IsDone.Should().BeTrue();
+        step.Failure.Should().Contain(expected).And.NotContain("sk-").And.NotContain("/srv");
     }
 
     /// <summary>Each failure class has its own sentence.</summary>
@@ -130,13 +131,14 @@ public sealed class ChatEventMapperTests
         codes.Select(code => ChatEventMapper.ErrorText(code, "en")).Distinct().Should().HaveCount(codes.Length);
     }
 
-    /// <summary>Done ends the turn.</summary>
+    /// <summary>Done ends the turn and shows nothing, because the host reserves the name done.</summary>
     [Fact]
     public void Done_ends_the_turn()
     {
         var step = Map("done", "{\"conversationId\":\"x\",\"stopReason\":\"end_turn\"}");
 
         step.IsDone.Should().BeTrue();
-        step.Event!.Name.Should().Be("done");
+        step.Event.Should().BeNull();
+        step.Failure.Should().BeNull();
     }
 }

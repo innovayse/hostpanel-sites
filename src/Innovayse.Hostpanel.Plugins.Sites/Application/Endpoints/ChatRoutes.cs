@@ -28,6 +28,9 @@ internal sealed class ChatRoutes
     /// </summary>
     private const string StartRefusedFormat = "innovayse-ai refused the turn: {0}.";
 
+    /// <summary>What separates a failure sentence from the partial answer written before it.</summary>
+    private const string FailureSeparator = "\n\n";
+
     /// <summary>The longest message.</summary>
     public const int MaxMessageLength = 8000;
 
@@ -147,25 +150,49 @@ internal sealed class ChatRoutes
         return failure.Code == UpstreamCodes.BudgetExceeded && _settings.OrderUrl is { } order ? $"{text} {order}" : text;
     }
 
-    /// <summary>A stream of one error event, which the chat block shows.</summary>
+    /// <summary>A stream of one refusal sentence, which the chat block shows as the reply.</summary>
     /// <param name="text">The sentence.</param>
     /// <returns>The reply.</returns>
     private static PluginReply One(string text) => PluginReply.Stream(OneAsync(text));
 
-    /// <summary>Yields one error event.</summary>
+    /// <summary>
+    /// Yields one refusal sentence as a <c>message</c>: the chat block's <c>error</c> is a name the host keeps for itself
+    /// (<see cref="HostStreamEventNames"/>), and the stream ending is the end of the turn.
+    /// </summary>
     /// <param name="text">The sentence.</param>
     /// <returns>The events.</returns>
     private static async IAsyncEnumerable<PluginEvent> OneAsync(string text)
     {
         await Task.CompletedTask;
-        yield return ChatEventMapper.Event(ChatEventNames.Error, text);
+        yield return ChatEventMapper.Event(ChatEventNames.Message, text);
     }
 
     /// <summary>
-    /// The turn, started when the host first reads the stream: keeps the message, asks innovayse-ai as the owner (a
-    /// conversation it no longer knows is forgotten and the turn asked again without it), and maps the AI's events as
-    /// they arrive, keeping the conversation and, at the end, the answer. A refusal is one error event. A turn whose
-    /// <c>deploy_stage</c> step worked offers the stage address as a <c>link</c> just before it ends.
+    /// The event that writes a failure sentence into the reply: the whole reply when nothing was written yet, otherwise
+    /// a paragraph after the partial answer, which stays on screen.
+    /// </summary>
+    /// <param name="answer">What the reply already holds.</param>
+    /// <param name="sentence">The failure sentence.</param>
+    /// <returns>The event, and the text it adds to the answer as the history keeps it.</returns>
+    private static (PluginEvent Event, string Text) FailureEvent(StringBuilder answer, string sentence)
+    {
+        if (answer.Length == 0)
+        {
+            return (ChatEventMapper.Event(ChatEventNames.Message, sentence), sentence);
+        }
+
+        var paragraph = FailureSeparator + sentence;
+        return (ChatEventMapper.Event(ChatEventNames.Delta, paragraph), paragraph);
+    }
+
+    /// <summary>
+    /// The turn, started when the host first reads the stream: asks innovayse-ai as the owner (a conversation it no
+    /// longer knows is forgotten and the turn asked again without it), keeps the message once the AI took the turn, and
+    /// maps the AI's events as they arrive, keeping the conversation and, at the end, the answer. A refusal before the
+    /// turn is one sentence and keeps nothing, so the history never holds a request nobody answered. A failure during
+    /// the turn ends it with its sentence in the reply, kept as the answer, so the history reads as a closed exchange.
+    /// A turn whose <c>deploy_stage</c> step worked offers the stage address as a <c>link</c> just before it ends. The
+    /// stream simply ends: the host and the chat block take that as the end of the turn.
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="site">The site.</param>
@@ -174,7 +201,6 @@ internal sealed class ChatRoutes
     /// <returns>The chat block's events.</returns>
     private async IAsyncEnumerable<PluginEvent> TurnAsync(RouteContext route, SiteInfo site, string message, [EnumeratorCancellation] CancellationToken ct)
     {
-        await route.Links.AppendChatAsync(route.ServiceId, ChatRoles.User, message, ct);
         var conversation = await route.Links.ConversationAsync(route.ServiceId, ct);
         var turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, conversation, message, route.Language), ct);
         if (turn.Failure is { Code: UpstreamCodes.ConversationNotFound } && conversation is not null)
@@ -185,10 +211,12 @@ internal sealed class ChatRoutes
 
         if (turn.Failure is { } failure)
         {
-            yield return ChatEventMapper.Event(ChatEventNames.Error, RefusalText(route, failure));
+            yield return ChatEventMapper.Event(ChatEventNames.Message, RefusalText(route, failure));
             yield break;
         }
 
+        // Kept only now that the AI holds the turn: a message kept before a refusal would sit unanswered in the history.
+        await route.Links.AppendChatAsync(route.ServiceId, ChatRoles.User, message, ct);
         var stageUrl = _sites.Url(site.Stage);
         var answer = new StringBuilder();
         var lastTool = (string?)null;
@@ -205,11 +233,6 @@ internal sealed class ChatRoutes
                 staged = true;
             }
 
-            if (step.IsDone && staged && stageUrl is not null)
-            {
-                yield return PluginEvent.FromJson(new ChatLinkView(Texts.Get(TextKeys.ChatOpenPreview, route.Language), stageUrl), ChatEventNames.Link);
-            }
-
             if (step.ConversationId is { } started)
             {
                 await route.Links.SaveConversationAsync(route.ServiceId, started, ct);
@@ -221,15 +244,34 @@ internal sealed class ChatRoutes
             }
 
             answer.Append(step.Text);
-            if (step.IsDone && answer.Length > 0)
-            {
-                await route.Links.AppendChatAsync(route.ServiceId, ChatRoles.Assistant, answer.ToString(), ct);
-            }
-
             if (step.Event is { } shown)
             {
                 yield return shown;
             }
+
+            if (!step.IsDone)
+            {
+                continue;
+            }
+
+            if (step.Failure is { } sentence)
+            {
+                var (failed, text) = FailureEvent(answer, sentence);
+                answer.Append(text);
+                yield return failed;
+            }
+            else if (staged && stageUrl is not null)
+            {
+                yield return PluginEvent.FromJson(new ChatLinkView(Texts.Get(TextKeys.ChatOpenPreview, route.Language), stageUrl), ChatEventNames.Link);
+            }
+
+            if (answer.Length > 0)
+            {
+                await route.Links.AppendChatAsync(route.ServiceId, ChatRoles.Assistant, answer.ToString(), ct);
+            }
+
+            // The turn is over; a done the AI may still send after its error would keep the answer twice.
+            yield break;
         }
     }
 }
