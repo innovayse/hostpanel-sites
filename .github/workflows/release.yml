@@ -62,9 +62,9 @@ jobs:
             exit 1
           fi
       - name: Build
-        run: dotnet build Innovayse.Hostpanel.Plugins.Sites.sln -c Release
+        run: dotnet build Innovayse.HostpanelPlugins.Sites.sln -c Release
       - name: Test
-        run: dotnet test Innovayse.Hostpanel.Plugins.Sites.sln -c Release --no-build
+        run: dotnet test Innovayse.HostpanelPlugins.Sites.sln -c Release --no-build
       - name: Pack and sign
         env:
           PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}

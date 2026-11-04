@@ -97,8 +97,7 @@ three; the plugin explains what is missing when one is.
 
 ## Build, test, sign and package
 
-Naming follows the .NET extension convention `<Company>.<Product>.<Type>.<Name>` (as `Microsoft.Extensions.Http`):
-`src/Innovayse.Hostpanel.Plugins.Sites`, `tests/Innovayse.Hostpanel.Plugins.Sites.Tests`; the plugin id stays `innovayse-sites`.
+Naming is `<Company>.HostpanelPlugins.<Name>`: the host reserves the `Innovayse.Hostpanel.` assembly prefix for its own assemblies and refuses a plugin that uses it. — `src/Innovayse.HostpanelPlugins.Sites`, `tests/Innovayse.HostpanelPlugins.Sites.Tests`; the plugin id stays `innovayse-sites`.
 
 The plugin references the hostpanel SDK as the NuGet package `Innovayse.SDK` from nuget.org (`nuget.config` lists no
 other source), pinned to an exact version in both project files (`ExcludeAssets="runtime"` in the plugin: the host
