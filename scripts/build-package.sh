@@ -13,7 +13,7 @@ version="$1"
 key_id="${3:-}"
 key="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-case "$version" in *[!0-9.]* | "" ) echo "build-package: version must be digits and dots" >&2; exit 1 ;; esac
+printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "build-package: version must be MAJOR.MINOR.PATCH" >&2; exit 1; }
 [ -n "$key_id" ] || { echo "build-package: the signing key id is required (third argument)" >&2; exit 1; }
 
 origins=""
@@ -35,8 +35,8 @@ timeout 1200 docker run --rm --memory 4g --cpus 2 -u "$(id -u):$(id -g)" -e HOME
   -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e MALLOC_ARENA_MAX=2 -e NUGET_PACKAGES=/tmp/.nuget \
   -v hp-plugin-nuget:/tmp/.nuget -v "$root":/w -v "$key":/keys/signing.pem:ro -w /w \
   mcr.microsoft.com/dotnet/sdk:9.0 sh -eu -c "
-    dotnet publish src/Innovayse.Sites.HostpanelPlugin -c Release -o out/publish -m:1 -p:Version=$version -p:InformationalVersion=$version -v q -nologo
-    cp out/publish/Innovayse.Sites.HostpanelPlugin.dll out/innovayse-sites/
+    dotnet publish src/Innovayse.Providers.Sites -c Release -o out/publish -m:1 -p:Version=$version -p:InformationalVersion=$version -v q -nologo
+    cp out/publish/Innovayse.Providers.Sites.dll out/innovayse-sites/
     cp -R package/. out/innovayse-sites/
     sed -i 's|\"version\": \"0.0.0\"|\"version\": \"$version\"|; s|\"externalOrigins\": \[\]|\"externalOrigins\": [$origins]|' out/innovayse-sites/plugin.json
     count=\$(find out/innovayse-sites -name '*.dll' | wc -l)

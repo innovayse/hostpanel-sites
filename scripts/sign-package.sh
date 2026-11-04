@@ -32,6 +32,11 @@ fi
 chmod 600 "$pem"
 
 rm -f "$dir/plugin.sig"
+# The payload is one line per file: a name holding a newline or another control character could forge or split a line.
+if [ -n "$(LC_ALL=C find "$dir" -name '*[[:cntrl:]]*')" ]; then
+  echo "sign-package: a file name in the package holds a control character and cannot be signed" >&2
+  exit 1
+fi
 # A link has a target outside what the hash covers: the host refuses to sign or load one, so refuse it here too.
 if [ -n "$(find "$dir" -type l)" ]; then
   echo "sign-package: the package holds a symbolic link and cannot be signed" >&2

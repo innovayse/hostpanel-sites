@@ -1,0 +1,554 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using Innovayse.SDK.Plugins.Endpoints;
+using Innovayse.SDK.Plugins.Enums;
+using Innovayse.SDK.Plugins.Host;
+using Innovayse.SDK.Plugins.Manifest;
+using Innovayse.SDK.Plugins.Slots;
+using Innovayse.SDK.Plugins.Ui;
+using Innovayse.Providers.Sites.Endpoints;
+using Innovayse.Sites.Tests.Fakes;
+
+namespace Innovayse.Sites.Tests;
+
+/// <summary>
+/// The package's manifest, locales and views, read as the host reads them and held to the host's rules
+/// (<c>PluginManifestValidator</c>): the <c>api.client</c> and <c>api.admin</c> routes are exactly the ones the plugin
+/// dispatches (<see cref="Routes"/>), views name those routes by method and path (<see cref="PluginViewRoute"/>), slots
+/// and block kinds are the SDK's, every label key exists in the three locales, and nothing names a key value.
+/// </summary>
+public sealed partial class PackageManifestTests
+{
+    /// <summary>The largest view document the host reads, in bytes (256 KiB).</summary>
+    private const int MaxViewBytes = 256 * 1024;
+
+    /// <summary>The host reads manifests and views case-insensitively with camelCase string enums.</summary>
+    private static readonly JsonSerializerOptions HostOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
+    /// <summary>
+    /// The client permission names the host accepts on a client declaration (its <c>ClientPermission</c> flags), besides
+    /// <see cref="PluginPermissions.Any"/>.
+    /// </summary>
+    private static readonly string[] ClientPermissions =
+    [
+        "ModifyMasterProfile", "ViewManageContacts", "ViewProductsServices", "ViewModifyPasswords",
+        "AllowSingleSignOn", "ViewDomains", "ManageDomainSettings", "ViewPayInvoices", "ViewAcceptQuotes",
+        "ViewOpenSupportTickets", "ViewManageAffiliate", "ViewEmails", "PlaceNewOrders",
+    ];
+
+    /// <summary>The three languages the package ships.</summary>
+    private static readonly string[] Languages = ["en", "ru", "hy"];
+
+    /// <summary>The package folder, found from the test's build output.</summary>
+    private static string PackageFolder
+    {
+        get
+        {
+            var directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "package")))
+            {
+                directory = directory.Parent;
+            }
+
+            return Path.Combine(directory?.FullName ?? throw new InvalidOperationException("No package folder found."), "package");
+        }
+    }
+
+    /// <summary>A declared route with the panel it is declared for, as the host matches calls against it.</summary>
+    /// <param name="Area">The panel: <c>api.client</c> or <c>api.admin</c>.</param>
+    /// <param name="Route">The declaration.</param>
+    private sealed record DeclaredRoute(PluginArea Area, PluginRoute Route);
+
+    /// <summary>A label found in the manifest or a view.</summary>
+    /// <param name="Property">The member that holds it, one of <see cref="PluginViews.LabelProperties"/>.</param>
+    /// <param name="Key">The locale key it names.</param>
+    private sealed record Label(string Property, string Key);
+
+    /// <summary>A view file with the panel that shows it.</summary>
+    /// <param name="Path">The view's path inside the package.</param>
+    /// <param name="Area">The panel of the page or slot that shows it; route references resolve in this area.</param>
+    private sealed record ShownView(string Path, PluginArea Area);
+
+    /// <summary>Reads <c>plugin.json</c> as the host does.</summary>
+    /// <returns>The manifest.</returns>
+    private static PluginManifest Manifest() =>
+        JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(PackageFolder, "plugin.json")), HostOptions)!;
+
+    /// <summary>Reads one locale from the manifest's inline <c>locales</c>, the only place the host reads texts from.</summary>
+    /// <param name="language">The language code, <c>en</c>, <c>ru</c> or <c>hy</c>.</param>
+    /// <returns>The locale's keys and texts.</returns>
+    private static IReadOnlyDictionary<string, string> Locale(string language) => Manifest().Locales[language];
+
+    /// <summary>Every view the manifest shows, with the panel that shows it.</summary>
+    /// <param name="manifest">The manifest.</param>
+    /// <returns>One entry per page or slot widget.</returns>
+    private static IEnumerable<ShownView> ShownViews(PluginManifest manifest) =>
+        manifest.Ui.Slots.Select(slot => new ShownView(slot.View, PluginSlots.Find(slot.Slot)!.Area))
+            .Concat(manifest.Ui.Client.Pages.Select(page => new ShownView(page.View, PluginArea.Client)))
+            .Concat(manifest.Ui.Admin.Pages.Select(page => new ShownView(page.View, PluginArea.Admin)));
+
+    /// <summary>The distinct view files the manifest names.</summary>
+    /// <param name="manifest">The manifest.</param>
+    /// <returns>Paths inside the package.</returns>
+    private static IEnumerable<string> ViewFiles(PluginManifest manifest) =>
+        ShownViews(manifest).Select(view => view.Path).Distinct(StringComparer.Ordinal);
+
+    /// <summary>Every block of a view: any object, at any depth, that has a <c>kind</c> member.</summary>
+    /// <param name="element">The element to walk.</param>
+    /// <returns>The blocks, outermost first.</returns>
+    private static IEnumerable<JsonElement> Blocks(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            if (element.TryGetProperty("kind", out _))
+            {
+                yield return element;
+            }
+
+            foreach (var property in element.EnumerateObject())
+            {
+                foreach (var nested in Blocks(property.Value))
+                {
+                    yield return nested;
+                }
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+            {
+                foreach (var nested in Blocks(item))
+                {
+                    yield return nested;
+                }
+            }
+        }
+    }
+
+    /// <summary>Every value, at any depth, of a member with one of the given names.</summary>
+    /// <param name="element">The element to walk.</param>
+    /// <param name="names">The member names, compared exactly.</param>
+    /// <returns>The member name and value of each match.</returns>
+    private static IEnumerable<JsonProperty> Members(JsonElement element, IReadOnlyList<string> names)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                if (names.Contains(property.Name, StringComparer.Ordinal))
+                {
+                    yield return property;
+                }
+
+                foreach (var nested in Members(property.Value, names))
+                {
+                    yield return nested;
+                }
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+            {
+                foreach (var nested in Members(item, names))
+                {
+                    yield return nested;
+                }
+            }
+        }
+    }
+
+    /// <summary>Every label of an element: a string held by a member named in <see cref="PluginViews.LabelProperties"/>.</summary>
+    /// <param name="element">The element to walk.</param>
+    /// <returns>The labels.</returns>
+    private static IEnumerable<Label> Labels(JsonElement element) =>
+        Members(element, PluginViews.LabelProperties)
+            .Where(property => property.Value.ValueKind == JsonValueKind.String)
+            .Select(property => new Label(property.Name, property.Value.GetString()!));
+
+    /// <summary>Every route reference of a view: the value of a member named in <see cref="PluginViews.RouteProperties"/>.</summary>
+    /// <param name="element">The element to walk.</param>
+    /// <returns>The raw values, as written.</returns>
+    private static IEnumerable<JsonElement> RouteReferences(JsonElement element) =>
+        Members(element, PluginViews.RouteProperties).Select(property => property.Value);
+
+    /// <summary>Reads a route reference as the host does.</summary>
+    /// <param name="reference">An object value of a route member.</param>
+    /// <returns>The reference.</returns>
+    private static PluginViewRoute RouteOf(JsonElement reference) =>
+        reference.Deserialize<PluginViewRoute>(HostOptions)!;
+
+    /// <summary>Whether a view's route reference names one of the plugin's dispatched routes.</summary>
+    /// <param name="reference">The view's reference.</param>
+    /// <param name="route">The dispatched route.</param>
+    /// <returns><see langword="true"/> when the method and the template are the same.</returns>
+    private static bool Reads(PluginViewRoute reference, HostRoute route) =>
+        reference.Method == route.Method && string.Equals(reference.Path, route.Template, StringComparison.Ordinal);
+
+    /// <summary>Parses a view file.</summary>
+    /// <param name="path">The path inside the package.</param>
+    /// <returns>The document's root.</returns>
+    private static JsonElement View(string path) =>
+        JsonDocument.Parse(File.ReadAllText(Path.Combine(PackageFolder, path))).RootElement;
+
+    /// <summary>Every declared route with its area.</summary>
+    /// <param name="manifest">The manifest.</param>
+    /// <returns>Client routes, then admin routes.</returns>
+    private static IEnumerable<DeclaredRoute> Declared(PluginManifest manifest) =>
+        manifest.Api.Client.Select(route => new DeclaredRoute(PluginArea.Client, route))
+            .Concat(manifest.Api.Admin.Select(route => new DeclaredRoute(PluginArea.Admin, route)));
+
+    /// <summary>The route the plugin dispatches for a declaration.</summary>
+    /// <param name="declared">The declaration.</param>
+    /// <returns>The area, method and template triple.</returns>
+    private static HostRoute Dispatched(DeclaredRoute declared) =>
+        new(declared.Area, declared.Route.Method, declared.Route.Path);
+
+    /// <summary>The manifest is a version 2 fulfilment plugin with the plugin class as entry point and SSH access.</summary>
+    [Fact]
+    public void Manifest_is_a_version_2_fulfilment_plugin_with_the_entry_point_and_ssh_access()
+    {
+        var manifest = Manifest();
+
+        manifest.ManifestVersion.Should().Be(2);
+        manifest.Id.Should().Be("innovayse-sites");
+        manifest.Type.Should().Be(PluginType.Fulfilment);
+        manifest.EntryPoint.Should().Be(typeof(SitesPlugin).FullName);
+        // The plugin contract level the host checks at install and load, not the SDK package version: the host accepts
+        // exactly "1.0" and refused the package while it said "2.1".
+        manifest.SdkVersion.Should().Be("1.0");
+        manifest.HostAccess.Should().Equal(PluginHostAccess.Ssh);
+    }
+
+    /// <summary>
+    /// Every member of <c>plugin.json</c> is one the SDK reads: the manifest deserializes with unmapped members refused, so
+    /// a misplaced or misspelled member (once <c>ui.externalOrigins</c>, <c>ui.admin.menu</c>, a slot's <c>products</c>)
+    /// cannot be silently ignored. Which products a slot widget shows on is the host operator's binding, not the manifest's.
+    /// </summary>
+    [Fact]
+    public void Manifest_has_no_member_the_sdk_does_not_read()
+    {
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(PackageFolder, "plugin.json")))!;
+        var strict = new JsonSerializerOptions(HostOptions) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+
+        var read = () => json.Deserialize<PluginManifest>(strict);
+
+        read.Should().NotThrow();
+    }
+
+    /// <summary>A Fulfilment plugin is served routes and UI only when it declares <c>endpoints</c>, which the class implements.</summary>
+    [Fact]
+    public void Manifest_declares_endpoints_and_the_plugin_implements_them()
+    {
+        Manifest().Capabilities.Should().Contain(PluginCapabilities.Endpoints);
+        typeof(IPluginEndpoints).IsAssignableFrom(typeof(SitesPlugin)).Should().BeTrue();
+    }
+
+    /// <summary>The declared routes are exactly, and only once, the routes the plugin dispatches.</summary>
+    [Fact]
+    public void Declared_routes_are_exactly_the_routes_the_plugin_dispatches()
+    {
+        var declared = Declared(Manifest()).Select(Dispatched).ToList();
+        var dispatched = typeof(Routes).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Select(field => (HostRoute)field.GetValue(null)!).ToList();
+
+        declared.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(dispatched);
+    }
+
+    /// <summary>Paths are host-shaped, client routes carry a known permission, admin routes none, and no two routes collide.</summary>
+    [Fact]
+    public void Routes_follow_the_hosts_path_permission_and_uniqueness_rules()
+    {
+        var declared = Declared(Manifest()).ToList();
+        foreach (var entry in declared)
+        {
+            var route = entry.Route;
+            route.Path.Should().StartWith("/", route.Path);
+            route.Path[1..].Split('/').Should().OnlyContain(segment => RouteLiteral().IsMatch(segment) || RouteParameter().IsMatch(segment), route.Path);
+            if (entry.Area == PluginArea.Client)
+            {
+                (route.Permission == PluginPermissions.Any || ClientPermissions.Contains(route.Permission)).Should().BeTrue(route.Path);
+            }
+            else
+            {
+                route.Permission.Should().BeNull(route.Path);
+            }
+        }
+
+        foreach (var area in new[] { PluginArea.Client, PluginArea.Admin })
+        {
+            declared.Where(entry => entry.Area == area)
+                .Select(entry => $"{entry.Route.Method} {RouteParameter().Replace(entry.Route.Path, "{}")}")
+                .Should().OnlyHaveUniqueItems();
+        }
+    }
+
+    /// <summary>Every client route but the dashboard card names the service, so the plugin can verify it belongs to the caller.</summary>
+    [Fact]
+    public void Client_routes_name_the_service_so_the_plugin_verifies_it()
+    {
+        Manifest().Api.Client
+            .Where(route => route.Path != RouteTemplates.DashboardCredits)
+            .Should().OnlyContain(route => route.Path.StartsWith("/services/{serviceId}/", StringComparison.Ordinal));
+    }
+
+    /// <summary>Create and publish are strict and need PlaceNewOrders; only the chat send streams, under the heavy policy.</summary>
+    [Fact]
+    public void Create_and_publish_are_strict_and_guarded_and_chat_is_a_heavy_stream()
+    {
+        var routes = Declared(Manifest()).ToDictionary(Dispatched, entry => entry.Route);
+
+        routes[Routes.SiteCreate].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[Routes.SitePublish].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[Routes.SiteCreate].Permission.Should().Be("PlaceNewOrders");
+        routes[Routes.SitePublish].Permission.Should().Be("PlaceNewOrders");
+        routes[Routes.ChatSend].Streaming.Should().BeTrue();
+        routes[Routes.ChatSend].RateLimit.Should().Be(PluginRateLimitPolicy.Heavy);
+        routes.Where(pair => pair.Key != Routes.ChatSend).Should().OnlyContain(pair => !pair.Value.Streaming);
+    }
+
+    /// <summary>Every widget names a slot of the SDK, asks only for context keys that slot offers, and the service widgets ask for the service.</summary>
+    [Fact]
+    public void Slots_are_known_offer_the_context_keys_and_service_widgets_ask_for_the_service()
+    {
+        foreach (var widget in Manifest().Ui.Slots)
+        {
+            var slot = PluginSlots.Find(widget.Slot);
+            slot.Should().NotBeNull(widget.Slot);
+            // "None break the rule", not OnlyContain: a widget may ask for no context key at all, and OnlyContain fails an empty set.
+            widget.ContextKeys.Where(key => !slot!.Offers(key)).Should().BeEmpty(widget.Slot);
+            if (slot!.Offers(PluginSlotContextKeys.ServiceId))
+            {
+                widget.ContextKeys.Should().Contain(PluginSlotContextKeys.ServiceId, widget.Slot);
+            }
+        }
+    }
+
+    /// <summary>A widget id is the host's safe shape and appears once per slot, so the operator's hide setting can name it.</summary>
+    [Fact]
+    public void Widget_ids_are_safe_and_unique_per_slot()
+    {
+        var slots = Manifest().Ui.Slots;
+
+        slots.Should().OnlyContain(widget => RouteLiteral().IsMatch(widget.Id));
+        slots.Select(widget => $"{widget.Slot} {widget.Id}").Should().OnlyHaveUniqueItems();
+    }
+
+    /// <summary>Views are schema 1 and every block kind is a string the SDK lists.</summary>
+    [Fact]
+    public void Views_are_schema_1_with_known_string_block_kinds()
+    {
+        foreach (var path in ViewFiles(Manifest()))
+        {
+            var view = View(path);
+            view.GetProperty("schema").GetInt32().Should().Be(PluginViews.SchemaVersion, path);
+            foreach (var block in Blocks(view.GetProperty("blocks")))
+            {
+                var kind = block.GetProperty("kind");
+                kind.ValueKind.Should().Be(JsonValueKind.String, path);
+                PluginViews.BlockKinds.Should().Contain(kind.GetString(), path);
+            }
+        }
+    }
+
+    /// <summary>Every route a view names is a method-and-path object that names exactly one route of the view's panel.</summary>
+    [Fact]
+    public void Views_name_declared_routes_of_their_area_by_method_and_path()
+    {
+        var manifest = Manifest();
+        var declared = Declared(manifest).ToList();
+
+        foreach (var shown in ShownViews(manifest))
+        {
+            var routes = declared.Where(entry => entry.Area == shown.Area).Select(entry => entry.Route).ToList();
+            foreach (var reference in RouteReferences(View(shown.Path)))
+            {
+                reference.ValueKind.Should().Be(JsonValueKind.Object, shown.Path);
+                var route = RouteOf(reference);
+                routes.Count(declaredRoute => route.Names(declaredRoute)).Should().Be(1, $"{shown.Path}: {route.Method} {route.Path}");
+            }
+        }
+    }
+
+    /// <summary>Every <c>{parameter}</c> a slot view's routes need is a context key the widget asks for and its slot offers.</summary>
+    [Fact]
+    public void Slot_route_parameters_are_offered_by_the_slot_context()
+    {
+        foreach (var widget in Manifest().Ui.Slots)
+        {
+            var slot = PluginSlots.Find(widget.Slot)!;
+            var parameters = RouteReferences(View(widget.View))
+                .SelectMany(reference => RouteParameter().Matches(RouteOf(reference).Path))
+                .Select(match => match.Value[1..^1])
+                .Distinct(StringComparer.Ordinal);
+
+            // A view whose routes take no parameter is valid, so the check is "none is unoffered" (OnlyContain fails an empty set).
+            parameters.Where(parameter => !slot.Offers(parameter) || !widget.ContextKeys.Contains(parameter)).Should().BeEmpty(widget.View);
+        }
+    }
+
+    /// <summary>A literal link in a view is relative to the panel or https, never another scheme.</summary>
+    [Fact]
+    public void View_links_are_relative_or_https()
+    {
+        foreach (var path in ViewFiles(Manifest()))
+        {
+            Members(View(path), ["href", "url"])
+                .Where(property => property.Value.ValueKind == JsonValueKind.String)
+                .Select(property => property.Value.GetString()!)
+                // A view with no literal link is valid, so the check is "none is off-scheme" (OnlyContain fails an empty set).
+                .Where(link => !((link.StartsWith('/') && !link.StartsWith("//", StringComparison.Ordinal))
+                    || link.StartsWith("https://", StringComparison.Ordinal)))
+                .Should().BeEmpty(path);
+        }
+    }
+
+    /// <summary>Every view file is within the host's 256 KiB view limit.</summary>
+    [Fact]
+    public void View_files_are_at_most_256_KiB()
+    {
+        foreach (var path in ViewFiles(Manifest()))
+        {
+            new FileInfo(Path.Combine(PackageFolder, path)).Length.Should().BeLessThanOrEqualTo(MaxViewBytes, path);
+        }
+    }
+
+    /// <summary>Every label is a text key of the host's shape, in all three locales, which share one key set and no empty value.</summary>
+    [Fact]
+    public void Every_label_key_is_in_all_three_locales_which_share_one_key_set_and_have_no_empty_value()
+    {
+        var manifest = Manifest();
+        var manifestJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(PackageFolder, "plugin.json"))).RootElement;
+        var keys = Labels(manifestJson.GetProperty("settings")).Concat(Labels(manifestJson.GetProperty("ui")))
+            .Concat(ViewFiles(manifest).SelectMany(path => Labels(View(path))))
+            .Select(label => label.Key)
+            .ToHashSet();
+        var english = Locale("en");
+
+        keys.Should().OnlyContain(key => TextKey().IsMatch(key));
+        foreach (var language in Languages)
+        {
+            var locale = Locale(language);
+            locale.Keys.Should().BeEquivalentTo(english.Keys, language);
+            locale.Values.Should().OnlyContain(value => !string.IsNullOrWhiteSpace(value), language);
+            keys.Should().BeSubsetOf(locale.Keys, language);
+        }
+    }
+
+    /// <summary>
+    /// The plugin declares no product binding of its own: the host operator binds the slot widgets to products, and the host
+    /// issues SSH access only for a service of a bound product, so a second list here could only disagree with it.
+    /// </summary>
+    [Fact]
+    public void Product_binding_is_the_hosts_not_a_plugin_setting()
+    {
+        Manifest().Settings.Should().NotContain(setting => setting.Key.Contains("bound", StringComparison.OrdinalIgnoreCase));
+        Manifest().Ui.Slots.Should().OnlyContain(slot => slot.ProductIds.Count == 0);
+    }
+
+    /// <summary>The two keys are secret settings, no other setting is named like a key, and no package file holds a key value.</summary>
+    [Fact]
+    public void Secret_settings_are_secret_and_nothing_carries_a_key_value()
+    {
+        var settings = Manifest().Settings.ToDictionary(setting => setting.Key);
+
+        settings["sitesApiKey"].Type.Should().Be(PluginSettingType.Secret);
+        settings["aiServiceKey"].Type.Should().Be(PluginSettingType.Secret);
+        settings.Values.Where(setting => setting.Type != PluginSettingType.Secret)
+            .Should().OnlyContain(setting => !setting.Key.Contains("key", StringComparison.OrdinalIgnoreCase)
+                && !setting.Key.Contains("secret", StringComparison.OrdinalIgnoreCase)
+                && !setting.Key.Contains("token", StringComparison.OrdinalIgnoreCase));
+        foreach (var file in Directory.GetFiles(PackageFolder, "*.json", SearchOption.AllDirectories))
+        {
+            File.ReadAllText(file).Should().NotMatchRegex("(sk-|PRIVATE KEY|X-Api-Key|X-Service-Key)", file);
+        }
+    }
+
+    /// <summary>The ids of the view's blocks whose data source reads one of the given routes.</summary>
+    /// <param name="view">The view.</param>
+    /// <param name="routes">The routes read.</param>
+    /// <returns>Block ids; <c>&lt;no id&gt;</c> for a reader that has none, so a test can refuse it.</returns>
+    private static List<string> ReadersOf(JsonElement view, params HostRoute[] routes) =>
+        Blocks(view)
+            .Where(block => block.TryGetProperty("source", out var source)
+                && routes.Any(route => Reads(RouteOf(source.GetProperty("route")), route)))
+            .Select(block => block.TryGetProperty("id", out var id) ? id.GetString()! : "<no id>")
+            .ToList();
+
+    /// <summary>Strings of an array property.</summary>
+    /// <param name="element">The object.</param>
+    /// <param name="property">The array member.</param>
+    /// <returns>Its strings; empty when the member is missing.</returns>
+    private static List<string> StringsOf(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) ? value.EnumerateArray().Select(item => item.GetString()!).ToList() : [];
+
+    /// <summary>Submitting the create form refreshes exactly the blocks that read the site, its versions and the credits.</summary>
+    [Fact]
+    public void Creating_a_site_refreshes_every_block_that_reads_the_site()
+    {
+        var view = View("views/service-site.json");
+        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form"
+            && Reads(RouteOf(block.GetProperty("submit").GetProperty("route")), Routes.SiteCreate));
+
+        var readers = ReadersOf(view, Routes.SiteGet, Routes.SiteVersions, Routes.SiteCredits);
+
+        readers.Should().NotContain("<no id>");
+        StringsOf(form.GetProperty("submit"), "refresh").Should().BeEquivalentTo(readers.Distinct());
+    }
+
+    /// <summary>A chat turn refreshes exactly the blocks that read the credits, the site and its versions.</summary>
+    [Fact]
+    public void A_chat_turn_refreshes_the_credits_the_site_and_its_versions()
+    {
+        var view = View("views/service-site.json");
+        var chat = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "chat");
+
+        StringsOf(chat, "refresh").Should().BeEquivalentTo(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions, Routes.SiteCredits).Distinct());
+    }
+
+    /// <summary>Starting a new conversation refreshes the chat, so the old thread leaves the screen with the server's.</summary>
+    [Fact]
+    public void A_new_conversation_refreshes_the_chat()
+    {
+        var view = View("views/service-site.json");
+        var chat = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "chat");
+        var reset = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "action"
+            && Reads(RouteOf(block.GetProperty("route")), Routes.ChatReset));
+
+        chat.TryGetProperty("id", out var id).Should().BeTrue();
+        StringsOf(reset, "refresh").Should().Equal(id.GetString());
+    }
+
+    /// <summary>The publish action refreshes every block that reads the site or its versions.</summary>
+    [Fact]
+    public void Publishing_refreshes_the_site_and_its_versions()
+    {
+        var view = View("views/service-site.json");
+        var publish = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "action"
+            && Reads(RouteOf(block.GetProperty("route")), Routes.SitePublish));
+
+        StringsOf(publish, "refresh").Should().Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
+    }
+
+    /// <summary>A literal path segment, and the widget id shape: lowercase letters, digits, hyphens and underscores.</summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex("^[a-z0-9][a-z0-9_-]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex RouteLiteral();
+
+    /// <summary>A <c>{parameter}</c> path segment.</summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex("\\{[A-Za-z][A-Za-z0-9]*\\}", RegexOptions.CultureInvariant)]
+    private static partial Regex RouteParameter();
+
+    /// <summary>The host's locale text key: dotted segments starting with a letter (<c>PluginManifestValidator</c>).</summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"\A[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex TextKey();
+}
