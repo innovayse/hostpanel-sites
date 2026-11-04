@@ -6,3 +6,10 @@ obj/
 *.pem
 dev/.env
 *.key
+TestResults/
+stage/
+*.zip
+*.nupkg
+*.sig
+.vs/
+.idea/

@@ -6,6 +6,12 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Makes .editorconfig style rules (braces, unused usings, file-scoped namespaces) fail the build. -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Company>Innovayse</Company>
+    <Authors>Innovayse</Authors>
+    <Copyright>Copyright (c) 2026 Innovayse</Copyright>
+    <RepositoryUrl>https://github.com/innovayse/hostpanel-sites</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 </Project>

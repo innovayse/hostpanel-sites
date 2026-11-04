@@ -1,0 +1,149 @@
+using System.Globalization;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
+using Innovayse.Hostpanel.Plugins.Sites.Domain;
+using Microsoft.Extensions.Configuration;
+
+namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Configuration;
+
+/// <summary>
+/// Reads the plugin's settings from the configuration the host builds for it (keys
+/// <c>integration:innovayse-sites:{field}</c>). A value is checked here, once, and a bad one is reported by its field
+/// name only, so no key ever reaches a status line, a reply or a log.
+/// </summary>
+internal static class PluginSettingsReader
+{
+    /// <summary>Reads and checks the settings.</summary>
+    /// <param name="configuration">The configuration the host built for the plugin.</param>
+    /// <returns>The settings, or the first field at fault.</returns>
+    public static SettingsRead Read(IConfiguration configuration)
+    {
+        string? Value(string field) => configuration[$"integration:{PluginSettings.PluginId}:{field}"]?.Trim();
+        SettingsRead Invalid(string field) => new(null, field);
+
+        if (ServiceUrl(Value("sitesApiBaseUrl")) is not { } sitesUrl)
+        {
+            return Invalid("sitesApiBaseUrl");
+        }
+
+        if (Value("sitesApiKey") is not { Length: > 0 } sitesKey)
+        {
+            return Invalid("sitesApiKey");
+        }
+
+        if (ServiceUrl(Value("aiApiBaseUrl")) is not { } aiUrl)
+        {
+            return Invalid("aiApiBaseUrl");
+        }
+
+        if (Value("aiServiceKey") is not { Length: > 0 } aiKey)
+        {
+            return Invalid("aiServiceKey");
+        }
+
+        var prefix = Value("ownerPrefix");
+        if (!OwnerRef.IsValidPrefix(prefix))
+        {
+            return Invalid("ownerPrefix");
+        }
+
+        if (Ids(Value("prodProductIds"), required: true) is not { } prod)
+        {
+            return Invalid("prodProductIds");
+        }
+
+        if (Ids(Value("stageProductIds"), required: true) is not { } stage)
+        {
+            return Invalid("stageProductIds");
+        }
+
+        if (Ids(Value("creditsProductIds"), required: false) is not { } credits)
+        {
+            return Invalid("creditsProductIds");
+        }
+
+        Uri? orderUrl = null;
+        if (Value("orderUrl") is { Length: > 0 } order
+            && (!Uri.TryCreate(order, UriKind.Absolute, out orderUrl) || orderUrl.Scheme is not ("https" or "http")))
+        {
+            return Invalid("orderUrl");
+        }
+
+        var seconds = PluginSettings.DefaultTimeoutSeconds;
+        if (Value("upstreamTimeoutSeconds") is { Length: > 0 } timeout
+            && (!int.TryParse(timeout, NumberStyles.None, CultureInfo.InvariantCulture, out seconds) || seconds is < 1 or > PluginSettings.MaxTimeoutSeconds))
+        {
+            return Invalid("upstreamTimeoutSeconds");
+        }
+
+        int? previewPort = null;
+        if (Value("previewPort") is { Length: > 0 } port)
+        {
+            if (!int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) || parsed is < 1 or > 65_535)
+            {
+                return Invalid("previewPort");
+            }
+
+            previewPort = parsed;
+        }
+
+        var nameservers = (Value("nameservers") ?? string.Empty)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+        var limit = TimeSpan.FromSeconds(seconds);
+        var sku = Value("creditsSku") is { Length: > 0 } configured ? configured.ToLowerInvariant() : PluginSettings.DefaultCreditsSku;
+
+        return new SettingsRead(
+            new PluginSettings(
+                new UpstreamEndpoint(sitesUrl, sitesKey, limit),
+                new UpstreamEndpoint(aiUrl, aiKey, limit),
+                prefix!,
+                prod,
+                stage,
+                credits,
+                sku,
+                orderUrl,
+                nameservers,
+                previewPort),
+            null);
+    }
+
+    /// <summary>
+    /// A service address: https anywhere, or plain http to a container name or a <c>.local</c>/<c>localhost</c> host,
+    /// where the call never leaves the machine or its private network.
+    /// </summary>
+    /// <param name="value">The setting.</param>
+    /// <returns>The address, or null when it is not acceptable.</returns>
+    private static Uri? ServiceUrl(string? value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var url))
+        {
+            return null;
+        }
+
+        var host = url.IdnHost;
+        var local = !host.Contains('.', StringComparison.Ordinal)
+            || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".test", StringComparison.OrdinalIgnoreCase);
+        return url.Scheme == Uri.UriSchemeHttps || (url.Scheme == Uri.UriSchemeHttp && local) ? url : null;
+    }
+
+    /// <summary>A comma-separated list of positive product ids.</summary>
+    /// <param name="value">The setting.</param>
+    /// <param name="required">Whether an empty list is refused.</param>
+    /// <returns>The ids, or null when an item is not one or a required list is empty.</returns>
+    private static HashSet<int>? Ids(string? value, bool required)
+    {
+        var ids = new HashSet<int>();
+        foreach (var item in (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!int.TryParse(item, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+            {
+                return null;
+            }
+
+            ids.Add(id);
+        }
+
+        return required && ids.Count == 0 ? null : ids;
+    }
+}

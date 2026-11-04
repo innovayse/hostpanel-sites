@@ -1,7 +1,8 @@
 using System.Net;
-using Innovayse.SDK.Plugins.Enums;
-using Innovayse.Hostpanel.Plugins.Sites.Tests.Fakes;
-using Innovayse.Hostpanel.Plugins.Sites.Tests.Settings;
+using Hostpanel.Sdk.Plugins.Enums;
+using Innovayse.Hostpanel.Plugins.Sites.Application;
+using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
+using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests;

@@ -1,11 +1,10 @@
 using System.Net;
 using System.Text.Json;
-using Innovayse.SDK.Plugins.Endpoints;
-using Innovayse.SDK.Plugins.Enums;
-using Innovayse.Hostpanel.Plugins.Sites.Endpoints;
-using Innovayse.Hostpanel.Plugins.Sites.Tests.Fakes;
-using Innovayse.Hostpanel.Plugins.Sites.Tests.Fulfilment;
-using Innovayse.Hostpanel.Plugins.Sites.Tests.Settings;
+using Hostpanel.Sdk.Plugins.Endpoints;
+using Hostpanel.Sdk.Plugins.Enums;
+using Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Fulfilment;
+using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
+using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Security;
 

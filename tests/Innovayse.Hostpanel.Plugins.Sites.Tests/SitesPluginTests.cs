@@ -1,6 +1,7 @@
-using Innovayse.SDK.Plugins.Endpoints;
-using Innovayse.SDK.Plugins.Fulfilment;
-using Innovayse.SDK.Plugins.Lifecycle;
+using Hostpanel.Sdk.Plugins.Endpoints;
+using Hostpanel.Sdk.Plugins.Fulfilment;
+using Hostpanel.Sdk.Plugins.Lifecycle;
+using Innovayse.Hostpanel.Plugins.Sites.Application;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -27,7 +28,7 @@ public sealed class SitesPluginTests
     [Fact]
     public void Entry_point_is_named_as_the_manifest_names_it()
     {
-        typeof(SitesPlugin).FullName.Should().Be("Innovayse.Hostpanel.Plugins.Sites.SitesPlugin");
+        typeof(SitesPlugin).FullName.Should().Be("Innovayse.Hostpanel.Plugins.Sites.Application.SitesPlugin");
         typeof(SitesPlugin).Assembly.GetName().Name.Should().Be("Innovayse.Hostpanel.Plugins.Sites");
     }
 }

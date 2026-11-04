@@ -8,7 +8,8 @@
   "type": "Fulfilment",
   "category": "Sites",
   "color": "#0f766e",
-  "entryPoint": "Innovayse.Hostpanel.Plugins.Sites.SitesPlugin",
+  "icon": "icon.svg",
+  "entryPoint": "Innovayse.Hostpanel.Plugins.Sites.Application.SitesPlugin",
   "sdkVersion": "1.0",
   "locales": {
     "en": {

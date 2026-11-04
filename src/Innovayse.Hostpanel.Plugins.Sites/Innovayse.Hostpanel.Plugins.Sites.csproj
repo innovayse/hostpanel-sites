@@ -2,10 +2,15 @@
   <PropertyGroup>
     <AssemblyName>Innovayse.Hostpanel.Plugins.Sites</AssemblyName>
     <RootNamespace>Innovayse.Hostpanel.Plugins.Sites</RootNamespace>
+    <Description>AI site builder for Hostpanel hosting customers, as an installable plugin.</Description>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The host loads its own SDK: the plugin compiles against the package and ships no copy of it. -->
-    <PackageReference Include="Innovayse.SDK" Version="2.1.0-preview.2" ExcludeAssets="runtime" />
+    <!--
+      Pinned to one exact version in Directory.Packages.props, never a range, a project reference or a submodule.
+      The host loads its own SDK: the plugin compiles against the package and ships no copy of it.
+    -->
+    <PackageReference Include="Hostpanel.Sdk" ExcludeAssets="runtime" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>

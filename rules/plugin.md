@@ -1,0 +1,59 @@
+# Plugin rules
+
+This repository is one Hostpanel plugin (`innovayse-sites`, a fulfilment plugin with the `endpoints` capability), built as an independent package against the published SDK.
+
+## Contract
+
+- The plugin compiles only against the published `Hostpanel.Sdk` NuGet package, pinned to one exact version in `Directory.Packages.props`. No project reference, no submodule, no private feed. A new SDK version is a deliberate change of that one line, made by hand together with the code that adopts it; no bot opens dependency pull requests here.
+- `nuget.config` lists nuget.org as the only active source; a commented `local` line is the only other thing it may carry, for trying an unreleased SDK build, and is never committed enabled.
+- `package/plugin.json` is manifest version 2: `id` (`innovayse-sites`, never changes), `name`, `version`, `author` (Innovayse), `description`, `type`, `icon`, `entryPoint`, `sdkVersion`, typed `settings`, `locales` for en, ru and hy, the declared `api` routes and the `ui` pages and slots. The `entryPoint` is the full name of the class in `Application/` that the host builds. The `version` is the placeholder `0.0.0`; the release script writes the tag's version, and the site origins the preview links may open, into the staged copy.
+- The host builds the plugin from its configuration through the plugin constructor. Settings arrive as `integration:innovayse-sites:<key>`. The plugin never reads files, environment variables or another configuration source.
+- Routes are the ones `api` declares and nothing else; the plugin answers them through `IPluginEndpoints`. Which hosting products a slot widget shows on is the operator's binding in the host, never the manifest's and never a plugin setting.
+- The plugin never references a host assembly. A package must not carry an assembly the host already provides (the SDK, `System.*`, `Microsoft.*`, or anything named like a host assembly): the host refuses it, and a second copy of the SDK would give the process two different plugin contracts.
+
+## Layers
+
+```text
+src/Innovayse.Hostpanel.Plugins.Sites/
+  Domain/            pure rules and values: owner references, site and credit shapes, upstream endpoint and exception
+    Enums/
+  Application/       the entry point (SitesPlugin), the routes, the credit fulfilment, the settings, and the ports
+    Endpoints/       the client and admin routes, texts, site links kept in the plugin store
+    Fulfilment/      the paid, refunded and lapsed hooks
+    Interfaces/      ISitesApi, IAiSitesApi
+    Settings/        the typed settings
+    Upstream/        the shapes of a chat turn that the port exchanges
+  Infrastructure/    the HTTP clients implementing the ports, server-sent events, reading the configuration
+    Configuration/
+    Upstream/
+```
+
+- Dependencies point inward only: Infrastructure uses Application and Domain, Application uses Domain, Domain uses neither.
+- Domain has no HTTP, no configuration and no host contract.
+- The entry point is the one Application type that names an Infrastructure type, to compose the adapters and read the configuration. The architecture test pins this.
+- Every call to innovayse-sites and innovayse-ai goes through a port.
+
+## Secrets and errors
+
+- A key is never logged, never put in an exception message, never returned to the host and never present in a fixture that could work. The deploy key of a hosting account is sent once to innovayse-sites and kept nowhere by the plugin.
+- An exception from an upstream service carries a service name, a status and a machine readable code only, not the service's text or the request body.
+- Failures on our side of the HTTP call are reported as the plugin's own `UpstreamException`, so the routes only have one thing to catch.
+- A reply to a client never carries an owner reference, a site id of another client, an account user or an internal address.
+
+## The package
+
+A package is a folder with the plugin assembly, `plugin.json`, its `views/`, `icon.svg` (the icon `plugin.json` names, a plain SVG with no script, no event handler and no external reference) and `LICENSE`. `scripts/package.sh <version> <assembly-dir> <folder>` stages it from a Release build and refuses a missing icon, a second assembly and an empty or non-https `PREVIEW_ORIGINS`. Never copy the whole build output.
+
+## Signing
+
+- An uploaded package carries a detached Ed25519 signature, `plugin.sig` at its root. The host checks it before any assembly of the plugin is loaded. An unsigned package, a malformed signature, an unknown key id and a changed file are each refused with their own error.
+- The signature covers a text made of a version header, the key id and one line per file with its SHA-256 and path. The release workflow produces it with the signing tool of the Hostpanel repository, so the format is the code the host verifies with. `scripts/sign-package.sh` writes the same format for a local build.
+- Operators trust a key by adding its id and public key under `PluginSigning:OperatorKeys`. Release notes carry the key id and the public key.
+- The private key lives only in the protected `release` environment of this repository as the secret `PLUGIN_SIGNING_KEY`, with its id in `PLUGIN_SIGNING_KEY_ID`. It is never committed, never written inside a git working tree, and removed from the runner as soon as the signature exists. Only the sign step of `release.yml` sees it.
+- The signing tool comes from the Hostpanel repository at the commit named by the repository variable `HOSTPANEL_SIGNER_REF`, checked to be a full 40 character SHA before anything is fetched. It is a variable with no default, so a release never signs with a tool nobody pinned. Moving it is a reviewed change of that variable.
+
+## Release
+
+1. Merge to `main` with a line in `CHANGELOG.md`.
+2. Push the tag `v<MAJOR.MINOR.PATCH>` on a commit that is on `main`; the workflow refuses any other.
+3. `release.yml` builds, tests, stages the package with the tag's version and the `PREVIEW_ORIGINS` repository variable, signs it in the `release` environment and attaches the signed zip and its checksum to a GitHub release.

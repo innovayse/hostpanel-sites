@@ -16,31 +16,20 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "build-package: version must be MAJOR.MINOR.PATCH" >&2; exit 1; }
 [ -n "$key_id" ] || { echo "build-package: the signing key id is required (third argument)" >&2; exit 1; }
 
-origins=""
-for origin in $(printf '%s' "${PREVIEW_ORIGINS:-}" | tr ',' ' '); do
-  # The host's link rule (scheme https, exact host or one *. wildcard, exact port): anything else could never match a link.
-  if ! printf '%s' "$origin" | grep -Eq '^https://(\*\.)?[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$'; then
-    echo "build-package: PREVIEW_ORIGINS entry '$origin' is not https://host or https://*.domain[:port]" >&2
-    exit 1
-  fi
-  origins="${origins:+$origins, }\"$origin\""
-done
-[ -n "$origins" ] || { echo "build-package: PREVIEW_ORIGINS is required (the stage and live site links open only on declared origins)" >&2; exit 1; }
+# One owner of the origins rule: package.sh. Refusing here keeps a bad list from starting a container at all.
+sh "$root/scripts/package.sh" --check-origins
 
 rm -rf "$root/out" && mkdir -p "$root/out/innovayse-sites" "$root/dist"
 docker volume create hp-plugin-nuget >/dev/null
 # A new volume is root-owned; the build runs as the caller.
 timeout 120 docker run --rm -v hp-plugin-nuget:/n alpine chown "$(id -u):$(id -g)" /n
 timeout 1200 docker run --rm --memory 4g --cpus 2 -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e MALLOC_ARENA_MAX=2 -e NUGET_PACKAGES=/tmp/.nuget \
+  -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e MALLOC_ARENA_MAX=2 -e PREVIEW_ORIGINS -e NUGET_PACKAGES=/tmp/.nuget \
   -v hp-plugin-nuget:/tmp/.nuget -v "$root":/w -v "$key":/keys/signing.pem:ro -w /w \
   mcr.microsoft.com/dotnet/sdk:9.0 sh -eu -c "
     dotnet publish src/Innovayse.Hostpanel.Plugins.Sites -c Release -o out/publish -m:1 -p:Version=$version -p:InformationalVersion=$version -v q -nologo
-    cp out/publish/Innovayse.Hostpanel.Plugins.Sites.dll out/innovayse-sites/
-    cp -R package/. out/innovayse-sites/
-    sed -i 's|\"version\": \"0.0.0\"|\"version\": \"$version\"|; s|\"externalOrigins\": \[\]|\"externalOrigins\": [$origins]|' out/innovayse-sites/plugin.json
-    count=\$(find out/innovayse-sites -name '*.dll' | wc -l)
-    [ \"\$count\" -eq 1 ] || { echo 'build-package: the package must hold exactly one DLL' >&2; exit 1; }
+    rmdir out/innovayse-sites
+    sh scripts/package.sh $version out/publish out/innovayse-sites
     sh scripts/sign-package.sh out/innovayse-sites /keys/signing.pem '$key_id'
     pwsh -NoProfile -Command \"[IO.Compression.ZipFile]::CreateFromDirectory('out/innovayse-sites', 'dist/innovayse-sites-$version.zip')\"
   "

@@ -3,14 +3,15 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using Innovayse.SDK.Plugins.Endpoints;
-using Innovayse.SDK.Plugins.Enums;
-using Innovayse.SDK.Plugins.Host;
-using Innovayse.SDK.Plugins.Manifest;
-using Innovayse.SDK.Plugins.Slots;
-using Innovayse.SDK.Plugins.Ui;
-using Innovayse.Hostpanel.Plugins.Sites.Endpoints;
-using Innovayse.Hostpanel.Plugins.Sites.Tests.Fakes;
+using Hostpanel.Sdk.Plugins.Endpoints;
+using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Host;
+using Hostpanel.Sdk.Plugins.Manifest;
+using Hostpanel.Sdk.Plugins.Slots;
+using Hostpanel.Sdk.Plugins.Ui;
+using Innovayse.Hostpanel.Plugins.Sites.Application;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
+using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests;
 
@@ -225,6 +226,61 @@ public sealed partial class PackageManifestTests
         // exactly "1.0" and refused the package while it said "2.1".
         manifest.SdkVersion.Should().Be("1.0");
         manifest.HostAccess.Should().Equal(PluginHostAccess.Ssh);
+    }
+
+    /// <summary>The plugin compiles against the SDK major the host requires.</summary>
+    [Fact]
+    public void Plugin_is_built_against_sdk_three()
+    {
+        var sdk = typeof(SitesPlugin).Assembly.GetReferencedAssemblies().Single(name => name.Name == "Hostpanel.Sdk");
+
+        sdk.Version!.Major.Should().Be(3);
+    }
+
+    /// <summary>
+    /// The manifest names an icon inside the package, a hex colour for the fallback block, and the icon file ships and
+    /// is a plain SVG: an <c>svg</c> root, no script, no event handler and no reference outside the document.
+    /// </summary>
+    [Fact]
+    public void Manifest_names_an_icon_that_is_a_plain_svg_inside_the_package()
+    {
+        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(PackageFolder, "plugin.json")));
+        var icon = manifest.RootElement.GetProperty("icon").GetString();
+
+        icon.Should().Be("icon.svg");
+        Manifest().Icon.Should().Be("icon.svg");
+        manifest.RootElement.GetProperty("color").GetString().Should().MatchRegex("^#[0-9a-fA-F]{6}$");
+
+        var path = Path.Combine(PackageFolder, icon!);
+        File.Exists(path).Should().BeTrue("the icon plugin.json names must ship in the package");
+        new FileInfo(path).Length.Should().BeLessThan(4096);
+
+        // XDocument.Load refuses a DTD by default, so an entity cannot pull in anything external.
+        var root = System.Xml.Linq.XDocument.Load(path).Root!;
+        root.Name.LocalName.Should().Be("svg");
+        root.Name.NamespaceName.Should().Be("http://www.w3.org/2000/svg");
+
+        var forbidden = new[] { "script", "foreignObject", "iframe", "object", "embed", "image", "a", "animate", "set", "style" };
+        foreach (var element in root.DescendantsAndSelf())
+        {
+            forbidden.Should().NotContain(element.Name.LocalName);
+
+            foreach (var attribute in element.Attributes())
+            {
+                attribute.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase).Should().BeFalse($"event handler {attribute.Name.LocalName} is not allowed");
+                attribute.Name.LocalName.Should().NotBe("href", "an icon references nothing");
+
+                if (attribute.Name.LocalName != "xmlns" && attribute.Name.NamespaceName != "http://www.w3.org/2000/xmlns/")
+                {
+                    var value = attribute.Value.ToLowerInvariant();
+                    value.Should().NotContain("javascript:");
+                    value.Should().NotContain("http:");
+                    value.Should().NotContain("https:");
+                    value.Should().NotContain("data:");
+                    value.Should().NotContain("url(");
+                }
+            }
+        }
     }
 
     /// <summary>
