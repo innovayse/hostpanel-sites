@@ -97,11 +97,15 @@ three; the plugin explains what is missing when one is.
 
 ## Build, test, sign and package
 
+Naming follows the .NET extension convention `<Company>.<Product>.<Type>.<Name>` (as `Microsoft.Extensions.Http`):
+`src/Innovayse.Hostpanel.Plugins.Sites`, `tests/Innovayse.Hostpanel.Plugins.Sites.Tests`; the plugin id stays `innovayse-sites`.
+
 The plugin references the hostpanel SDK as the NuGet package `Innovayse.SDK` from nuget.org (`nuget.config` lists no
 other source), pinned to an exact version in both project files (`ExcludeAssets="runtime"` in the plugin: the host
 loads its own SDK). It is on `2.1.0-preview.2`, the prerelease of 2.1.0 (the 2.x endpoint contract, fulfilment
 `ClientRef` (innovayse/hostpanel#757), plugin SSH access (#758), the view schema with `PluginViewRoute` and the slot list
-with its context keys); move to `2.1.0` once it is released. No project or path outside this repository is referenced.
+with its context keys); move to `2.1.0` once it is released. This preview pin is known and tracked: it is the one
+prerelease dependency the plugin has. No project or path outside this repository is referenced.
 
 ```bash
 scripts/test.sh                            # all tests, in a throwaway SDK container (no host dotnet needed)
@@ -122,25 +126,32 @@ written by hostpanel's `backend/tools/Innovayse.Hostpanel.PluginSigner keygen`; 
 host's trust list. Keys live outside the repository (`*.pem` and `*.key` are ignored); the release key is only the
 repository secret below.
 
-**CI** (`.github/workflows/`): `ci.yml` restores, builds (warnings are errors) and tests on every push and pull request;
-`release.yml` runs on a tag `vX.Y.Z`: build, test, `build-package.sh` with the tag's version, then a GitHub release with
-the signed zip and its checksum. It needs the secret `PLUGIN_SIGNING_KEY` and the variables `PLUGIN_SIGNING_KEY_ID` and
-`PREVIEW_ORIGINS` set in the repository's Actions settings; without the key it fails instead of shipping unsigned.
+**CI** (`.github/workflows/`): `ci.yml` restores, builds (warnings are errors) and tests on a push to `main` or `develop` and on every pull request;
+`release.yml` runs on a tag `vX.Y.Z` and refuses a tag whose commit is not on `main`: one job (read-only repository
+access) builds, tests and runs `build-package.sh` with the tag's version, a second job (allowed to write releases, never
+given the key) attaches the signed zip and its checksum to a GitHub release. The secret `PLUGIN_SIGNING_KEY` and the
+variables `PLUGIN_SIGNING_KEY_ID` and `PREVIEW_ORIGINS` live in the protected `release` environment; without the key it
+fails instead of shipping unsigned. Dependabot (`.github/dependabot.yml`) keeps the pinned actions and NuGet packages
+current.
 
 ## Local development against a Hostpanel checkout
 
-Clone Hostpanel (`git clone --recurse-submodules https://github.com/innovayse/hostpanel`) and start its dev stack as its
+Local development needs the private Innovayse workspace stack running (the Sites service and innovayse-ai on its Docker
+network); without it the plugin has nothing to talk to. Clone Hostpanel
+(`git clone --recurse-submodules https://github.com/innovayse/hostpanel`) and set up its dev stack as its
 `docker/README.md` says. Then, from this repository:
 
 ```bash
 openssl genpkey -algorithm ed25519 -out ~/.config/innovayse/hostpanel-plugin/dev.pem   # once, outside any repository
 cp dev/.env.example dev/.env          # fill in PLUGIN_SIGNING_KEY_ID, PLUGIN_PUBLIC_KEY_B64 and HP_ADMIN_TOKEN_FILE
 PREVIEW_ORIGINS="https://*.sites.test" scripts/build-package.sh 0.1.0 ~/.config/innovayse/hostpanel-plugin/dev.pem innovayse-sites-dev
-docker compose ... -f docker-compose.dev.yml -f /path/to/hostpanel-sites/dev/hostpanel-overlay.yml up -d hostpanel-api
+(cd /path/to/hostpanel/docker && docker compose -f docker-compose.shared.yml -f docker-compose.dev.yml \
+  -f /path/to/hostpanel-sites/dev/hostpanel-overlay.yml up -d hostpanel-api)
 HP_ADMIN_TOKEN_FILE=... scripts/install-dev.sh dist/innovayse-sites-0.1.0.zip
 ```
 
-The overlay joins the API to the workspace network (`sites-api`, `ai-api`) and trusts the dev key as an operator key.
+The overlay joins the API to the workspace network (`sites-api`, `ai-api`; set `WORKSPACE_NETWORK` if it is not
+`innovayse_network`) and trusts the dev key as an operator key.
 Then enter the settings; the plugin card's status line says "Connected" when both keys are accepted. The Sites service
 (`innovayse-sites/backend`) and innovayse-ai stay in the private workspace; the plugin reaches them only over HTTP.
 

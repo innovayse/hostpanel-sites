@@ -1,12 +1,13 @@
 name: CI
 
-# Builds and tests the plugin on every push and pull request. It needs no secrets: the SDK comes from nuget.org
-# (pinned in the project files) and the signing tests make their own key per run.
+# Builds and tests the plugin on a push to main or develop and on every pull request. It needs no secrets: the SDK
+# comes from nuget.org (pinned in the project files) and the signing tests make their own key per run.
 #
 # Third-party actions are pinned to a commit SHA with the version in a comment, as in hostpanel.
 
 on:
   push:
+    branches: [main, develop]
   pull_request:
 
 permissions:
@@ -27,16 +28,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Restore
-        run: dotnet restore Innovayse.Sites.HostpanelPlugin.sln
+        run: dotnet restore Innovayse.Hostpanel.Plugins.Sites.sln
       # Directory.Build.props sets TreatWarningsAsErrors, so a warning or a missing XML doc fails here.
       - name: Build
-        run: dotnet build Innovayse.Sites.HostpanelPlugin.sln -c Release --no-restore
+        run: dotnet build Innovayse.Hostpanel.Plugins.Sites.sln -c Release --no-restore
       - name: Test
-        run: dotnet test Innovayse.Sites.HostpanelPlugin.sln -c Release --no-build --logger "console;verbosity=normal"
+        run: dotnet test Innovayse.Hostpanel.Plugins.Sites.sln -c Release --no-build --logger "console;verbosity=normal"
       - name: Package script checks
         run: sh scripts/tests/build-package-origins-test.sh

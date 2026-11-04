@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Innovayse.Hostpanel.Plugins.Sites</AssemblyName>
+    <RootNamespace>Innovayse.Hostpanel.Plugins.Sites</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The host loads its own SDK: the plugin compiles against the package and ships no copy of it. -->
+    <PackageReference Include="Innovayse.SDK" Version="2.1.0-preview.2" ExcludeAssets="runtime" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Innovayse.Hostpanel.Plugins.Sites.Tests" />
+  </ItemGroup>
+</Project>
