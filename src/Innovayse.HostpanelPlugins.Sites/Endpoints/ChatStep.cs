@@ -8,4 +8,8 @@ namespace Innovayse.HostpanelPlugins.Sites.Endpoints;
 /// <param name="ForgetConversation">Whether the next message starts a new conversation.</param>
 /// <param name="Text">Assistant text to add to the reply being written, or null.</param>
 /// <param name="IsDone">Whether the turn ended.</param>
-internal sealed record ChatStep(PluginEvent? Event, Guid? ConversationId, bool ForgetConversation, string? Text, bool IsDone);
+/// <param name="Failure">
+/// The sentence of a turn the AI failed, in the caller's language, or null; the routes write it into the reply, because
+/// how it is shown depends on what the reply already holds.
+/// </param>
+internal sealed record ChatStep(PluginEvent? Event, Guid? ConversationId, bool ForgetConversation, string? Text, bool IsDone, string? Failure = null);

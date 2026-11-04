@@ -7,8 +7,9 @@ using Innovayse.HostpanelPlugins.Sites.Upstream;
 namespace Innovayse.HostpanelPlugins.Sites.Endpoints;
 
 /// <summary>
-/// Turns innovayse-ai's turn events into the host chat block's vocabulary (<c>delta</c>, <c>status</c>, <c>error</c>,
-/// <c>done</c>; the routes add <c>link</c>), in the caller's language. Thinking is not shown; a tool is named only from a fixed vocabulary; a tool's
+/// Turns innovayse-ai's turn events into the host chat block's vocabulary (<c>delta</c>, <c>status</c>; the routes add
+/// <c>link</c> and write a failure sentence), in the caller's language. The AI's <c>done</c> and <c>error</c> are never
+/// forwarded under those names: the host reserves them (<see cref="HostStreamEventNames"/>). Thinking is not shown; a tool is named only from a fixed vocabulary; a tool's
 /// summary, paths and upstream messages never reach the client.
 /// </summary>
 internal static class ChatEventMapper
@@ -58,9 +59,11 @@ internal static class ChatEventMapper
                     ? Status(Texts.Get(TextKeys.ChatCreditsLeft, language, Math.Floor(Math.Max(0m, credits)).ToString(CultureInfo.InvariantCulture)))
                     : new ChatStep(null, null, false, null, false);
             case AiFrameNames.Error:
-                return new ChatStep(Event(ChatEventNames.Error, ErrorText(Str(data, AiFrameFields.Code), language)), null, false, null, false);
+                // The turn is over once the AI reports a failure; the routes write the sentence into the reply.
+                return new ChatStep(null, null, false, null, true, ErrorText(Str(data, AiFrameFields.Code), language));
             case AiFrameNames.Done:
-                return new ChatStep(PluginEvent.FromJson(new DoneEventView(), ChatEventNames.Done), null, false, null, true);
+                // The end of the stream is the end of the turn for the chat block, so the AI's done shows nothing.
+                return new ChatStep(null, null, false, null, true);
             default:
                 return new ChatStep(null, null, false, null, false);
         }
