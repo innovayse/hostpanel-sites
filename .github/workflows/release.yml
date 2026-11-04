@@ -1,0 +1,71 @@
+name: Release
+
+# On a tag vX.Y.Z: build and test, then pack the plugin package, sign it and attach the zip and its SHA-256 to a
+# GitHub release. The host installs that zip (admin -> Plugins -> Upload) once it trusts the signing key.
+#
+# Repository settings this needs (Settings -> Secrets and variables -> Actions):
+#   secret   PLUGIN_SIGNING_KEY     the Ed25519 private key: the base64 of the 32-byte key written by hostpanel's
+#                                   PluginSigner `keygen`, or an Ed25519 PEM. Never committed, never printed.
+#   variable PLUGIN_SIGNING_KEY_ID  the key id the host trusts it under (PluginSigning:MaintainerKeys/OperatorKeys).
+#   variable PREVIEW_ORIGINS        comma-separated https origins of the stage and live sites, e.g. https://*.sites.example.com
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_VERSION: "9.0.x"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  release:
+    name: Build, test, pack, sign, release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Version from tag
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build
+        run: dotnet build Innovayse.Sites.HostpanelPlugin.sln -c Release
+      - name: Test
+        run: dotnet test Innovayse.Sites.HostpanelPlugin.sln -c Release --no-build
+      - name: Pack and sign
+        env:
+          PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}
+          PLUGIN_SIGNING_KEY_ID: ${{ vars.PLUGIN_SIGNING_KEY_ID }}
+          PREVIEW_ORIGINS: ${{ vars.PREVIEW_ORIGINS }}
+        run: |
+          if [ -z "$PLUGIN_SIGNING_KEY" ] || [ -z "$PLUGIN_SIGNING_KEY_ID" ]; then
+            echo "Set the PLUGIN_SIGNING_KEY secret and the PLUGIN_SIGNING_KEY_ID variable to release" >&2
+            exit 1
+          fi
+          key="$RUNNER_TEMP/signing.key"
+          umask 077
+          printf '%s\n' "$PLUGIN_SIGNING_KEY" > "$key"
+          sh scripts/build-package.sh "${{ steps.version.outputs.version }}" "$key" "$PLUGIN_SIGNING_KEY_ID"
+          rm -f "$key"
+      - name: Attach to a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="dist/innovayse-sites-${{ steps.version.outputs.version }}.zip"
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

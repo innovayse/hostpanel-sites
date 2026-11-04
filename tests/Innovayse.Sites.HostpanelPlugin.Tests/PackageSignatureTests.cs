@@ -9,8 +9,9 @@ using Org.BouncyCastle.OpenSsl;
 namespace Innovayse.Sites.HostpanelPlugin.Tests;
 
 /// <summary>
-/// <c>scripts/sign-package.sh</c> signs a package the way the host verifies it (<c>PluginPackageSignature</c>): Ed25519
-/// over the <c>sha256sum</c>-style lines of every file but <c>plugin.sig</c>, paths with <c>/</c>, ordinal order.
+/// <c>scripts/sign-package.sh</c> signs a package the way the host verifies it (hostpanel <c>PluginSignaturePayload</c>,
+/// format v1): Ed25519 over the header line, the <c>key &lt;keyId&gt;</c> line and one <c>&lt;sha256&gt; &lt;path&gt;</c>
+/// line per file but <c>plugin.sig</c>, paths with <c>/</c>, ordinal order; <c>plugin.sig</c> is <c>{"keyId","signature"}</c>.
 /// </summary>
 public sealed class PackageSignatureTests : IDisposable
 {
@@ -23,6 +24,12 @@ public sealed class PackageSignatureTests : IDisposable
     /// <summary>The raw public key of <see cref="_key"/>, as the host holds it.</summary>
     private readonly byte[] _publicKey;
 
+    /// <summary>The 32-byte private key of <see cref="_key"/>, as hostpanel's PluginSigner stores it.</summary>
+    private readonly byte[] _privateKey;
+
+    /// <summary>The key id the test signs under.</summary>
+    private const string KeyId = "innovayse-test.1";
+
     /// <summary>Creates a key pair and a small package to sign.</summary>
     public PackageSignatureTests()
     {
@@ -32,6 +39,7 @@ public sealed class PackageSignatureTests : IDisposable
         {
             var key = (Ed25519PrivateKeyParameters)new PemReader(reader).ReadObject();
             _publicKey = key.GeneratePublicKey().GetEncoded();
+            _privateKey = key.GetEncoded();
         }
 
         File.WriteAllText(Path.Combine(_folder, "plugin.json"), "{\"id\":\"innovayse-sites\"}");
@@ -47,7 +55,29 @@ public sealed class PackageSignatureTests : IDisposable
         Sign();
 
         Verify().Should().BeTrue();
-        PublicKeyOfSignature().Should().Equal(_publicKey);
+        KeyIdOfSignature().Should().Be(KeyId);
+    }
+
+    /// <summary>A key in hostpanel PluginSigner's format (base64 of the 32-byte private key) signs the same way.</summary>
+    [Fact]
+    public void A_raw_base64_key_signs_with_the_hosts_rule()
+    {
+        File.WriteAllText(_key, Convert.ToBase64String(_privateKey) + "\n");
+
+        Sign();
+
+        Verify().Should().BeTrue();
+    }
+
+    /// <summary>A key id the host could never trust is refused before anything is signed.</summary>
+    [Fact]
+    public void An_invalid_key_id_is_refused()
+    {
+        using var process = Process.Start(new ProcessStartInfo("sh", [Script(), _folder, _key, "Bad Id"]) { RedirectStandardError = true })!;
+        process.WaitForExit(60_000).Should().BeTrue();
+
+        process.ExitCode.Should().NotBe(0);
+        File.Exists(Path.Combine(_folder, "plugin.sig")).Should().BeFalse();
     }
 
     /// <summary>A changed byte fails.</summary>
@@ -101,28 +131,32 @@ public sealed class PackageSignatureTests : IDisposable
     }
 
     /// <summary>Signs the package folder with the temporary key.</summary>
-    private void Sign() => Run("sh", Script(), _folder, _key);
-
-    /// <summary>Derives the raw public key from the temporary private key.</summary>
-    /// <returns>The 32-byte public key.</returns>
-    private byte[] PublicKeyOfSignature()
+    private void Sign()
     {
-        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(_folder, "plugin.sig")));
-        return Convert.FromBase64String(document.RootElement.GetProperty("publicKey").GetString()!);
+        Run("sh", Script(), _folder, _key, KeyId);
     }
 
-    /// <summary>The host's verification, copied: payload lines, ordinal order, plugin.sig left out.</summary>
+    /// <summary>Reads the key id the signature names.</summary>
+    /// <returns>The <c>keyId</c> of <c>plugin.sig</c>.</returns>
+    private string KeyIdOfSignature()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(_folder, "plugin.sig")));
+        return document.RootElement.GetProperty("keyId").GetString()!;
+    }
+
+    /// <summary>The host's verification, copied: header, key line, payload lines in ordinal order, plugin.sig left out.</summary>
     private bool Verify()
     {
         using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(_folder, "plugin.sig")));
         var signature = Convert.FromBase64String(document.RootElement.GetProperty("signature").GetString()!);
-        var text = new StringBuilder();
+        var keyId = document.RootElement.GetProperty("keyId").GetString()!;
+        var text = new StringBuilder().Append("innovayse-plugin-signature-v1\n").Append("key ").Append(keyId).Append('\n');
         foreach (var file in Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(_folder, file).Replace(Path.DirectorySeparatorChar, '/'))
             .Where(relative => relative != "plugin.sig")
             .OrderBy(relative => relative, StringComparer.Ordinal))
         {
-            text.Append(Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(_folder, file))))).Append("  ").Append(file).Append('\n');
+            text.Append(Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(_folder, file))))).Append(' ').Append(file).Append('\n');
         }
 
         var payload = Encoding.UTF8.GetBytes(text.ToString());

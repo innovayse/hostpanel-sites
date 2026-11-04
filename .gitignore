@@ -5,3 +5,4 @@ bin/
 obj/
 *.pem
 dev/.env
+*.key

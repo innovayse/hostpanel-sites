@@ -1,5 +1,7 @@
 # Innovayse Sites: hostpanel plugin
 
+Repository: github.com/innovayse/hostpanel-sites (private). Published by Innovayse; see [LICENSE](LICENSE).
+
 A private, signed hostpanel plugin (`innovayse-sites`, manifest v2, type `Fulfilment`) that sells and runs the AI
 site builder inside a hostpanel client panel: AI credits granted when an invoice is paid, one site per live hosting
 service (stage + prod hosting accounts), a streamed chat with the AI, a stage preview and a Publish button. hostpanel
@@ -30,13 +32,8 @@ caller's language as its detail. Routes have no ids, so the views in `package/vi
 the area is that of the page or slot showing the view, and each `{serviceId}` is filled from the slot context key the
 widget asks for (`contextKeys`).
 
-**Not working end to end yet.** The slot index with a verified context (innovayse/hostpanel#820) is merged. The host halves
-of the UI index and page views (innovayse/hostpanel#643) and of the view route references (#818) are still pending, so
-no panel renders these views yet. Every client route reads the caller's services, which fails until
-innovayse/hostpanel#642 lands (`IPluginHostApi.ListServicesAsync` still throws on the 2.x host routes). Admin calls carry
-no client (`ClientRef` null, a plugin-wide store, a host bound to no client), so the admin service panel cannot find the
-service's owner or the records kept in that client's store: it needs the host to bind an admin service call to the
-service's client.
+**Host requirements.** A Hostpanel build that serves the `endpoints` capability, client plugin pages and slots and plugin
+SSH access (innovayse/hostpanel#843 and later) and accepts manifest `sdkVersion` `1.0`.
 
 The owner of a hostpanel client is `{ownerPrefix}:{first 40 hex of SHA-256(ClientRef)}`, where `ClientRef` is the host's
 plugin-scoped reference to the client: the same in fulfilment contexts and endpoint calls.
@@ -87,40 +84,65 @@ of both services after paying.
 hostpanel has no required-companion products yet, so the storefront group description asks the client to order all
 three; the plugin explains what is missing when one is.
 
-## Build, sign and package
+## Install from the signed package
 
-The plugin references the hostpanel SDK as the NuGet package `Innovayse.SDK`, pinned in the project files like any
-other package (`ExcludeAssets="runtime"` in the plugin: the host loads its own SDK). It is on `2.1.0-preview.2`, the
-prerelease of 2.1.0 (the 2.x endpoint contract, fulfilment `ClientRef` (innovayse/hostpanel#757) and plugin SSH access
-(#758), and the view schema with `PluginViewRoute` and the slot list with its context keys); move to `2.1.0` once it is released.
+1. Download `innovayse-sites-<version>.zip` (and its `.sha256`) from the repository's GitHub release.
+2. Make Hostpanel trust the release key: the maintainers publish its key id and public key; an operator adds them as
+   `PluginSigning__OperatorKeys__0__KeyId` and `PluginSigning__OperatorKeys__0__PublicKey` (base64 of the 32-byte public
+   key) unless they already ship in Hostpanel's `PluginSigning:MaintainerKeys`. Outside Development and Testing an
+   unsigned or unknown-key package is refused.
+3. Admin -> Plugins -> upload the zip (or place it in the install folder); an upgrade is staged and applied on restart.
+4. Admin -> Apps & Integrations -> Innovayse Sites: enter the settings above and enable it.
+5. Admin -> Plugins: bind the slot widgets to the live and stage hosting products (see "Product binding").
+
+## Build, test, sign and package
+
+The plugin references the hostpanel SDK as the NuGet package `Innovayse.SDK` from nuget.org (`nuget.config` lists no
+other source), pinned to an exact version in both project files (`ExcludeAssets="runtime"` in the plugin: the host
+loads its own SDK). It is on `2.1.0-preview.2`, the prerelease of 2.1.0 (the 2.x endpoint contract, fulfilment
+`ClientRef` (innovayse/hostpanel#757), plugin SSH access (#758), the view schema with `PluginViewRoute` and the slot list
+with its context keys); move to `2.1.0` once it is released. No project or path outside this repository is referenced.
 
 ```bash
-scripts/test.sh                            # all tests, in a throwaway SDK container
-PREVIEW_ORIGINS="https://*.sites.example.com" scripts/build-package.sh 1.0.0 /path/to/signing.pem
+scripts/test.sh                            # all tests, in a throwaway SDK container (no host dotnet needed)
+sh scripts/tests/build-package-origins-test.sh
+PREVIEW_ORIGINS="https://*.sites.example.com" scripts/build-package.sh 1.0.0 /path/to/signing.key <key-id>
 ```
 
 `build-package.sh` publishes the plugin in a throwaway container, assembles `out/innovayse-sites` (the plugin DLL only,
-no SDK copy, plus `package/`), fills in the version and the site origins the links may open (`PREVIEW_ORIGINS`, required: each `https://host` or
-`https://*.domain` with an optional port; the host renders an absolute link only on https and only on a declared origin,
-so the script refuses an empty list or an http origin rather than ship blank links; `scripts/tests/build-package-origins-test.sh`), signs it with
-`scripts/sign-package.sh` (Ed25519 over the host's payload rule, written to `plugin.sig`) and zips it to
-`dist/innovayse-sites-<version>.zip`.
+no SDK copy, plus `package/`), fills in the version and the site origins the links may open (`PREVIEW_ORIGINS`, required:
+each `https://host` or `https://*.domain` with an optional port; the host renders an absolute link only on https and only
+on a declared origin, so the script refuses an empty list or an http origin rather than ship blank links), signs it with
+`scripts/sign-package.sh` and zips it to `dist/innovayse-sites-<version>.zip` with a `.sha256` beside it.
 
-Signing keys: a development key is generated once with `openssl genpkey -algorithm ed25519` into
-`~/.config/innovayse/hostpanel-plugin/dev.pem`, outside the repository (`*.pem` is ignored). The production key is held
-offline or in a protected CI variable, never in the repository. The host trusts a key through
-`Plugins__TrustedSigningKeys__0` (the base64 of the 32-byte public key, the `publicKey` of `plugin.sig`).
+**Signing.** `sign-package.sh` writes the host's format v1 (hostpanel `PluginSignaturePayload`): Ed25519 over
+`innovayse-plugin-signature-v1`, `key <keyId>` and one `<sha256> <path>` line per file, as `plugin.sig`
+`{"keyId","signature"}`. The key file is an Ed25519 PEM (`openssl genpkey -algorithm ed25519`) or the base64 raw key
+written by hostpanel's `backend/tools/Innovayse.Hostpanel.PluginSigner keygen`; the script prints the public key for the
+host's trust list. Keys live outside the repository (`*.pem` and `*.key` are ignored); the release key is only the
+repository secret below.
 
-## Loading it into a hostpanel dev stack
+**CI** (`.github/workflows/`): `ci.yml` restores, builds (warnings are errors) and tests on every push and pull request;
+`release.yml` runs on a tag `vX.Y.Z`: build, test, `build-package.sh` with the tag's version, then a GitHub release with
+the signed zip and its checksum. It needs the secret `PLUGIN_SIGNING_KEY` and the variables `PLUGIN_SIGNING_KEY_ID` and
+`PREVIEW_ORIGINS` set in the repository's Actions settings; without the key it fails instead of shipping unsigned.
+
+## Local development against a Hostpanel checkout
+
+Clone Hostpanel (`git clone --recurse-submodules https://github.com/innovayse/hostpanel`) and start its dev stack as its
+`docker/README.md` says. Then, from this repository:
 
 ```bash
-cp dev/.env.example dev/.env          # fill in PLUGIN_PUBLIC_KEY_B64 and HP_ADMIN_TOKEN_FILE
-docker compose -p hostpanel-wt ... -f docker-compose.dev.yml -f /path/to/hostpanel-plugin/dev/hostpanel-overlay.yml up -d hostpanel-api
+openssl genpkey -algorithm ed25519 -out ~/.config/innovayse/hostpanel-plugin/dev.pem   # once, outside any repository
+cp dev/.env.example dev/.env          # fill in PLUGIN_SIGNING_KEY_ID, PLUGIN_PUBLIC_KEY_B64 and HP_ADMIN_TOKEN_FILE
+PREVIEW_ORIGINS="https://*.sites.test" scripts/build-package.sh 0.1.0 ~/.config/innovayse/hostpanel-plugin/dev.pem innovayse-sites-dev
+docker compose ... -f docker-compose.dev.yml -f /path/to/hostpanel-sites/dev/hostpanel-overlay.yml up -d hostpanel-api
 HP_ADMIN_TOKEN_FILE=... scripts/install-dev.sh dist/innovayse-sites-0.1.0.zip
 ```
 
-The overlay joins the API to the workspace network (`sites-api`, `ai-api`) and trusts the dev key; unsigned plugins stay
-refused. Then enter the settings; the plugin card's status line says "Connected" when both keys are accepted.
+The overlay joins the API to the workspace network (`sites-api`, `ai-api`) and trusts the dev key as an operator key.
+Then enter the settings; the plugin card's status line says "Connected" when both keys are accepted. The Sites service
+(`innovayse-sites/backend`) and innovayse-ai stay in the private workspace; the plugin reaches them only over HTTP.
 
 ## Troubleshooting
 
@@ -136,7 +158,7 @@ refused. Then enter the settings; the plugin card's status line says "Connected"
   failed and the tier had no other route to fall back to. Give the tier the sites product is bound to a secondary route
   (ai-admin → Tiers; Position 1, ideally on another vendor). innovayse-ai then logs
   `Turn answered by {Provider}/{Model} after {Fallbacks} fallback(s)`. The local stack seeds two routes
-  (`dev/e2e-local/seed-ai-catalog.sql`); start the stub with `STUB_RATE_LIMIT_MODELS=claude-haiku-4-5` to watch the
+  (in the workspace's `dev/e2e-local/seed-ai-catalog.sql`); start the stub with `STUB_RATE_LIMIT_MODELS=claude-haiku-4-5` to watch the
   fallback answer.
 - **Chat says "We have been notified and are fixing it":** a configuration problem on our side: a provider credential
   the vendor rejects, a model id it does not know, a vendor account out of credit, or a tier with no route. innovayse-ai

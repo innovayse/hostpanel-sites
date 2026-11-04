@@ -9,7 +9,7 @@ script="$here/../build-package.sh"
 failures=0
 
 refused() {
-  if PREVIEW_ORIGINS="$1" sh "$script" 1.0.0 /tmp/unused-signing-key.pem >/dev/null 2>&1; then
+  if PREVIEW_ORIGINS="$1" sh "$script" 1.0.0 /tmp/unused-signing-key.pem test-key >/dev/null 2>&1; then
     echo "FAIL: PREVIEW_ORIGINS='$1' was accepted"
     failures=$((failures + 1))
   else

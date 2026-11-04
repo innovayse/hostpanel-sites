@@ -4,7 +4,8 @@
 services:
   hostpanel-api:
     environment:
-      Plugins__TrustedSigningKeys__0: ${PLUGIN_PUBLIC_KEY_B64:?PLUGIN_PUBLIC_KEY_B64 must be set}
+      PluginSigning__OperatorKeys__0__KeyId: ${PLUGIN_SIGNING_KEY_ID:?PLUGIN_SIGNING_KEY_ID must be set}
+      PluginSigning__OperatorKeys__0__PublicKey: ${PLUGIN_PUBLIC_KEY_B64:?PLUGIN_PUBLIC_KEY_B64 must be set}
     networks:
       - default
       - innovayse_network
