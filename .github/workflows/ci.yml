@@ -40,6 +40,6 @@ jobs:
       - name: Build
         run: dotnet build Innovayse.HostpanelPlugins.Sites.sln -c Release --no-restore
       - name: Test
-        run: dotnet test Innovayse.HostpanelPlugins.Sites.sln -c Release --no-build --logger "console;verbosity=normal"
+        run: timeout 20m dotnet test Innovayse.HostpanelPlugins.Sites.sln -c Release --no-build --blame-hang --blame-hang-timeout 5m --logger "console;verbosity=normal"
       - name: Package script checks
         run: sh scripts/tests/build-package-origins-test.sh

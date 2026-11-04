@@ -77,7 +77,7 @@ public sealed class AdminRoutesTests
         var reply = await world.Plugin().HandleAsync(world.Call(Routes.AdminService, null, "10", language), CancellationToken.None);
 
         var panel = Calls.Json(reply);
-        panel.GetProperty("status").GetString().Should().Be(AdminRoutes.UnboundStatus);
+        panel.GetProperty("status").GetString().Should().Be(SiteStatuses.Unbound);
         panel.GetProperty("notice").GetString().Should().Contain(notice);
         panel.GetProperty("versions").EnumerateArray().Should().BeEmpty();
         panel.TryGetProperty("domain", out _).Should().BeFalse();

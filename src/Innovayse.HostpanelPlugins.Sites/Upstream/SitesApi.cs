@@ -1,83 +1,9 @@
 using System.Globalization;
 using Innovayse.HostpanelPlugins.Sites.Owners;
+using Innovayse.HostpanelPlugins.Sites.Upstream.Enums;
+using Innovayse.HostpanelPlugins.Sites.Upstream.Extensions;
 
 namespace Innovayse.HostpanelPlugins.Sites.Upstream;
-
-/// <summary>The environments of a site; the path segment of <c>PUT .../targets/{environment}</c>.</summary>
-internal enum SiteTarget
-{
-    /// <summary>Where every version is previewed.</summary>
-    Stage,
-
-    /// <summary>The live site.</summary>
-    Prod,
-}
-
-/// <summary>A hosting account a site deploys to, as innovayse-sites shows it (never its key).</summary>
-/// <param name="Host">SSH host.</param>
-/// <param name="Port">SSH port.</param>
-/// <param name="User">Account user.</param>
-/// <param name="Domain">The account's domain.</param>
-/// <param name="HasKey">Whether a key is set.</param>
-internal sealed record TargetInfo(string Host, int Port, string User, string Domain, bool HasKey);
-
-/// <summary>A site as innovayse-sites shows it.</summary>
-/// <param name="Id">Site id.</param>
-/// <param name="Slug">Slug.</param>
-/// <param name="DisplayName">Name.</param>
-/// <param name="OwnerRef">Owner.</param>
-/// <param name="Status">Lifecycle status.</param>
-/// <param name="Stage">Stage target, once set.</param>
-/// <param name="Prod">Prod target, once set.</param>
-/// <param name="LastVersionNumber">Latest version number.</param>
-/// <param name="LiveStageRelease">Release live on stage, or null.</param>
-/// <param name="LiveProdRelease">Release live on prod, or null.</param>
-internal sealed record SiteInfo(
-    Guid Id,
-    string Slug,
-    string DisplayName,
-    string OwnerRef,
-    string Status,
-    TargetInfo? Stage,
-    TargetInfo? Prod,
-    int LastVersionNumber,
-    string? LiveStageRelease,
-    string? LiveProdRelease);
-
-/// <summary>A version of a site.</summary>
-/// <param name="Number">Number within the site.</param>
-/// <param name="Message">Commit message.</param>
-/// <param name="Status">Check and build status.</param>
-/// <param name="ReleaseId">The release its build chose, or null.</param>
-/// <param name="CreatedAt">When it was recorded.</param>
-internal sealed record VersionInfo(int Number, string? Message, string Status, string? ReleaseId, DateTimeOffset CreatedAt);
-
-/// <summary>A page of items.</summary>
-/// <typeparam name="T">The item.</typeparam>
-/// <param name="Items">The items.</param>
-/// <param name="PageNumber">1-based page.</param>
-/// <param name="PageSize">Page size.</param>
-/// <param name="TotalCount">All items.</param>
-internal sealed record Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSize, int TotalCount);
-
-/// <summary>A deployment innovayse-sites started.</summary>
-/// <param name="Id">Deployment id.</param>
-/// <param name="VersionNumber">The version deployed.</param>
-/// <param name="Status">Its status.</param>
-internal sealed record DeploymentInfo(Guid Id, int VersionNumber, string Status);
-
-/// <summary>The body of <c>PUT .../targets/{environment}</c>.</summary>
-/// <param name="Host">SSH host.</param>
-/// <param name="Port">SSH port.</param>
-/// <param name="User">Account user.</param>
-/// <param name="Domain">The account's domain.</param>
-/// <param name="PrivateKey">The deploy key, OpenSSH, unencrypted; sent once and kept nowhere by the plugin.</param>
-internal sealed record TargetBody(string Host, int Port, string User, string Domain, string PrivateKey)
-{
-    /// <summary>Describes the target without its key.</summary>
-    /// <returns>The address.</returns>
-    public override string ToString() => $"{User}@{Host}:{Port} ({Domain})";
-}
 
 /// <summary>
 /// The innovayse-sites calls the plugin makes, with its Owner key (<c>X-Api-Key</c>, scopes up to
@@ -89,9 +15,23 @@ internal sealed class SitesApi : UpstreamClient
     /// <summary>The named client.</summary>
     public const string ClientName = "innovayse-sites";
 
+    /// <summary>The header the Owner key goes in.</summary>
+    private const string ApiKeyHeader = "X-Api-Key";
+
+    /// <summary>The route that answers who the key belongs to; used only to prove the key works.</summary>
+    private const string WhoAmIRoute = "api/v1/access/whoami";
+
+    /// <summary>The sites collection.</summary>
+    private const string SitesRoute = "api/v1/sites";
+
+    /// <summary>
+    /// How many of an owner's sites one listing reads: the first page only, sized so one owner's sites fit in it.
+    /// </summary>
+    private const int OwnerSitesPageSize = 100;
+
     /// <summary>Initializes a new instance of the <see cref="SitesApi"/> class.</summary>
     /// <param name="clients">Creates the named client.</param>
-    /// <param name="endpoint">innovayse-sites.</param>
+    /// <param name="endpoint">innovayse-sites: its address, the Owner key and the call time limit.</param>
     public SitesApi(IHttpClientFactory clients, UpstreamEndpoint endpoint)
         : base(clients, endpoint)
     {
@@ -101,65 +41,92 @@ internal sealed class SitesApi : UpstreamClient
     protected override string Name => ClientName;
 
     /// <inheritdoc />
-    protected override string KeyHeader => "X-Api-Key";
+    protected override string KeyHeader => ApiKeyHeader;
 
-    /// <summary>Checks the key.</summary>
+    /// <summary>Checks the key: succeeds when innovayse-sites accepts it.</summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task WhoAmIAsync(CancellationToken ct) => SendAsync<object>(HttpMethod.Get, "api/v1/access/whoami", null, ct);
+    /// <exception cref="UpstreamException">innovayse-sites refused the key, failed or did not answer in time.</exception>
+    public Task WhoAmIAsync(CancellationToken ct) => SendAsync<object>(HttpMethod.Get, WhoAmIRoute, null, ct);
 
     /// <summary>Creates a site.</summary>
-    /// <param name="slug">Slug.</param>
-    /// <param name="displayName">Name.</param>
-    /// <param name="ownerRef">Owner.</param>
+    /// <param name="slug">The URL-safe name asked for.</param>
+    /// <param name="displayName">The name the owner gave the site.</param>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The site.</returns>
-    public async Task<SiteInfo> CreateSiteAsync(string slug, string displayName, string ownerRef, CancellationToken ct) =>
-        (await SendAsync<SiteInfo>(HttpMethod.Post, "api/v1/sites", new { slug, displayName, ownerRef = OwnerRef.Normalize(ownerRef) }, ct))!;
+    /// <returns>The site innovayse-sites created.</returns>
+    /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
+    public Task<SiteInfo> CreateSiteAsync(string slug, string displayName, string ownerRef, CancellationToken ct) =>
+        SendForAsync<SiteInfo>(
+            HttpMethod.Post, SitesRoute, new NewSiteBody(slug, displayName, OwnerRef.Normalize(ownerRef)), ct);
 
-    /// <summary>An owner's sites, the first hundred.</summary>
-    /// <param name="ownerRef">Owner.</param>
+    /// <summary>An owner's sites, the first <see cref="OwnerSitesPageSize"/>.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The sites.</returns>
-    public async Task<IReadOnlyList<SiteInfo>> ListSitesAsync(string ownerRef, CancellationToken ct) =>
-        (await SendAsync<Page<SiteInfo>>(
-            HttpMethod.Get, $"api/v1/sites?ownerRef={Uri.EscapeDataString(OwnerRef.Normalize(ownerRef))}&pageNumber=1&pageSize=100", null, ct))!.Items;
+    /// <returns>The sites; empty when the owner has none.</returns>
+    /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
+    public async Task<IReadOnlyList<SiteInfo>> ListSitesAsync(string ownerRef, CancellationToken ct)
+    {
+        var owner = Uri.EscapeDataString(OwnerRef.Normalize(ownerRef));
+        var path = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{SitesRoute}?ownerRef={owner}&pageNumber=1&pageSize={OwnerSitesPageSize}");
+        return (await SendForAsync<Page<SiteInfo>>(HttpMethod.Get, path, null, ct)).Items;
+    }
 
     /// <summary>One site.</summary>
-    /// <param name="siteId">Site.</param>
+    /// <param name="siteId">The site's id in innovayse-sites.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The site.</returns>
-    public async Task<SiteInfo> GetSiteAsync(Guid siteId, CancellationToken ct) =>
-        (await SendAsync<SiteInfo>(HttpMethod.Get, $"api/v1/sites/{siteId}", null, ct))!;
+    /// <exception cref="UpstreamException">innovayse-sites refused (404 when unknown), failed or timed out.</exception>
+    public Task<SiteInfo> GetSiteAsync(Guid siteId, CancellationToken ct) =>
+        SendForAsync<SiteInfo>(HttpMethod.Get, SitePath(siteId), null, ct);
 
     /// <summary>Sets a target of a site.</summary>
-    /// <param name="siteId">Site.</param>
+    /// <param name="siteId">The site's id in innovayse-sites.</param>
     /// <param name="target">Stage or prod.</param>
-    /// <param name="body">The account and its key.</param>
+    /// <param name="body">The hosting account and its deploy key.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task SetTargetAsync(Guid siteId, SiteTarget target, TargetBody body, CancellationToken ct) =>
-        SendAsync<object>(HttpMethod.Put, $"api/v1/sites/{siteId}/targets/{target.ToString().ToLowerInvariant()}", body, ct);
+    /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="target"/> is not a defined target.</exception>
+    public Task SetTargetAsync(Guid siteId, SiteTarget target, TargetBody body, CancellationToken ct)
+    {
+        var path = string.Create(
+            CultureInfo.InvariantCulture, $"{SitePath(siteId)}/targets/{target.ToPathSegment()}");
+        return SendAsync<object>(HttpMethod.Put, path, body, ct);
+    }
 
     /// <summary>A page of a site's versions, newest first.</summary>
-    /// <param name="siteId">Site.</param>
-    /// <param name="pageNumber">1-based page.</param>
-    /// <param name="pageSize">Page size.</param>
+    /// <param name="siteId">The site's id in innovayse-sites.</param>
+    /// <param name="pageNumber">The 1-based page number.</param>
+    /// <param name="pageSize">The most versions on the page.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The page.</returns>
-    public async Task<Page<VersionInfo>> ListVersionsAsync(Guid siteId, int pageNumber, int pageSize, CancellationToken ct) =>
-        (await SendAsync<Page<VersionInfo>>(
-            HttpMethod.Get,
-            string.Create(CultureInfo.InvariantCulture, $"api/v1/sites/{siteId}/versions?pageNumber={pageNumber}&pageSize={pageSize}"),
-            null,
-            ct))!;
+    /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
+    public Task<Page<VersionInfo>> ListVersionsAsync(Guid siteId, int pageNumber, int pageSize, CancellationToken ct)
+    {
+        var path = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{SitePath(siteId)}/versions?pageNumber={pageNumber}&pageSize={pageSize}");
+        return SendForAsync<Page<VersionInfo>>(HttpMethod.Get, path, null, ct);
+    }
 
     /// <summary>Publishes a version to prod.</summary>
-    /// <param name="siteId">Site.</param>
-    /// <param name="number">Version number.</param>
+    /// <param name="siteId">The site's id in innovayse-sites.</param>
+    /// <param name="number">The number of the version to publish.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The running deployment.</returns>
-    public async Task<DeploymentInfo> PublishAsync(Guid siteId, int number, CancellationToken ct) =>
-        (await SendAsync<DeploymentInfo>(
-            HttpMethod.Post, string.Create(CultureInfo.InvariantCulture, $"api/v1/sites/{siteId}/versions/{number}/publish"), null, ct))!;
+    /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
+    public Task<DeploymentInfo> PublishAsync(Guid siteId, int number, CancellationToken ct)
+    {
+        var path = string.Create(CultureInfo.InvariantCulture, $"{SitePath(siteId)}/versions/{number}/publish");
+        return SendForAsync<DeploymentInfo>(HttpMethod.Post, path, null, ct);
+    }
+
+    /// <summary>The path of one site.</summary>
+    /// <param name="siteId">The site's id in innovayse-sites.</param>
+    /// <returns>The path, e.g. <c>api/v1/sites/{id}</c>.</returns>
+    private static string SitePath(Guid siteId) =>
+        string.Create(CultureInfo.InvariantCulture, $"{SitesRoute}/{siteId}");
 }

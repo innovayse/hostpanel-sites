@@ -1,4 +1,6 @@
 using System.Reflection;
+using Innovayse.HostpanelPlugins.Sites.Endpoints.Extensions;
+using Innovayse.HostpanelPlugins.Sites.Endpoints.Views;
 using Innovayse.SDK.Plugins.Endpoints;
 using Innovayse.SDK.Plugins.Lifecycle;
 using Innovayse.HostpanelPlugins.Sites.Owners;
@@ -14,8 +16,14 @@ namespace Innovayse.HostpanelPlugins.Sites.Endpoints;
 /// </summary>
 internal sealed class AdminRoutes
 {
-    /// <summary>The panel's status when the host bound no client to the admin call.</summary>
-    public const string UnboundStatus = "unbound";
+    /// <summary>The page of versions the admin service panel reads: the first one.</summary>
+    private const int VersionsPage = 1;
+
+    /// <summary>How many of the latest versions the admin service panel shows.</summary>
+    private const int VersionsShown = 5;
+
+    /// <summary>The separator between product ids in the overview's products line.</summary>
+    private const string ProductSeparator = ", ";
 
     /// <summary>The settings.</summary>
     private readonly PluginSettings _settings;
@@ -63,7 +71,7 @@ internal sealed class AdminRoutes
             sites += await links.SiteAsync(service.Id, ct) is { State: SiteState.Ready } ? 1 : 0;
         }
 
-        return RouteContext.Ok(new { available = Math.Max(0m, Math.Floor(credits.Available)), sites });
+        return RouteContext.Ok(new DashboardView(credits.WholeAvailable(), sites));
     }
 
     /// <summary>The admin overview.</summary>
@@ -72,16 +80,21 @@ internal sealed class AdminRoutes
     /// <returns>The overview.</returns>
     public PluginReply Overview(PluginCall call, PluginStatusReport status)
     {
-        var version = typeof(AdminRoutes).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
-        return RouteContext.Ok(new
-        {
-            connection = status.Detail,
-            sitesApi = _settings.SitesApi.BaseUrl.ToString(),
-            aiApi = _settings.AiApi.BaseUrl.ToString(),
-            keys = Texts.Get("admin.keysConfigured", call.Language),
-            products = $"live {string.Join(", ", _settings.ProdProductIds)} · stage {string.Join(", ", _settings.StageProductIds)} · credits {string.Join(", ", _settings.CreditsProductIds)} / {_settings.CreditsSku}",
-            version,
-        });
+        var version = typeof(AdminRoutes).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? Texts.Get(TextKeys.AdminVersionUnknown, call.Language);
+        return RouteContext.Ok(new AdminOverviewView(
+            Connection: status.Detail,
+            SitesApi: _settings.SitesApi.BaseUrl.ToString(),
+            AiApi: _settings.AiApi.BaseUrl.ToString(),
+            Keys: Texts.Get(TextKeys.AdminKeysConfigured, call.Language),
+            Products: Texts.Get(
+                TextKeys.AdminProducts,
+                call.Language,
+                string.Join(ProductSeparator, _settings.ProdProductIds),
+                string.Join(ProductSeparator, _settings.StageProductIds),
+                string.Join(ProductSeparator, _settings.CreditsProductIds),
+                _settings.CreditsSku),
+            Version: version));
     }
 
     /// <summary>
@@ -93,12 +106,8 @@ internal sealed class AdminRoutes
     /// <returns><c>status: unbound</c>, the notice in the caller's language and no versions.</returns>
     public PluginReply UnboundService(PluginCall call)
     {
-        return RouteContext.Ok(new
-        {
-            status = UnboundStatus,
-            notice = Texts.Get("admin.serviceUnbound", call.Language),
-            versions = Array.Empty<object>(),
-        });
+        return RouteContext.Ok(new AdminServiceView(
+            SiteStatuses.Unbound, Domain: null, Notice: Texts.Get(TextKeys.AdminServiceUnbound, call.Language), Versions: []));
     }
 
     /// <summary>The site of one service, for its admin panel.</summary>
@@ -110,15 +119,11 @@ internal sealed class AdminRoutes
         var (site, problem) = await _siteRoutes.SiteAsync(route, ct);
         if (problem is not null || site is null)
         {
-            return problem ?? RouteContext.Ok(new { status = "none" });
+            return problem ?? RouteContext.Ok(new AdminServiceView(SiteStatuses.None, Domain: null, Notice: null, Versions: null));
         }
 
-        var versions = await _sites.ListVersionsAsync(site.Id, 1, 5, ct);
-        return RouteContext.Ok(new
-        {
-            status = site.Status,
-            domain = site.Prod?.Domain,
-            versions = versions.Items.Select(version => new { version.Number, version.Status, version.CreatedAt }).ToList(),
-        });
+        var versions = await _sites.ListVersionsAsync(site.Id, VersionsPage, VersionsShown, ct);
+        return RouteContext.Ok(new AdminServiceView(
+            site.Status, site.Prod?.Domain, Notice: null, versions.Items.Select(version => version.ToAdminView(SiteRoutes.VersionStatusText(version.Status, route.Language))).ToList()));
     }
 }

@@ -111,7 +111,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
         }
         catch (UpstreamException ex)
         {
-            _logger.LogWarning("{Area} {Method} {Route} failed upstream: {Failure}", call.Area, call.Method, call.Route, ex.Message);
+            _logger.LogWarning("{Area} {Method} {Route} failed upstream: {Code} {Status}", call.Area, call.Method, call.Route, ex.Code, ex.Status);
             return RouteContext.Problem(call.Language, HttpStatusCode.BadGateway, "site.unavailable");
         }
     }
@@ -177,7 +177,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
         }
         catch (UpstreamException ex)
         {
-            _logger.LogWarning("Status check of {Service} failed: {Failure}", service, ex.Message);
+            _logger.LogWarning("Status check of {Service} failed: {Code} {Status}", service, ex.Code, ex.Status);
             return ex switch
             {
                 { Status: 401 or 403 } => new PluginStatusReport(PluginHealth.Unavailable, Texts.Get("status.refused", language, service)),

@@ -5,30 +5,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Innovayse.HostpanelPlugins.Sites.Endpoints;
 
-/// <summary>How far a site's creation got.</summary>
-internal enum SiteState
-{
-    /// <summary>Started; the next create resumes it.</summary>
-    Creating,
-
-    /// <summary>Created, both targets set.</summary>
-    Ready,
-}
-
-/// <summary>The site of a live hosting service, as the plugin keeps it.</summary>
-/// <param name="SiteId">The innovayse-sites site, or <see cref="Guid.Empty"/> before it exists.</param>
-/// <param name="StageServiceId">The stage hosting service bound to it.</param>
-/// <param name="StageKeyId">The SSH key the host issued on the stage account, or null.</param>
-/// <param name="ProdKeyId">The SSH key the host issued on the live account, or null.</param>
-/// <param name="State">How far the creation got.</param>
-/// <param name="CreatedAt">When the creation began.</param>
-internal sealed record SiteRecord(Guid SiteId, int StageServiceId, Guid? StageKeyId, Guid? ProdKeyId, SiteState State, DateTimeOffset CreatedAt);
-
-/// <summary>One chat message kept for the history route.</summary>
-/// <param name="Role"><c>user</c> or <c>assistant</c>.</param>
-/// <param name="Text">The text.</param>
-internal sealed record ChatEntry(string Role, string Text);
-
 /// <summary>
 /// The plugin's records in the host's store, which keys them by plugin and client, so another client never reads them:
 /// <c>site:{serviceId}</c> the site of a live service, <c>stage-used:{stageServiceId}</c> the live service a stage
@@ -47,7 +23,7 @@ internal sealed class SiteLinks
     /// <summary>JSON of the records.</summary>
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+        Converters = { new SiteStateJsonConverter() },
     };
 
     /// <summary>The store.</summary>
@@ -160,7 +136,7 @@ internal sealed class SiteLinks
     /// <param name="entry">The message.</param>
     /// <returns>True for a repeat.</returns>
     private static bool IsRetry(List<ChatEntry> chat, ChatEntry entry) =>
-        entry.Role == "user" && chat.Count > 0 && chat[^1] == entry;
+        entry.Role == ChatRoles.User && chat.Count > 0 && chat[^1] == entry;
 
     /// <summary>Forgets the conversation and the kept chat.</summary>
     /// <param name="serviceId">The live service.</param>

@@ -64,7 +64,7 @@ jobs:
       - name: Build
         run: dotnet build Innovayse.HostpanelPlugins.Sites.sln -c Release
       - name: Test
-        run: dotnet test Innovayse.HostpanelPlugins.Sites.sln -c Release --no-build
+        run: timeout 20m dotnet test Innovayse.HostpanelPlugins.Sites.sln -c Release --no-build --blame-hang --blame-hang-timeout 5m
       - name: Pack and sign
         env:
           PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}

@@ -328,7 +328,10 @@ public sealed partial class PackageManifestTests
             .Should().OnlyContain(route => route.Path.StartsWith("/services/{serviceId}/", StringComparison.Ordinal));
     }
 
-    /// <summary>Create and publish are strict and need PlaceNewOrders; only the chat send streams, under the heavy policy.</summary>
+    /// <summary>
+    /// Create and publish are strict; every write (create, publish, chat send, which spends AI credits and changes the site, and
+    /// chat reset) needs PlaceNewOrders, while reads keep ViewProductsServices; only the chat send streams, under the heavy policy.
+    /// </summary>
     [Fact]
     public void Create_and_publish_are_strict_and_guarded_and_chat_is_a_heavy_stream()
     {
@@ -338,6 +341,9 @@ public sealed partial class PackageManifestTests
         routes[Routes.SitePublish].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[Routes.SiteCreate].Permission.Should().Be("PlaceNewOrders");
         routes[Routes.SitePublish].Permission.Should().Be("PlaceNewOrders");
+        routes[Routes.ChatSend].Permission.Should().Be("PlaceNewOrders");
+        routes[Routes.ChatReset].Permission.Should().Be("PlaceNewOrders");
+        routes[Routes.ChatHistory].Permission.Should().Be("ViewProductsServices");
         routes[Routes.ChatSend].Streaming.Should().BeTrue();
         routes[Routes.ChatSend].RateLimit.Should().Be(PluginRateLimitPolicy.Heavy);
         routes.Where(pair => pair.Key != Routes.ChatSend).Should().OnlyContain(pair => !pair.Value.Streaming);
@@ -530,6 +536,20 @@ public sealed partial class PackageManifestTests
 
         readers.Should().NotContain("<no id>");
         StringsOf(form.GetProperty("submit"), "refresh").Should().BeEquivalentTo(readers.Distinct());
+    }
+
+    /// <summary>The Create tab shows whether the site exists, and creating refreshes that block, so the tab reflects a new site.</summary>
+    [Fact]
+    public void The_create_tab_shows_the_site_state_and_creating_refreshes_it()
+    {
+        var view = View("views/service-site.json");
+        var create = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "tabs")
+            .GetProperty("tabs").EnumerateArray().Single(tab => tab.GetProperty("id").GetString() == "create");
+        var status = create.GetProperty("blocks").EnumerateArray().Single(block => block.GetProperty("kind").GetString() == "stat");
+        var form = create.GetProperty("blocks").EnumerateArray().Single(block => block.GetProperty("kind").GetString() == "form");
+
+        Reads(RouteOf(status.GetProperty("source").GetProperty("route")), Routes.SiteGet).Should().BeTrue();
+        StringsOf(form.GetProperty("submit"), "refresh").Should().Contain(status.GetProperty("id").GetString());
     }
 
     /// <summary>A chat turn refreshes exactly the blocks that read the credits, the site and its versions.</summary>

@@ -1,5 +1,4 @@
 using System.Net;
-using Innovayse.HostpanelPlugins.Sites.Endpoints;
 using Innovayse.HostpanelPlugins.Sites.Tests.Fakes;
 
 namespace Innovayse.HostpanelPlugins.Sites.Tests.Security;

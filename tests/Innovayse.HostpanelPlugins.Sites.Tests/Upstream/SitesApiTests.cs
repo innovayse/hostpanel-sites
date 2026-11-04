@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Innovayse.HostpanelPlugins.Sites.Tests.Fakes;
 using Innovayse.HostpanelPlugins.Sites.Upstream;
+using Innovayse.HostpanelPlugins.Sites.Upstream.Enums;
 
 namespace Innovayse.HostpanelPlugins.Sites.Tests.Upstream;
 
@@ -140,5 +141,85 @@ public sealed class SitesApiTests
         var thrown = (await ((Func<Task>)(() => api.WhoAmIAsync(CancellationToken.None))).Should().ThrowAsync<UpstreamException>()).Which;
 
         thrown.IsTimeout.Should().BeTrue();
+    }
+
+    /// <summary>A JSON answer that declares more than the limit is refused as too large without being read.</summary>
+    [Fact]
+    public async Task A_json_answer_that_declares_more_than_the_limit_is_refused_as_too_large()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Get, $"/api/v1/sites/{SiteId}", HttpStatusCode.OK, new string(' ', UpstreamLimits.MaxResponseBytes + 1));
+
+        var thrown = (await ((Func<Task>)(() => api.GetSiteAsync(SiteId, CancellationToken.None))).Should().ThrowAsync<UpstreamException>()).Which;
+
+        thrown.Code.Should().Be(UpstreamErrorCodes.ResponseTooLarge);
+    }
+
+    /// <summary>A JSON answer with no declared length is stopped once it passes the limit.</summary>
+    [Fact]
+    public async Task A_json_answer_with_no_declared_length_is_stopped_once_it_passes_the_limit()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Get, $"/api/v1/sites/{SiteId}", (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new UnknownLengthStream(new byte[UpstreamLimits.MaxResponseBytes + 1])),
+        }));
+
+        var thrown = (await ((Func<Task>)(() => api.GetSiteAsync(SiteId, CancellationToken.None))).Should().ThrowAsync<UpstreamException>()).Which;
+
+        thrown.Code.Should().Be(UpstreamErrorCodes.ResponseTooLarge);
+    }
+
+    /// <summary>A refusal body over the error limit is not read and the code falls back to the status.</summary>
+    [Fact]
+    public async Task A_refusal_body_over_the_error_limit_falls_back_to_the_status_code()
+    {
+        var (api, http) = Create();
+        var padding = new string('x', UpstreamLimits.MaxErrorBodyBytes);
+        http.On(HttpMethod.Post, "/api/v1/sites", HttpStatusCode.Conflict, $"{{\"type\":\"SITE_SLUG_EXISTS\",\"detail\":\"{padding}\"}}");
+
+        var thrown = (await ((Func<Task>)(() => api.CreateSiteAsync("b", "B", "hp1:abc", CancellationToken.None))).Should().ThrowAsync<UpstreamException>()).Which;
+
+        thrown.Code.Should().Be("HTTP_409");
+        thrown.Status.Should().Be(409);
+    }
+
+    /// <summary>A call that must answer a body and answers none is a malformed response, not a null.</summary>
+    [Fact]
+    public async Task A_call_that_must_answer_a_body_and_answers_none_is_a_malformed_response()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Get, $"/api/v1/sites/{SiteId}", HttpStatusCode.NoContent);
+
+        var thrown = (await ((Func<Task>)(() => api.GetSiteAsync(SiteId, CancellationToken.None))).Should().ThrowAsync<UpstreamException>()).Which;
+
+        thrown.Code.Should().Be(UpstreamErrorCodes.MalformedResponse);
+    }
+
+    /// <summary>The prod target uses its own path segment.</summary>
+    [Fact]
+    public async Task The_prod_target_uses_its_own_path_segment()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Put, $"/api/v1/sites/{SiteId}/targets/prod", HttpStatusCode.NoContent);
+
+        await api.SetTargetAsync(SiteId, SiteTarget.Prod, new TargetBody("h", 22, "u", "d.example.test", "KEY"), CancellationToken.None);
+
+        http.Requests.Single().PathAndQuery.Should().Be($"/api/v1/sites/{SiteId}/targets/prod");
+    }
+
+    /// <summary>The target body never prints its key.</summary>
+    [Fact]
+    public void The_target_body_never_prints_its_key()
+    {
+        new TargetBody("h", 22, "u", "d.example.test", "PRIVATE-KEY").ToString().Should().NotContain("PRIVATE-KEY");
+    }
+
+    /// <summary>A stream that reports no length, as a chunked body does.</summary>
+    /// <param name="data">The whole body the stream hands out.</param>
+    private sealed class UnknownLengthStream(byte[] data) : MemoryStream(data)
+    {
+        /// <inheritdoc />
+        public override bool CanSeek => false;
     }
 }

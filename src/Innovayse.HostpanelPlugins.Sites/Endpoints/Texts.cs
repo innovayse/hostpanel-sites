@@ -36,10 +36,17 @@ internal static class Texts
         ["create.sshUnavailable"] = new("The hosting service cannot take the site right now: it is not active or SSH is not available for it.", "Хостинг сейчас не может принять сайт: он не активен или SSH для него недоступен.", "Հոսթինգը հիմա չի կարող ընդունել կայքը. այն ակտիվ չէ կամ SSH-ը հասանելի չէ։"),
         ["create.sshLimitReached"] = new("The hosting service already has as many SSH keys as allowed. Remove one in the hosting panel and try again.", "У хостинга уже максимальное число SSH-ключей. Удалите один в панели хостинга и попробуйте снова.", "Հոսթինգն արդեն ունի թույլատրված առավելագույն SSH բանալիները։ Հեռացրեք մեկը հոսթինգի վահանակում և կրկին փորձեք։"),
         ["create.sshServerUnavailable"] = new("The hosting server did not answer. Please try again in a few minutes.", "Сервер хостинга не ответил. Попробуйте снова через несколько минут.", "Հոսթինգի սերվերը չպատասխանեց։ Կրկին փորձեք մի քանի րոպեից։"),
+        ["create.done"] = new("Your site is created. Describe it to the AI on the Chat tab.", "Сайт создан. Опишите его ИИ на вкладке «Чат».", "Կայքը ստեղծված է։ Նկարագրեք այն ԱԲ-ին «Զրույց» ներդիրում։"),
         ["site.state.active"] = new("Active", "Активен", "Ակտիվ"),
         ["site.state.none"] = new("Not created yet", "Ещё не создан", "Դեռ ստեղծված չէ"),
         ["versions.live"] = new("Live", "Опубликована", "Հրապարակված"),
         ["versions.onStage"] = new("On stage", "На тестовом сайте", "Փորձնական կայքում"),
+        ["versions.state.draft"] = new("Draft", "Черновик", "Սևագիր"),
+        ["versions.state.checking"] = new("Checking", "Проверяется", "Ստուգվում է"),
+        ["versions.state.checked"] = new("Checked", "Проверена", "Ստուգված է"),
+        ["versions.state.failed"] = new("Failed", "Ошибка", "Ձախողված"),
+        ["versions.state.building"] = new("Building", "Собирается", "Կառուցվում է"),
+        ["versions.state.built"] = new("Built", "Собрана", "Կառուցված է"),
         ["publish.started"] = new("Version {0} is being published to your live site.", "Версия {0} публикуется на рабочий сайт.", "{0} տարբերակը հրապարակվում է ձեր գործող կայքում։"),
         ["publish.nothingOnStage"] = new("Nothing is live on stage yet; ask the AI for a change first.", "На тестовом сайте ещё ничего нет; сначала попросите ИИ что-нибудь изменить.", "Փորձնական կայքում դեռ ոչինչ չկա. նախ խնդրեք ԱԲ-ին ինչ-որ բան փոխել։"),
         ["publish.inProgress"] = new("A publish is already running; wait for it to finish.", "Публикация уже идёт; дождитесь её окончания.", "Հրապարակումն արդեն ընթանում է. սպասեք դրա ավարտին։"),
@@ -72,7 +79,12 @@ internal static class Texts
             "Хостинг пока не сообщает плагину, чья это услуга, поэтому её сайт здесь не показать. Клиент видит его в своей панели.",
             "Հոսթինգը դեռ չի հայտնում պլագինին, թե ում ծառայությունն է սա, ուստի դրա կայքը այստեղ ցույց տալ հնարավոր չէ։ Հաճախորդը այն տեսնում է իր վահանակում։"),
         ["admin.keysConfigured"] = new("Both keys are configured.", "Оба ключа заданы.", "Երկու բանալիներն էլ կարգավորված են։"),
+        ["admin.products"] = new("live {0} · stage {1} · credits {2} / {3}", "рабочий {0} · тестовый {1} · кредиты {2} / {3}", "աշխատող {0} · փորձնական {1} · կրեդիտներ {2} / {3}"),
+        ["admin.versionUnknown"] = new("unknown", "неизвестна", "անհայտ"),
     };
+
+    /// <summary>Gets the keys of every sentence.</summary>
+    public static IReadOnlyCollection<string> Keys => All.Keys;
 
     /// <summary>A sentence in a language.</summary>
     /// <param name="key">The sentence.</param>

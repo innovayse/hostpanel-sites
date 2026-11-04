@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using Innovayse.SDK.Plugins.Endpoints;
 using Innovayse.SDK.Plugins.Enums;
-using Innovayse.HostpanelPlugins.Sites.Endpoints;
 using Innovayse.HostpanelPlugins.Sites.Tests.Fakes;
 
 namespace Innovayse.HostpanelPlugins.Sites.Tests.Endpoints;

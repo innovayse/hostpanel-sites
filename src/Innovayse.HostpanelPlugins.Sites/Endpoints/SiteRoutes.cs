@@ -2,11 +2,15 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Runtime.ExceptionServices;
+using Innovayse.HostpanelPlugins.Sites.Endpoints.Extensions;
+using Innovayse.HostpanelPlugins.Sites.Endpoints.Views;
 using Innovayse.SDK.Plugins.Endpoints;
 using Innovayse.SDK.Plugins.Enums;
 using Innovayse.SDK.Plugins.Host;
 using Innovayse.HostpanelPlugins.Sites.Settings;
 using Innovayse.HostpanelPlugins.Sites.Upstream;
+using Innovayse.HostpanelPlugins.Sites.Upstream.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Innovayse.HostpanelPlugins.Sites.Endpoints;
@@ -23,6 +27,20 @@ internal sealed partial class SiteRoutes
 
     /// <summary>The label the host shows next to a deploy key.</summary>
     public const string KeyLabel = "AI site deploy";
+
+    /// <summary>How long revoking a key after a failed binding may take.</summary>
+    public static readonly TimeSpan RevokeTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>The version statuses of innovayse-sites, each with its sentence.</summary>
+    private static readonly Dictionary<string, string> VersionStatusKeys = new(StringComparer.Ordinal)
+    {
+        ["Draft"] = "versions.state.draft",
+        ["Checking"] = "versions.state.checking",
+        ["Checked"] = "versions.state.checked",
+        ["Failed"] = "versions.state.failed",
+        ["Building"] = "versions.state.building",
+        ["Built"] = "versions.state.built",
+    };
 
     /// <summary>The settings.</summary>
     private readonly PluginSettings _settings;
@@ -121,11 +139,11 @@ internal sealed partial class SiteRoutes
         }
         catch (UpstreamException ex)
         {
-            _logger.LogWarning("Creating the site of service {ServiceId} stopped: {Failure}", route.ServiceId, ex.Message);
+            _logger.LogWarning("Creating the site of service {ServiceId} stopped upstream: {Code} {Status}", route.ServiceId, ex.Code, ex.Status);
             return ex.Code switch
             {
-                "SITE_SLUG_EXISTS" => route.Problem(HttpStatusCode.Conflict, "create.slugTaken"),
-                "HOSTING_TARGET_SHARED_CONFLICT" => route.Problem(HttpStatusCode.Conflict, "create.targetShared"),
+                UpstreamCodes.SiteSlugExists => route.Problem(HttpStatusCode.Conflict, "create.slugTaken"),
+                UpstreamCodes.HostingTargetShared => route.Problem(HttpStatusCode.Conflict, "create.targetShared"),
                 _ => route.Problem(HttpStatusCode.BadGateway, "site.unavailable"),
             };
         }
@@ -146,16 +164,24 @@ internal sealed partial class SiteRoutes
             };
         }
 
-        return await GetAsync(route, ct);
+        _logger.LogInformation("The site of service {ServiceId} is ready.", route.ServiceId);
+        return await ReadAsync(route, ct, Texts.Get("create.done", route.Language));
     }
 
     /// <summary>The site of the service, as the client sees it: no host, user, key, site id or owner.</summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The site, or <c>hasSite: false</c>.</returns>
-    public async Task<PluginReply> GetAsync(RouteContext route, CancellationToken ct)
+    public Task<PluginReply> GetAsync(RouteContext route, CancellationToken ct) => ReadAsync(route, ct, null);
+
+    /// <summary>The site of the service, with the sentence a form shows after it changed the site.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <param name="message">The sentence, or null for a plain read.</param>
+    /// <returns>The site, or <c>hasSite: false</c>.</returns>
+    private async Task<PluginReply> ReadAsync(RouteContext route, CancellationToken ct, string? message)
     {
-        var nameservers = _settings.Nameservers.Select(server => new { name = server }).ToList();
+        var nameservers = _settings.Nameservers.ToViews();
         var (site, problem) = await SiteAsync(route, ct);
         if (problem is not null)
         {
@@ -164,23 +190,10 @@ internal sealed partial class SiteRoutes
 
         if (site is null)
         {
-            return RouteContext.Ok(new { hasSite = false, status = "none", statusText = Texts.Get("site.state.none", route.Language), nameservers });
+            return RouteContext.Ok(new NoSiteView(false, SiteStatuses.None, Texts.Get("site.state.none", route.Language), nameservers));
         }
 
-        return RouteContext.Ok(new
-        {
-            hasSite = true,
-            status = site.Status,
-            statusText = StatusText(site.Status, route.Language),
-            name = site.DisplayName,
-            stageUrl = Url(site.Stage),
-            prodUrl = Url(site.Prod),
-            domain = site.Prod?.Domain,
-            nameservers,
-            lastVersion = site.LastVersionNumber,
-            liveStage = site.LiveStageRelease is not null,
-            liveProd = site.LiveProdRelease is not null,
-        });
+        return RouteContext.Ok(site.ToView(StatusText(site.Status, route.Language), Url(site.Stage), Url(site.Prod), nameservers, message));
     }
 
     /// <summary>The site's status in the reader's language; a status the plugin has no words for is shown as it is.</summary>
@@ -189,7 +202,7 @@ internal sealed partial class SiteRoutes
     /// <returns>The status shown.</returns>
     private static string StatusText(string status, string? language) => status switch
     {
-        "Active" => Texts.Get("site.state.active", language),
+        SiteStatuses.Active => Texts.Get("site.state.active", language),
         _ => status,
     };
 
@@ -202,12 +215,12 @@ internal sealed partial class SiteRoutes
         var (site, problem) = await SiteAsync(route, ct);
         if (problem is not null || site is null)
         {
-            return problem ?? RouteContext.Ok(Array.Empty<object>());
+            return problem ?? RouteContext.Ok(Array.Empty<VersionView>());
         }
 
         var page = route.Call.Query.TryGetValue("page", out var raw) && raw.Count == 1 && int.TryParse(raw[0], out var number) && number is > 0 and < 10_000 ? number : 1;
         var versions = await _sites.ListVersionsAsync(site.Id, page, 20, ct);
-        return RouteContext.Ok(versions.Items.Select(version => new { version.Number, version.Message, Status = Placement(site, version, route.Language), version.CreatedAt }).ToList());
+        return RouteContext.Ok(versions.Items.Select(version => version.ToView(Placement(site, version, route.Language))).ToList());
     }
 
     /// <summary>
@@ -220,11 +233,18 @@ internal sealed partial class SiteRoutes
     /// <returns>The status shown.</returns>
     private static string Placement(SiteInfo site, VersionInfo version, string? language) => version.ReleaseId switch
     {
-        null => version.Status,
+        null => VersionStatusText(version.Status, language),
         var release when release == site.LiveProdRelease => Texts.Get("versions.live", language),
         var release when release == site.LiveStageRelease => Texts.Get("versions.onStage", language),
-        _ => version.Status,
+        _ => VersionStatusText(version.Status, language),
     };
+
+    /// <summary>A version's check and build status in the reader's language; one the plugin has no words for is shown as it is.</summary>
+    /// <param name="status">The status innovayse-sites reports.</param>
+    /// <param name="language">The reader's language.</param>
+    /// <returns>The status shown.</returns>
+    internal static string VersionStatusText(string status, string? language) =>
+        VersionStatusKeys.TryGetValue(status, out var key) ? Texts.Get(key, language) : status;
 
     /// <summary>Publishes the version live on stage to the live site.</summary>
     /// <param name="route">The route context.</param>
@@ -262,14 +282,14 @@ internal sealed partial class SiteRoutes
         {
             return ex.Code switch
             {
-                "DEPLOYMENT_IN_PROGRESS_CONFLICT" => route.Problem(HttpStatusCode.Conflict, "publish.inProgress"),
-                "PUBLISH_RULE_REQUIRED_CONFLICT" => route.Problem(HttpStatusCode.Conflict, "publish.needsApproval"),
+                UpstreamCodes.DeploymentInProgress => route.Problem(HttpStatusCode.Conflict, "publish.inProgress"),
+                UpstreamCodes.PublishRuleRequired => route.Problem(HttpStatusCode.Conflict, "publish.needsApproval"),
                 _ => route.Problem(HttpStatusCode.Conflict, "publish.notReady"),
             };
         }
 
         _logger.LogInformation("Version {Number} of the site of service {ServiceId} is being published.", live.Number, route.ServiceId);
-        return RouteContext.Ok(new { message = Texts.Get("publish.started", route.Language, live.Number) });
+        return RouteContext.Ok(new MessageView(Texts.Get("publish.started", route.Language, live.Number)));
     }
 
     /// <summary>The caller's AI credits.</summary>
@@ -279,7 +299,7 @@ internal sealed partial class SiteRoutes
     public async Task<PluginReply> CreditsAsync(RouteContext route, CancellationToken ct)
     {
         var credits = await _ai.GetCreditsAsync(route.Owner, ct);
-        return RouteContext.Ok(new { available = Math.Max(0m, Math.Floor(credits.Available)), credits.Paused });
+        return RouteContext.Ok(credits.ToView());
     }
 
     /// <summary>
@@ -368,10 +388,33 @@ internal sealed partial class SiteRoutes
                 siteId, target, new TargetBody(access.Host, access.Port, access.Username, access.Domain ?? string.Empty, access.PrivateKey), ct);
             return access.KeyId;
         }
-        catch
+        catch (Exception failure)
         {
-            await host.RevokeSshAccessAsync(serviceId, access.KeyId, CancellationToken.None);
+            await RevokeAfterFailureAsync(host, serviceId, access.KeyId);
+            ExceptionDispatchInfo.Capture(failure).Throw();
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Revokes a key issued for a binding that failed, so no key outlives its lost private half. The caller's token may
+    /// already be cancelled, so the revoke has its own bounded one. A failed revoke is logged by key id and exception
+    /// type and does not hide the binding's own failure, which the caller rethrows.
+    /// </summary>
+    /// <param name="host">The host API.</param>
+    /// <param name="serviceId">The hosting service.</param>
+    /// <param name="keyId">The key.</param>
+    /// <returns>A task.</returns>
+    private async Task RevokeAfterFailureAsync(IPluginHostApi host, int serviceId, Guid keyId)
+    {
+        using var revoke = new CancellationTokenSource(RevokeTimeout, _time);
+        try
+        {
+            await host.RevokeSshAccessAsync(serviceId, keyId, revoke.Token);
+        }
+        catch (Exception ex) when (ex is PluginHostAccessException or OperationCanceledException or HttpRequestException)
+        {
+            _logger.LogError("Revoking key {KeyId} of service {ServiceId} after a failed binding failed: {Exception}", keyId, serviceId, ex.GetType().Name);
         }
     }
 

@@ -18,6 +18,9 @@ public sealed class FakeHostApi : IPluginHostApi
     /// <summary>Every call, in order: <c>issue:{serviceId}</c>, <c>revoke:{serviceId}</c>.</summary>
     public List<string> Calls { get; } = [];
 
+    /// <summary>A refusal every revoke throws, or null.</summary>
+    public PluginHostAccessFailure? RevokeFailure { get; set; }
+
     /// <summary>A refusal the next issue throws, or null.</summary>
     public PluginHostAccessFailure? IssueFailure { get; set; }
 
@@ -64,6 +67,11 @@ public sealed class FakeHostApi : IPluginHostApi
     public Task RevokeSshAccessAsync(int serviceId, Guid keyId, CancellationToken ct)
     {
         Calls.Add($"revoke:{serviceId}");
+        if (RevokeFailure is { } failure)
+        {
+            throw new PluginHostAccessException(failure);
+        }
+
         LiveKeys.Remove(keyId);
         return Task.CompletedTask;
     }
