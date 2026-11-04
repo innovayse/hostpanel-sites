@@ -86,18 +86,20 @@ public sealed class AiSitesApiTests
         thrown.Code.Should().Be("CREDIT_GRANT_CONFLICT");
     }
 
-    /// <summary>Chat reads frames split across reads ignores comments and needs no timeout.</summary>
+    /// <summary>
+    /// Chat reads frames split across reads, ignores comments, and is held to the time limit per silence only: the whole
+    /// stream takes longer than the limit and still completes.
+    /// </summary>
     [Fact]
-    public async Task Chat_reads_frames_split_across_reads_ignores_comments_and_needs_no_timeout()
+    public async Task Chat_reads_frames_split_across_reads_ignores_comments_and_has_no_total_limit()
     {
-        var (api, http) = Create(TimeSpan.FromMilliseconds(50));
+        var (api, http) = Create(TimeSpan.FromMilliseconds(500));
         var payload = ": keep-alive\n\nevent: conversation.started\ndata: {\"conversationId\":\"c-1\"}\n\nevent: message.delta\ndata: {\"text\":\"Hel\"}\n\nevent: message.delta\ndata: {\"text\":\"lo\"}\n\nevent: done\ndata: {}\n\n";
-        http.On(HttpMethod.Post, "/internal/sites/chat", async (_, _) =>
+        http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) =>
         {
-            await Task.Delay(200);
-            var content = new StreamContent(new TrickleStream(Encoding.UTF8.GetBytes(payload), 7));
+            var content = new StreamContent(new TrickleStream(Encoding.UTF8.GetBytes(payload), 7, TimeSpan.FromMilliseconds(40)));
             content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
         });
 
         var turn = await api.StartChatAsync(new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", "en"), CancellationToken.None);
@@ -159,16 +161,55 @@ public sealed class AiSitesApiTests
         (await Task.WhenAny(seenCancel.Task, Task.Delay(2000))).Should().Be(seenCancel.Task);
     }
 
-    /// <summary>A stream that hands out at most a few bytes per read, so frames arrive split.</summary>
+    /// <summary>A chat whose headers do not arrive within the time limit is an UpstreamException marked as a timeout.</summary>
+    [Fact]
+    public async Task A_chat_whose_headers_do_not_arrive_in_time_is_a_timeout()
+    {
+        var (api, http) = Create(TimeSpan.FromMilliseconds(100));
+        http.On(HttpMethod.Post, "/internal/sites/chat", async (_, ct) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+
+        var start = () => api.StartChatAsync(new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", "hy"), CancellationToken.None);
+
+        var thrown = (await start.Should().ThrowAsync<UpstreamException>()).Which;
+        thrown.IsTimeout.Should().BeTrue();
+        thrown.Code.Should().Be(UpstreamErrorCodes.Timeout);
+    }
+
+    /// <summary>A refusal's failure message names the service and the code only.</summary>
+    [Fact]
+    public async Task A_refusal_message_names_the_service_and_the_code_only()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Post, "/internal/sites/chat", HttpStatusCode.PaymentRequired, "{\"type\":\"BUDGET_EXCEEDED\",\"detail\":\"secret text\"}");
+
+        var turn = await api.StartChatAsync(new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", "ru"), CancellationToken.None);
+
+        turn.Failure!.Message.Should().Be("innovayse-ai refused the turn: BUDGET_EXCEEDED.");
+        JsonDocument.Parse(http.Requests.Single().Body).RootElement.GetProperty("locale").GetString().Should().Be("ru");
+    }
+
+    /// <summary>A stream that hands out at most a few bytes per read, optionally after a pause, so frames arrive split.</summary>
     /// <param name="data">The whole body the stream hands out.</param>
     /// <param name="chunk">The most bytes one read returns.</param>
-    private sealed class TrickleStream(byte[] data, int chunk) : MemoryStream(data)
+    /// <param name="pause">The wait before each read, or zero.</param>
+    private sealed class TrickleStream(byte[] data, int chunk, TimeSpan pause = default) : MemoryStream(data)
     {
         /// <inheritdoc />
         public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(count, chunk));
 
         /// <inheritdoc />
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            base.ReadAsync(buffer[..Math.Min(buffer.Length, chunk)], cancellationToken);
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (pause > TimeSpan.Zero)
+            {
+                await Task.Delay(pause, cancellationToken);
+            }
+
+            return await base.ReadAsync(buffer[..Math.Min(buffer.Length, chunk)], cancellationToken);
+        }
     }
 }

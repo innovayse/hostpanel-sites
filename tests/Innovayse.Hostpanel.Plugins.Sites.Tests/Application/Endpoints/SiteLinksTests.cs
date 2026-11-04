@@ -42,6 +42,44 @@ public sealed class SiteLinksTests
         (await links.ConversationAsync(10, CancellationToken.None)).Should().BeNull();
     }
 
+    /// <summary>
+    /// The state is stored by name. A record stored with a number was written when the states were numbered from 0
+    /// (0 creating, 1 ready) and reads with that numbering; an unknown number makes the record missing.
+    /// </summary>
+    /// <param name="stored">The stored state.</param>
+    /// <param name="expected">The name of the state read, or null for a record treated as missing.</param>
+    [Theory]
+    [InlineData("\"Creating\"", nameof(SiteState.Creating))]
+    [InlineData("\"Ready\"", nameof(SiteState.Ready))]
+    [InlineData("0", nameof(SiteState.Creating))]
+    [InlineData("1", nameof(SiteState.Ready))]
+    [InlineData("2", null)]
+    [InlineData("\"2\"", null)]
+    [InlineData("\"Gone\"", null)]
+    public async Task A_stored_state_reads_by_name_or_by_the_old_numbering(string stored, string? expected)
+    {
+        var (links, store) = Create();
+        store.Values["site:10"] = $$"""{"siteId":"{{Guid.NewGuid()}}","stageServiceId":13,"state":{{stored}},"createdAt":"1970-01-01T00:00:00+00:00"}""";
+
+        var record = await links.SiteAsync(10, CancellationToken.None);
+
+        record?.State.ToString().Should().Be(expected);
+        (record is null).Should().Be(expected is null);
+    }
+
+    /// <summary>The states are numbered from 1 and a saved record holds the state's name, never a number.</summary>
+    [Fact]
+    public async Task States_are_numbered_from_one_and_saved_by_name()
+    {
+        var (links, store) = Create();
+        ((int)SiteState.Creating).Should().Be(1);
+        ((int)SiteState.Ready).Should().Be(2);
+
+        await links.SaveSiteAsync(10, new SiteRecord(Guid.NewGuid(), 13, null, null, SiteState.Creating, DateTimeOffset.UnixEpoch), CancellationToken.None);
+
+        store.Json("site:10").GetProperty("state").GetString().Should().Be("Creating");
+    }
+
     /// <summary>Stage claims conversations and their reset round trip.</summary>
     [Fact]
     public async Task Stage_claims_conversations_and_their_reset_round_trip()

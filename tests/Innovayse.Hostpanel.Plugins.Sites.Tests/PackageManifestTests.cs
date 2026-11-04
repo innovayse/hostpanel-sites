@@ -284,6 +284,35 @@ public sealed partial class PackageManifestTests
     }
 
     /// <summary>
+    /// The host reserves the assembly prefix <c>Innovayse.Hostpanel.</c> for its own assemblies (<c>PLUGIN_HOST_ASSEMBLY_REFUSED</c>)
+    /// and carves out exactly one namespace for plugins, <c>Innovayse.Hostpanel.Plugins.</c>, so the assembly and the entry
+    /// point must live under it.
+    /// </summary>
+    [Fact]
+    public void Assembly_and_entry_point_use_the_plugin_namespace_the_host_carves_out()
+    {
+        var assembly = typeof(SitesPlugin).Assembly.GetName().Name;
+
+        assembly.Should().Be("Innovayse.Hostpanel.Plugins.Sites");
+        assembly.Should().StartWith("Innovayse.Hostpanel.Plugins.");
+        Manifest().EntryPoint.Should().StartWith("Innovayse.Hostpanel.Plugins.Sites.");
+    }
+
+    /// <summary>
+    /// The host lists a plugin on the admin Integrations page, where its typed settings and connection status are edited,
+    /// only when the manifest sets <c>showInIntegrations</c>; without it the settings had no page at all.
+    /// </summary>
+    [Fact]
+    public void Manifest_shows_the_plugin_on_the_integrations_page_with_its_settings()
+    {
+        var manifest = Manifest();
+
+        manifest.ShowInIntegrations.Should().BeTrue();
+        (manifest.IntegrationsCategory ?? manifest.Category).Should().NotBeNullOrWhiteSpace();
+        manifest.GetSettings().Select(s => s.Key).Should().Contain(["sitesApiBaseUrl", "sitesApiKey", "aiApiBaseUrl", "aiServiceKey"]);
+    }
+
+    /// <summary>
     /// Every member of <c>plugin.json</c> is one the SDK reads: the manifest deserializes with unmapped members refused, so
     /// a misplaced or misspelled member (once <c>ui.externalOrigins</c>, <c>ui.admin.menu</c>, a slot's <c>products</c>)
     /// cannot be silently ignored. Which products a slot widget shows on is the host operator's binding, not the manifest's.
@@ -355,7 +384,10 @@ public sealed partial class PackageManifestTests
             .Should().OnlyContain(route => route.Path.StartsWith("/services/{serviceId}/", StringComparison.Ordinal));
     }
 
-    /// <summary>Create and publish are strict and need PlaceNewOrders; only the chat send streams, under the heavy policy.</summary>
+    /// <summary>
+    /// Create and publish are strict; every write (create, publish, chat send, which spends AI credits and changes the site, and
+    /// chat reset) needs PlaceNewOrders, while reads keep ViewProductsServices; only the chat send streams, under the heavy policy.
+    /// </summary>
     [Fact]
     public void Create_and_publish_are_strict_and_guarded_and_chat_is_a_heavy_stream()
     {
@@ -365,6 +397,9 @@ public sealed partial class PackageManifestTests
         routes[Routes.SitePublish].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[Routes.SiteCreate].Permission.Should().Be("PlaceNewOrders");
         routes[Routes.SitePublish].Permission.Should().Be("PlaceNewOrders");
+        routes[Routes.ChatSend].Permission.Should().Be("PlaceNewOrders");
+        routes[Routes.ChatReset].Permission.Should().Be("PlaceNewOrders");
+        routes[Routes.ChatHistory].Permission.Should().Be("ViewProductsServices");
         routes[Routes.ChatSend].Streaming.Should().BeTrue();
         routes[Routes.ChatSend].RateLimit.Should().Be(PluginRateLimitPolicy.Heavy);
         routes.Where(pair => pair.Key != Routes.ChatSend).Should().OnlyContain(pair => !pair.Value.Streaming);
@@ -557,6 +592,20 @@ public sealed partial class PackageManifestTests
 
         readers.Should().NotContain("<no id>");
         StringsOf(form.GetProperty("submit"), "refresh").Should().BeEquivalentTo(readers.Distinct());
+    }
+
+    /// <summary>The Create tab shows whether the site exists, and creating refreshes that block, so the tab reflects a new site.</summary>
+    [Fact]
+    public void The_create_tab_shows_the_site_state_and_creating_refreshes_it()
+    {
+        var view = View("views/service-site.json");
+        var create = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "tabs")
+            .GetProperty("tabs").EnumerateArray().Single(tab => tab.GetProperty("id").GetString() == "create");
+        var status = create.GetProperty("blocks").EnumerateArray().Single(block => block.GetProperty("kind").GetString() == "stat");
+        var form = create.GetProperty("blocks").EnumerateArray().Single(block => block.GetProperty("kind").GetString() == "form");
+
+        Reads(RouteOf(status.GetProperty("source").GetProperty("route")), Routes.SiteGet).Should().BeTrue();
+        StringsOf(form.GetProperty("submit"), "refresh").Should().Contain(status.GetProperty("id").GetString());
     }
 
     /// <summary>A chat turn refreshes exactly the blocks that read the credits, the site and its versions.</summary>

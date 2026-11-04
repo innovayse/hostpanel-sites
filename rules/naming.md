@@ -1,7 +1,7 @@
 # Naming
 
 - C# is PascalCase for types, members and namespaces; `_camelCase` for private fields; camelCase for parameters and locals.
-- The project, namespace and assembly are `Innovayse.Hostpanel.Plugins.Sites`; the test project is `Innovayse.Hostpanel.Plugins.Sites.Tests`. Folder equals namespace.
+- The project, namespace and assembly are `Innovayse.Hostpanel.Plugins.Sites`; the test project is `Innovayse.Hostpanel.Plugins.Sites.Tests`. Folder equals namespace. The host reserves the assembly prefix `Innovayse.Hostpanel.` for its own assemblies and carves out `Innovayse.Hostpanel.Plugins.<Name>` for plugins, so no other name under `Innovayse.Hostpanel.` may be used.
 - Layer folders are `Domain`, `Application` and `Infrastructure`. Enums live in an `Enums/` folder of their layer. Ports live in `Application/Interfaces/` and are named `I<Thing>`.
 - A generic `Name<T>` lives in `NameOfT.cs`.
 - No `*Request` or `*Response` type names. Name the thing it is: an instruction, an outcome, a status, a turn.

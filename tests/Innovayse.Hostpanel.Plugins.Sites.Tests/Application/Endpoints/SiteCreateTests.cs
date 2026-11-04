@@ -36,6 +36,7 @@ public sealed class SiteCreateTests
         var reply = await world.ClientAsync(Routes.SiteCreate, Body);
 
         Calls.Json(reply).GetProperty("hasSite").GetBoolean().Should().BeTrue();
+        Calls.Json(reply).GetProperty("message").GetString().Should().Contain("created");
         world.Http.Requests.Select(r => $"{r.Method} {r.Url.AbsolutePath}").Should().Equal(
             "GET /api/v1/sites",
             "POST /api/v1/sites",
@@ -102,6 +103,23 @@ public sealed class SiteCreateTests
         Calls.Json(retried).GetProperty("hasSite").GetBoolean().Should().BeTrue();
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
         world.Host.LiveKeys.Should().HaveCount(2);
+    }
+
+    /// <summary>
+    /// A revoke that fails after a failed binding does not hide the binding's own failure: the client still gets the
+    /// upstream sentence, and the revoke was tried.
+    /// </summary>
+    [Fact]
+    public async Task A_failed_revoke_after_a_failed_binding_keeps_the_binding_failure()
+    {
+        var world = World();
+        world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/stage", HttpStatusCode.InternalServerError);
+        world.Host.RevokeFailure = PluginHostAccessFailure.ServerUnavailable;
+
+        var failed = await world.ClientAsync(Routes.SiteCreate, Body);
+
+        Calls.Problem(failed, HttpStatusCode.BadGateway);
+        world.Host.Calls.Should().Contain("revoke:13");
     }
 
     /// <summary>Upstream conflicts are sentences.</summary>

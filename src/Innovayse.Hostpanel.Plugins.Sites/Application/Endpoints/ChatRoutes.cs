@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Net;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Text.Json;
+using System.Text;
 using Hostpanel.Sdk.Plugins.Endpoints;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Upstream;
@@ -17,8 +19,14 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 /// </summary>
 internal sealed class ChatRoutes
 {
-    /// <summary>The AI tool that puts a version on the stage address.</summary>
-    private const string StageTool = "deploy_stage";
+    /// <summary>The member of the send body that carries the message.</summary>
+    private const string MessageProperty = "message";
+
+    /// <summary>
+    /// What a refused start of a turn carries instead of the exception's own text, which may hold upstream detail;
+    /// <c>{0}</c> is the upstream error code.
+    /// </summary>
+    private const string StartRefusedFormat = "innovayse-ai refused the turn: {0}.";
 
     /// <summary>The longest message.</summary>
     public const int MaxMessageLength = 8000;
@@ -58,28 +66,28 @@ internal sealed class ChatRoutes
     public async Task<PluginReply> SendAsync(RouteContext route, CancellationToken ct)
     {
         var body = route.Body();
-        var message = body is { } json && json.TryGetProperty("message", out var value) && value.ValueKind == JsonValueKind.String
+        var message = body is { } json && json.TryGetProperty(MessageProperty, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()!.Trim()
             : string.Empty;
         if (message.Length is 0 or > MaxMessageLength)
         {
-            return route.Problem(HttpStatusCode.BadRequest, "chat.badMessage", MaxMessageLength);
+            return route.Problem(HttpStatusCode.BadRequest, TextKeys.ChatBadMessage, MaxMessageLength);
         }
 
         if (!route.Services.ProdIsActive)
         {
-            return One(Texts.Get("site.suspended", route.Language));
+            return One(Texts.Get(TextKeys.SiteSuspended, route.Language));
         }
 
         var (site, problem) = await _sites.SiteAsync(route, ct);
         if (problem is not null || site is null)
         {
-            return problem ?? One(Texts.Get("chat.noSite", route.Language));
+            return problem ?? One(Texts.Get(TextKeys.ChatNoSite, route.Language));
         }
 
         if (!route.Services.HasActiveCredits)
         {
-            return One(Texts.Get("chat.orderCredits", route.Language, _settings.OrderUrl?.ToString() ?? string.Empty));
+            return One(Texts.Get(TextKeys.ChatOrderCredits, route.Language, _settings.OrderUrl?.ToString() ?? string.Empty));
         }
 
         return PluginReply.Stream(TurnAsync(route, site, message, CancellationToken.None));
@@ -101,7 +109,7 @@ internal sealed class ChatRoutes
     public async Task<PluginReply> ResetAsync(RouteContext route, CancellationToken ct)
     {
         await route.Links.ResetChatAsync(route.ServiceId, ct);
-        return RouteContext.Ok(new { message = Texts.Get("chat.reset", route.Language) });
+        return RouteContext.Ok(new MessageView(Texts.Get(TextKeys.ChatReset, route.Language)));
     }
 
     /// <summary>Starts a turn; innovayse-ai out of reach is a refusal like any other, shown in the stream.</summary>
@@ -116,7 +124,7 @@ internal sealed class ChatRoutes
         }
         catch (UpstreamException ex)
         {
-            return new ChatTurn(null, new ChatFailure(ex.Code, ex.Status, ex.Message));
+            return new ChatTurn(null, new ChatFailure(ex.Code, ex.Status, string.Format(CultureInfo.InvariantCulture, StartRefusedFormat, ex.Code)));
         }
     }
 
@@ -136,7 +144,7 @@ internal sealed class ChatRoutes
         }
 
         var text = ChatEventMapper.ErrorText(failure.Code, route.Language);
-        return failure.Code == "BUDGET_EXCEEDED" && _settings.OrderUrl is { } order ? $"{text} {order}" : text;
+        return failure.Code == UpstreamCodes.BudgetExceeded && _settings.OrderUrl is { } order ? $"{text} {order}" : text;
     }
 
     /// <summary>A stream of one error event, which the chat block shows.</summary>
@@ -150,7 +158,7 @@ internal sealed class ChatRoutes
     private static async IAsyncEnumerable<PluginEvent> OneAsync(string text)
     {
         await Task.CompletedTask;
-        yield return ChatEventMapper.Event("error", text);
+        yield return ChatEventMapper.Event(ChatEventNames.Error, text);
     }
 
     /// <summary>
@@ -166,10 +174,10 @@ internal sealed class ChatRoutes
     /// <returns>The chat block's events.</returns>
     private async IAsyncEnumerable<PluginEvent> TurnAsync(RouteContext route, SiteInfo site, string message, [EnumeratorCancellation] CancellationToken ct)
     {
-        await route.Links.AppendChatAsync(route.ServiceId, "user", message, ct);
+        await route.Links.AppendChatAsync(route.ServiceId, ChatRoles.User, message, ct);
         var conversation = await route.Links.ConversationAsync(route.ServiceId, ct);
         var turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, conversation, message, route.Language), ct);
-        if (turn.Failure is { Code: "CONVERSATION_NOT_FOUND" } && conversation is not null)
+        if (turn.Failure is { Code: UpstreamCodes.ConversationNotFound } && conversation is not null)
         {
             await route.Links.ForgetConversationAsync(route.ServiceId, ct);
             turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, null, message, route.Language), ct);
@@ -177,7 +185,7 @@ internal sealed class ChatRoutes
 
         if (turn.Failure is { } failure)
         {
-            yield return ChatEventMapper.Event("error", RefusalText(route, failure));
+            yield return ChatEventMapper.Event(ChatEventNames.Error, RefusalText(route, failure));
             yield break;
         }
 
@@ -192,14 +200,14 @@ internal sealed class ChatRoutes
             {
                 lastTool = tool;
             }
-            else if (ChatEventMapper.IsSuccessfulResult(frame) && lastTool == StageTool)
+            else if (ChatEventMapper.IsSuccessfulResult(frame) && lastTool == AiToolNames.DeployStage)
             {
                 staged = true;
             }
 
             if (step.IsDone && staged && stageUrl is not null)
             {
-                yield return PluginEvent.FromJson(new { text = Texts.Get("chat.openPreview", route.Language), url = stageUrl }, "link");
+                yield return PluginEvent.FromJson(new ChatLinkView(Texts.Get(TextKeys.ChatOpenPreview, route.Language), stageUrl), ChatEventNames.Link);
             }
 
             if (step.ConversationId is { } started)
@@ -215,7 +223,7 @@ internal sealed class ChatRoutes
             answer.Append(step.Text);
             if (step.IsDone && answer.Length > 0)
             {
-                await route.Links.AppendChatAsync(route.ServiceId, "assistant", answer.ToString(), ct);
+                await route.Links.AppendChatAsync(route.ServiceId, ChatRoles.Assistant, answer.ToString(), ct);
             }
 
             if (step.Event is { } shown)

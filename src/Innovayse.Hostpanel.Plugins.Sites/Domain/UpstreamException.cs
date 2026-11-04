@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 
 /// <summary>
@@ -12,7 +14,9 @@ internal sealed class UpstreamException : Exception
     /// <param name="status">The HTTP status, or 0 when none came back.</param>
     /// <param name="isTimeout">Whether the call ran out of time.</param>
     public UpstreamException(string service, string code, int status, bool isTimeout = false)
-        : base(isTimeout ? $"{service} did not answer in time." : $"{service} answered {status} {code}.")
+        : base(isTimeout
+            ? string.Create(CultureInfo.InvariantCulture, $"{service} did not answer in time.")
+            : string.Create(CultureInfo.InvariantCulture, $"{service} answered {status} {code}."))
     {
         Code = code;
         Status = status;

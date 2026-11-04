@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Upstream;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
@@ -15,16 +16,16 @@ internal static class ChatEventMapper
     /// <summary>The tools the client sees by a friendly name; any other is "working on your site".</summary>
     private static readonly Dictionary<string, string> ToolTexts = new(StringComparer.Ordinal)
     {
-        ["get_site_definition"] = "tool.reading",
-        ["read_file"] = "tool.reading",
-        ["list_files"] = "tool.reading",
-        ["list_blocks"] = "tool.reading",
-        ["get_status"] = "tool.reading",
-        ["write_file"] = "tool.writing",
-        ["delete_file"] = "tool.writing",
-        ["commit_version"] = "tool.saving",
-        ["check_version"] = "tool.checking",
-        ["deploy_stage"] = "tool.deploying",
+        [AiToolNames.GetSiteDefinition] = TextKeys.ToolReading,
+        [AiToolNames.ReadFile] = TextKeys.ToolReading,
+        [AiToolNames.ListFiles] = TextKeys.ToolReading,
+        [AiToolNames.ListBlocks] = TextKeys.ToolReading,
+        [AiToolNames.GetStatus] = TextKeys.ToolReading,
+        [AiToolNames.WriteFile] = TextKeys.ToolWriting,
+        [AiToolNames.DeleteFile] = TextKeys.ToolWriting,
+        [AiToolNames.CommitVersion] = TextKeys.ToolSaving,
+        [AiToolNames.CheckVersion] = TextKeys.ToolChecking,
+        [AiToolNames.DeployStage] = TextKeys.ToolDeploying,
     };
 
     /// <summary>Maps one event.</summary>
@@ -36,30 +37,30 @@ internal static class ChatEventMapper
         var data = frame.Data;
         switch (frame.Event)
         {
-            case "conversation.started":
-                return new ChatStep(null, Guid.TryParse(Str(data, "conversationId"), out var id) ? id : null, false, null, false);
-            case "message.delta":
-                var text = Str(data, "text") ?? string.Empty;
-                return new ChatStep(Event("delta", text), null, false, text, false);
-            case "tool.call":
-                var tool = ToolTexts.GetValueOrDefault(Str(data, "tool") ?? string.Empty, "tool.working");
+            case AiFrameNames.ConversationStarted:
+                return new ChatStep(null, Guid.TryParse(Str(data, AiFrameFields.ConversationId), out var id) ? id : null, false, null, false);
+            case AiFrameNames.MessageDelta:
+                var text = Str(data, AiFrameFields.Text) ?? string.Empty;
+                return new ChatStep(Event(ChatEventNames.Delta, text), null, false, text, false);
+            case AiFrameNames.ToolCall:
+                var tool = ToolTexts.GetValueOrDefault(Str(data, AiFrameFields.Tool) ?? string.Empty, TextKeys.ToolWorking);
                 return Status(Texts.Get(tool, language));
-            case "tool.result":
-                if (Str(data, "code") == "AI_TOOL_LOOP")
+            case AiFrameNames.ToolResult:
+                if (Str(data, AiFrameFields.Code) == AiErrorCodes.AiToolLoop)
                 {
-                    return new ChatStep(Event("status", Texts.Get("chat.newConversationNext", language)), null, true, null, false);
+                    return new ChatStep(Event(ChatEventNames.Status, Texts.Get(TextKeys.ChatNewConversationNext, language)), null, true, null, false);
                 }
 
                 // A step that worked shows nothing: the step on screen stays until the next one starts.
-                return IsSuccessfulResult(frame) ? new ChatStep(null, null, false, null, false) : Status(Texts.Get("tool.failed", language));
-            case "usage":
-                return data.ValueKind == JsonValueKind.Object && data.TryGetProperty("remainingCredits", out var left) && left.ValueKind == JsonValueKind.Number && left.TryGetDecimal(out var credits)
-                    ? Status(Texts.Get("chat.creditsLeft", language, Math.Floor(Math.Max(0m, credits)).ToString(CultureInfo.InvariantCulture)))
+                return IsSuccessfulResult(frame) ? new ChatStep(null, null, false, null, false) : Status(Texts.Get(TextKeys.ToolFailed, language));
+            case AiFrameNames.Usage:
+                return data.ValueKind == JsonValueKind.Object && data.TryGetProperty(AiFrameFields.RemainingCredits, out var left) && left.ValueKind == JsonValueKind.Number && left.TryGetDecimal(out var credits)
+                    ? Status(Texts.Get(TextKeys.ChatCreditsLeft, language, Math.Floor(Math.Max(0m, credits)).ToString(CultureInfo.InvariantCulture)))
                     : new ChatStep(null, null, false, null, false);
-            case "error":
-                return new ChatStep(Event("error", ErrorText(Str(data, "code"), language)), null, false, null, false);
-            case "done":
-                return new ChatStep(PluginEvent.FromJson(new { }, "done"), null, false, null, true);
+            case AiFrameNames.Error:
+                return new ChatStep(Event(ChatEventNames.Error, ErrorText(Str(data, AiFrameFields.Code), language)), null, false, null, false);
+            case AiFrameNames.Done:
+                return new ChatStep(PluginEvent.FromJson(new DoneEventView(), ChatEventNames.Done), null, false, null, true);
             default:
                 return new ChatStep(null, null, false, null, false);
         }
@@ -70,7 +71,7 @@ internal static class ChatEventMapper
     /// <returns>The tool's name for a <c>tool.call</c>; otherwise null.</returns>
     public static string? ToolOf(SseFrame frame)
     {
-        return frame.Event == "tool.call" ? Str(frame.Data, "tool") : null;
+        return frame.Event == AiFrameNames.ToolCall ? Str(frame.Data, AiFrameFields.Tool) : null;
     }
 
     /// <summary>Whether an AI event is a tool's result that worked.</summary>
@@ -78,8 +79,8 @@ internal static class ChatEventMapper
     /// <returns>True for a <c>tool.result</c> with <c>ok: true</c>.</returns>
     public static bool IsSuccessfulResult(SseFrame frame)
     {
-        return frame.Event == "tool.result" && frame.Data.ValueKind == JsonValueKind.Object
-            && frame.Data.TryGetProperty("ok", out var flag) && flag.ValueKind == JsonValueKind.True;
+        return frame.Event == AiFrameNames.ToolResult && frame.Data.ValueKind == JsonValueKind.Object
+            && frame.Data.TryGetProperty(AiFrameFields.Ok, out var flag) && flag.ValueKind == JsonValueKind.True;
     }
 
     /// <summary>The sentence of an AI error code, in a language.</summary>
@@ -88,15 +89,15 @@ internal static class ChatEventMapper
     /// <returns>The sentence.</returns>
     public static string ErrorText(string? code, string language) => code switch
     {
-        "BUDGET_EXCEEDED" => Texts.Get("chat.noCredits", language),
-        "SITES_OWNER_PAUSED" => Texts.Get("chat.paused", language),
-        "AI_RATE_LIMITED" or "QUOTA_EXCEEDED" => Texts.Get("chat.rateLimited", language),
-        "CONCURRENCY_LIMITED" => Texts.Get("chat.oneAtATime", language),
-        "AI_UNAVAILABLE" => Texts.Get("chat.unavailable", language),
-        "AI_TIMEOUT" => Texts.Get("chat.timeout", language),
-        _ when IsAdminSide(code) => Texts.Get("chat.adminIssue", language),
-        "AI_TOOL_LOOP" => Texts.Get("chat.newConversationNext", language),
-        _ => Texts.Get("chat.failed", language),
+        AiErrorCodes.BudgetExceeded => Texts.Get(TextKeys.ChatNoCredits, language),
+        AiErrorCodes.SitesOwnerPaused => Texts.Get(TextKeys.ChatPaused, language),
+        AiErrorCodes.AiRateLimited or AiErrorCodes.QuotaExceeded => Texts.Get(TextKeys.ChatRateLimited, language),
+        AiErrorCodes.ConcurrencyLimited => Texts.Get(TextKeys.ChatOneAtATime, language),
+        AiErrorCodes.AiUnavailable => Texts.Get(TextKeys.ChatUnavailable, language),
+        AiErrorCodes.AiTimeout => Texts.Get(TextKeys.ChatTimeout, language),
+        _ when IsAdminSide(code) => Texts.Get(TextKeys.ChatAdminIssue, language),
+        AiErrorCodes.AiToolLoop => Texts.Get(TextKeys.ChatNewConversationNext, language),
+        _ => Texts.Get(TextKeys.ChatFailed, language),
     };
 
     /// <summary>
@@ -105,19 +106,19 @@ internal static class ChatEventMapper
     /// </summary>
     /// <param name="code">The code, or null.</param>
     /// <returns>True for a configuration problem.</returns>
-    public static bool IsAdminSide(string? code) => code is "AI_PROVIDER_MISCONFIGURED" or "AI_TIER_NOT_ROUTABLE" or "AI_TIER_NOT_FOUND"
-        or "AI_PRODUCT_NOT_FOUND" or "HTTP_401" or "HTTP_403";
+    public static bool IsAdminSide(string? code) => code is AiErrorCodes.AiProviderMisconfigured or AiErrorCodes.AiTierNotRoutable or AiErrorCodes.AiTierNotFound
+        or AiErrorCodes.AiProductNotFound or AiErrorCodes.Http401 or AiErrorCodes.Http403;
 
     /// <summary>A chat block event carrying a text.</summary>
     /// <param name="type">The event type.</param>
     /// <param name="text">The text.</param>
     /// <returns>The event.</returns>
-    public static PluginEvent Event(string type, string text) => PluginEvent.FromJson(new { text }, type);
+    public static PluginEvent Event(string type, string text) => PluginEvent.FromJson(new ChatTextView(text), type);
 
     /// <summary>A status step.</summary>
     /// <param name="text">The sentence.</param>
     /// <returns>The step.</returns>
-    private static ChatStep Status(string text) => new(Event("status", text), null, false, null, false);
+    private static ChatStep Status(string text) => new(Event(ChatEventNames.Status, text), null, false, null, false);
 
     /// <summary>A string property of an object, or null.</summary>
     /// <param name="data">The object.</param>

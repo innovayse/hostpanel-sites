@@ -24,7 +24,7 @@ internal sealed class SiteLinks
     /// <summary>JSON of the records.</summary>
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+        Converters = { new SiteStateJsonConverter() },
     };
 
     /// <summary>The store.</summary>
@@ -137,7 +137,7 @@ internal sealed class SiteLinks
     /// <param name="entry">The message.</param>
     /// <returns>True for a repeat.</returns>
     private static bool IsRetry(List<ChatEntry> chat, ChatEntry entry) =>
-        entry.Role == "user" && chat.Count > 0 && chat[^1] == entry;
+        entry.Role == ChatRoles.User && chat.Count > 0 && chat[^1] == entry;
 
     /// <summary>Forgets the conversation and the kept chat.</summary>
     /// <param name="serviceId">The live service.</param>

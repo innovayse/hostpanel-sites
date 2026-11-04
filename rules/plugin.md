@@ -15,17 +15,20 @@ This repository is one Hostpanel plugin (`innovayse-sites`, a fulfilment plugin 
 
 ```text
 src/Innovayse.Hostpanel.Plugins.Sites/
-  Domain/            pure rules and values: owner references, site and credit shapes, upstream endpoint and exception
+  Domain/            pure rules and values: owner references, site and credit shapes, upstream endpoint, exception, error codes and limits, the site state and its stored form
     Enums/
   Application/       the entry point (SitesPlugin), the routes, the credit fulfilment, the settings, and the ports
-    Endpoints/       the client and admin routes, texts, site links kept in the plugin store
+    Endpoints/       the client and admin routes, texts, site links kept in the plugin store, the names of events, tools and codes they read
+      Views/         what a route answers, one record per shape
+      Extensions/    mapping upstream shapes to views
     Fulfilment/      the paid, refunded and lapsed hooks
     Interfaces/      ISitesApi, IAiSitesApi
     Settings/        the typed settings
     Upstream/        the shapes of a chat turn that the port exchanges
   Infrastructure/    the HTTP clients implementing the ports, server-sent events, reading the configuration
     Configuration/
-    Upstream/
+    Upstream/        the clients, their wire bodies and the bounded stream reader
+      Extensions/
 ```
 
 - Dependencies point inward only: Infrastructure uses Application and Domain, Application uses Domain, Domain uses neither.
