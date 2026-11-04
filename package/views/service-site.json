@@ -1,7 +1,7 @@
 { "schema": 1, "blocks": [
   { "kind": "header", "title": "site.title", "actions": [
     { "kind": "action", "label": "actions.publish", "route": { "method": "post", "path": "/services/{serviceId}/site/publish" }, "confirm": "actions.publishConfirm", "style": "primary", "refresh": ["siteStatus", "stageLink", "prodLink", "versions", "domain", "nameservers"] },
-    { "kind": "action", "label": "actions.newConversation", "route": { "method": "post", "path": "/services/{serviceId}/site/chat/reset" }, "confirm": "actions.newConversationConfirm", "style": "neutral" } ] },
+    { "kind": "action", "label": "actions.newConversation", "route": { "method": "post", "path": "/services/{serviceId}/site/chat/reset" }, "confirm": "actions.newConversationConfirm", "style": "neutral", "refresh": ["conversation"] } ] },
   { "kind": "stat", "id": "siteStatus", "label": "site.status", "format": "badge", "source": { "route": { "method": "get", "path": "/services/{serviceId}/site" }, "field": "statusText" } },
   { "kind": "stat", "id": "credits", "label": "site.credits", "source": { "route": { "method": "get", "path": "/services/{serviceId}/site/credits" }, "field": "available" } },
   { "kind": "link", "id": "stageLink", "label": "site.stageLink", "source": { "route": { "method": "get", "path": "/services/{serviceId}/site" }, "field": "stageUrl" } },
@@ -9,7 +9,7 @@
   { "kind": "tabs", "tabs": [
     { "id": "chat", "title": "tabs.chat", "blocks": [
       { "kind": "text", "text": "site.about" },
-      { "kind": "chat", "send": { "method": "post", "path": "/services/{serviceId}/site/chat" }, "history": { "method": "get", "path": "/services/{serviceId}/site/chat" }, "placeholder": "chat.placeholder", "maxLength": 8000,
+      { "kind": "chat", "id": "conversation", "send": { "method": "post", "path": "/services/{serviceId}/site/chat" }, "history": { "method": "get", "path": "/services/{serviceId}/site/chat" }, "placeholder": "chat.placeholder", "maxLength": 8000,
         "assistant": { "label": "chat.assistant" },
         "intro": { "title": "chat.introTitle", "text": "chat.introText" },
         "suggestions": [

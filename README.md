@@ -51,16 +51,23 @@ plugin-scoped reference to the client: the same in fulfilment contexts and endpo
 | `aiServiceKey` | secret, required | innovayse-ai Sites service key (`AI_SITES_SERVICE_KEY`). |
 | `ownerPrefix` | text, required | 1-16 lowercase letters or digits, e.g. `hp1`; never change it once credits were sold. |
 | `prodProductIds`, `stageProductIds` | text, required | Comma-separated hostpanel product ids of the live and stage hosting products. |
-| `bound_products` | text, required | Comma-separated product ids the plugin is bound to; must include every live and stage product id. |
 | `creditsProductIds`, `creditsSku` | text | The AI credits product(s); SKU defaults to `isites.credits`. |
 | `orderUrl` | url | The storefront page that sells the products; shown when something is missing. |
 | `nameservers` | textarea | One per line, shown on the Domain tab. |
-| `previewPort` | number | Optional, 1-65535: the port the stage/prod preview links carry. Only for a hosting stand-in that serves the sites on a non-default port; the package's `PREVIEW_ORIGINS` must then carry the same port (`http://*.sites.test:8088`). Leave empty when sites answer on 80/443 (the local dev stack: build with `PREVIEW_ORIGINS=http://*.sites.test`). |
+| `previewPort` | number | Optional, 1-65535: the port the stage/prod preview links carry. Only for a hosting stand-in that serves the sites on a non-default port; the package's `PREVIEW_ORIGINS` must then carry the same port (`https://*.sites.example.com:8443`). Leave empty when sites answer on 443. |
 | `upstreamTimeoutSeconds` | number | 1-120, default 20 (the chat stream is not held to it). |
 
-`bound_products` is the host's own binding field: the service tab and the admin panel show only on its products, and the
-host issues SSH access only for them, so it must hold the live and the stage products (the plugin reports the setting
-invalid otherwise). hostpanel's typed settings have no product picker, so it is a validated comma-separated list.
+**Product binding is the host's, not a plugin setting.** On hostpanel's Plugins page the operator binds the plugin's slot
+widgets (the client service tab `site` and the admin service panel `site`) to the live hosting product(s), and the stage
+product(s) as well, because the host issues SSH access (`IssueSshAccessAsync`) only for a service whose product is bound
+that way. A widget never bound falls back to the manifest's `productIds`, which this manifest leaves empty (every
+product). The plugin keeps one check of its own that the host binding cannot replace: `prodProductIds` and
+`stageProductIds` decide which of the caller's services is the live one and which a stage, and a route refuses a service
+that is neither. An older install's `bound_products` value is no longer read.
+
+When the host refuses SSH access, creating a site answers one sentence per reason: not bound for AI sites (409, contact
+support), service not found (404), service not active or without SSH (409), SSH key limit reached (409), hosting server
+not answering (503, try again later).
 
 ## Products to create in hostpanel
 
@@ -93,7 +100,9 @@ PREVIEW_ORIGINS="https://*.sites.example.com" scripts/build-package.sh 1.0.0 /pa
 ```
 
 `build-package.sh` publishes the plugin in a throwaway container, assembles `out/innovayse-sites` (the plugin DLL only,
-no SDK copy, plus `package/`), fills in the version and the site origins the links may open, signs it with
+no SDK copy, plus `package/`), fills in the version and the site origins the links may open (`PREVIEW_ORIGINS`, required: each `https://host` or
+`https://*.domain` with an optional port; the host renders an absolute link only on https and only on a declared origin,
+so the script refuses an empty list or an http origin rather than ship blank links; `scripts/tests/build-package-origins-test.sh`), signs it with
 `scripts/sign-package.sh` (Ed25519 over the host's payload rule, written to `plugin.sig`) and zips it to
 `dist/innovayse-sites-<version>.zip`.
 

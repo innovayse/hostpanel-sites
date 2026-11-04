@@ -1,7 +1,10 @@
 #!/bin/sh
 # Builds, assembles, signs and zips the plugin: dist/innovayse-sites-<version>.zip.
 # Usage: build-package.sh <version> <ed25519-private-key.pem>
-# Env:   PREVIEW_ORIGINS  comma-separated origins the site links may open (e.g. "https://*.sites.example.com")
+# Env:   PREVIEW_ORIGINS  required: comma-separated origins the "Open stage preview" / "Open live site" links may open,
+#                         each https://host or https://*.domain with an optional :port (e.g. "https://*.sites.example.com").
+#                         The host renders an absolute link only on https and only on a declared origin, so an empty
+#                         list or an http origin leaves both links blank on screen.
 # Runs the .NET steps in a throwaway SDK container; the key is mounted read-only and never copied into the package.
 set -eu
 version="$1"
@@ -11,8 +14,14 @@ case "$version" in *[!0-9.]* | "" ) echo "build-package: version must be digits 
 
 origins=""
 for origin in $(printf '%s' "${PREVIEW_ORIGINS:-}" | tr ',' ' '); do
+  # The host's link rule (scheme https, exact host or one *. wildcard, exact port): anything else could never match a link.
+  if ! printf '%s' "$origin" | grep -Eq '^https://(\*\.)?[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$'; then
+    echo "build-package: PREVIEW_ORIGINS entry '$origin' is not https://host or https://*.domain[:port]" >&2
+    exit 1
+  fi
   origins="${origins:+$origins, }\"$origin\""
 done
+[ -n "$origins" ] || { echo "build-package: PREVIEW_ORIGINS is required (the stage and live site links open only on declared origins)" >&2; exit 1; }
 
 rm -rf "$root/out" && mkdir -p "$root/out/innovayse-sites" "$root/dist"
 docker volume create hp-plugin-nuget >/dev/null

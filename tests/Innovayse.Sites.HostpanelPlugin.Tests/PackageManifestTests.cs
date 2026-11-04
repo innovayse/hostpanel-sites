@@ -25,9 +25,6 @@ public sealed partial class PackageManifestTests
     /// <summary>The largest view document the host reads, in bytes (256 KiB).</summary>
     private const int MaxViewBytes = 256 * 1024;
 
-    /// <summary>The slot member the SDK does not read yet, kept until the host's product binding is decided.</summary>
-    private const string PendingSlotMember = "products";
-
     /// <summary>The host reads manifests and views case-insensitively with camelCase string enums.</summary>
     private static readonly JsonSerializerOptions HostOptions = new()
     {
@@ -224,24 +221,21 @@ public sealed partial class PackageManifestTests
         manifest.Id.Should().Be("innovayse-sites");
         manifest.Type.Should().Be(PluginType.Fulfilment);
         manifest.EntryPoint.Should().Be(typeof(SitesPlugin).FullName);
-        manifest.SdkVersion.Should().Be("2.1");
+        // The plugin contract level the host checks at install and load, not the SDK package version: the host accepts
+        // exactly "1.0" and refused the package while it said "2.1".
+        manifest.SdkVersion.Should().Be("1.0");
         manifest.HostAccess.Should().Equal(PluginHostAccess.Ssh);
     }
 
     /// <summary>
     /// Every member of <c>plugin.json</c> is one the SDK reads: the manifest deserializes with unmapped members refused, so
-    /// a misplaced or misspelled member (once <c>ui.externalOrigins</c>, <c>ui.admin.menu</c>) cannot be silently ignored.
-    /// The one known exception is a slot's <c>products</c>, kept until the host's product binding is decided.
+    /// a misplaced or misspelled member (once <c>ui.externalOrigins</c>, <c>ui.admin.menu</c>, a slot's <c>products</c>)
+    /// cannot be silently ignored. Which products a slot widget shows on is the host operator's binding, not the manifest's.
     /// </summary>
     [Fact]
     public void Manifest_has_no_member_the_sdk_does_not_read()
     {
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(PackageFolder, "plugin.json")))!;
-        foreach (var slot in json["ui"]!["slots"]!.AsArray())
-        {
-            slot!.AsObject().Remove(PendingSlotMember);
-        }
-
         var strict = new JsonSerializerOptions(HostOptions) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
         var read = () => json.Deserialize<PluginManifest>(strict);
@@ -448,14 +442,15 @@ public sealed partial class PackageManifestTests
         }
     }
 
-    /// <summary>The host's binding field is a required text setting.</summary>
+    /// <summary>
+    /// The plugin declares no product binding of its own: the host operator binds the slot widgets to products, and the host
+    /// issues SSH access only for a service of a bound product, so a second list here could only disagree with it.
+    /// </summary>
     [Fact]
-    public void Bound_products_is_a_declared_required_setting_the_admin_can_save()
+    public void Product_binding_is_the_hosts_not_a_plugin_setting()
     {
-        var setting = Manifest().Settings.Single(setting => setting.Key == "bound_products");
-
-        setting.Required.Should().BeTrue();
-        setting.Type.Should().Be(PluginSettingType.Text);
+        Manifest().Settings.Should().NotContain(setting => setting.Key.Contains("bound", StringComparison.OrdinalIgnoreCase));
+        Manifest().Ui.Slots.Should().OnlyContain(slot => slot.ProductIds.Count == 0);
     }
 
     /// <summary>The two keys are secret settings, no other setting is named like a key, and no package file holds a key value.</summary>
@@ -516,6 +511,19 @@ public sealed partial class PackageManifestTests
         var chat = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "chat");
 
         StringsOf(chat, "refresh").Should().BeEquivalentTo(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions, Routes.SiteCredits).Distinct());
+    }
+
+    /// <summary>Starting a new conversation refreshes the chat, so the old thread leaves the screen with the server's.</summary>
+    [Fact]
+    public void A_new_conversation_refreshes_the_chat()
+    {
+        var view = View("views/service-site.json");
+        var chat = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "chat");
+        var reset = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "action"
+            && Reads(RouteOf(block.GetProperty("route")), Routes.ChatReset));
+
+        chat.TryGetProperty("id", out var id).Should().BeTrue();
+        StringsOf(reset, "refresh").Should().Equal(id.GetString());
     }
 
     /// <summary>The publish action refreshes every block that reads the site or its versions.</summary>

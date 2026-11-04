@@ -9,7 +9,7 @@
   "category": "Sites",
   "color": "#0f766e",
   "entryPoint": "Innovayse.Sites.HostpanelPlugin.SitesPlugin",
-  "sdkVersion": "2.1",
+  "sdkVersion": "1.0",
   "locales": {
     "en": {
       "admin.serviceNotice": "Notice",
@@ -49,7 +49,6 @@
       "pages.overview": "AI Sites overview",
       "settings.aiApiBaseUrl": "AI service address",
       "settings.aiServiceKey": "AI service key",
-      "settings.boundProducts": "Bound products: ids of every live and stage hosting product (comma-separated)",
       "settings.creditsProductIds": "AI credits product ids (comma-separated)",
       "settings.creditsSku": "AI credits SKU",
       "settings.nameservers": "Name servers (one per line)",
@@ -117,7 +116,6 @@
       "pages.overview": "Обзор ИИ-сайтов",
       "settings.aiApiBaseUrl": "Адрес сервиса ИИ",
       "settings.aiServiceKey": "Ключ сервиса ИИ",
-      "settings.boundProducts": "Привязанные продукты: id всех рабочих и тестовых хостинг-продуктов (через запятую)",
       "settings.creditsProductIds": "Id продуктов кредитов ИИ (через запятую)",
       "settings.creditsSku": "SKU кредитов ИИ",
       "settings.nameservers": "Серверы имён (по одному в строке)",
@@ -185,7 +183,6 @@
       "pages.overview": "ԱԲ կայքերի ամփոփում",
       "settings.aiApiBaseUrl": "ԱԲ ծառայության հասցեն",
       "settings.aiServiceKey": "ԱԲ ծառայության բանալին",
-      "settings.boundProducts": "Կապված ապրանքներ՝ բոլոր հիմնական և փորձնական հոսթինգ ապրանքների id-ները (ստորակետով)",
       "settings.creditsProductIds": "ԱԲ կրեդիտների ապրանքների id-ները (ստորակետով)",
       "settings.creditsSku": "ԱԲ կրեդիտների SKU",
       "settings.nameservers": "Անունների սերվերներ (մեկական տողում)",
@@ -226,7 +223,6 @@
     { "key": "ownerPrefix", "type": "text", "required": true, "label": "settings.ownerPrefix" },
     { "key": "prodProductIds", "type": "text", "required": true, "label": "settings.prodProductIds" },
     { "key": "stageProductIds", "type": "text", "required": true, "label": "settings.stageProductIds" },
-    { "key": "bound_products", "type": "text", "required": true, "label": "settings.boundProducts" },
     { "key": "creditsProductIds", "type": "text", "label": "settings.creditsProductIds" },
     { "key": "creditsSku", "type": "text", "label": "settings.creditsSku" },
     { "key": "orderUrl", "type": "url", "label": "settings.orderUrl" },
@@ -257,9 +253,9 @@
       "pages": [ { "id": "overview", "path": "/overview", "title": "pages.overview", "view": "views/admin-overview.json" } ]
     },
     "slots": [
-      { "slot": "client.service.tabs", "id": "site", "title": "slots.site", "permission": "ViewProductsServices", "view": "views/service-site.json", "order": 10, "contextKeys": ["serviceId"], "products": "bound" },
+      { "slot": "client.service.tabs", "id": "site", "title": "slots.site", "permission": "ViewProductsServices", "view": "views/service-site.json", "order": 10, "contextKeys": ["serviceId"] },
       { "slot": "client.dashboard.cards", "id": "credits", "title": "slots.credits", "permission": "ViewProductsServices", "view": "views/dashboard-card.json", "order": 10 },
-      { "slot": "admin.service.panels", "id": "site", "title": "slots.adminSite", "view": "views/admin-service.json", "order": 10, "contextKeys": ["serviceId"], "products": "bound" }
+      { "slot": "admin.service.panels", "id": "site", "title": "slots.adminSite", "view": "views/admin-service.json", "order": 10, "contextKeys": ["serviceId"] }
     ]
   },
   "externalOrigins": []

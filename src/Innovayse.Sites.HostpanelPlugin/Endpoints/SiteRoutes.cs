@@ -132,7 +132,18 @@ internal sealed partial class SiteRoutes
         catch (PluginHostAccessException ex)
         {
             _logger.LogWarning("The host refused SSH access for service {ServiceId}: {Failure}", route.ServiceId, ex.Failure);
-            return route.Problem(HttpStatusCode.Conflict, "create.noSsh");
+
+            // One sentence per reason the host gives, so the client knows whether to wait, retry or ask support. A
+            // failure the host may add later still answers a sentence, never a fault.
+            return ex.Failure switch
+            {
+                PluginHostAccessFailure.NotAllowed => route.Problem(HttpStatusCode.Conflict, "create.sshNotAllowed"),
+                PluginHostAccessFailure.NotFound => route.Problem(HttpStatusCode.NotFound, "create.sshNotFound"),
+                PluginHostAccessFailure.Unavailable => route.Problem(HttpStatusCode.Conflict, "create.sshUnavailable"),
+                PluginHostAccessFailure.LimitReached => route.Problem(HttpStatusCode.Conflict, "create.sshLimitReached"),
+                PluginHostAccessFailure.ServerUnavailable => route.Problem(HttpStatusCode.ServiceUnavailable, "create.sshServerUnavailable"),
+                _ => route.Problem(HttpStatusCode.Conflict, "create.noSsh"),
+            };
         }
 
         return await GetAsync(route, ct);

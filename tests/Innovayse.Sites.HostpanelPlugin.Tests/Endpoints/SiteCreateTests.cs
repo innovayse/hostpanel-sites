@@ -122,16 +122,24 @@ public sealed class SiteCreateTests
         Calls.Problem(reply, HttpStatusCode.Conflict).Should().Contain(word);
     }
 
-    /// <summary>A host that refuses SSH access is a sentence and nothing dangles.</summary>
-    [Fact]
-    public async Task A_host_that_refuses_ssh_access_is_a_sentence_and_nothing_dangles()
+    /// <summary>Each reason the host refuses SSH access is its own sentence and status, and nothing dangles.</summary>
+    /// <param name="failure">Why the host refused.</param>
+    /// <param name="status">The status the client gets.</param>
+    /// <param name="word">A word of the English sentence for that reason.</param>
+    [Theory]
+    [InlineData(PluginHostAccessFailure.NotAllowed, HttpStatusCode.Conflict, "support")]
+    [InlineData(PluginHostAccessFailure.NotFound, HttpStatusCode.NotFound, "not found")]
+    [InlineData(PluginHostAccessFailure.Unavailable, HttpStatusCode.Conflict, "not active")]
+    [InlineData(PluginHostAccessFailure.LimitReached, HttpStatusCode.Conflict, "SSH keys")]
+    [InlineData(PluginHostAccessFailure.ServerUnavailable, HttpStatusCode.ServiceUnavailable, "try again")]
+    public async Task Each_ssh_refusal_is_its_own_sentence_and_nothing_dangles(PluginHostAccessFailure failure, HttpStatusCode status, string word)
     {
         var world = World();
-        world.Host.IssueFailure = PluginHostAccessFailure.NotAllowed;
+        world.Host.IssueFailure = failure;
 
         var reply = await world.ClientAsync(Routes.SiteCreate, Body);
 
-        Calls.Problem(reply, HttpStatusCode.Conflict).Should().Contain("SSH");
+        Calls.Problem(reply, status).Should().Contain(word);
         world.Host.LiveKeys.Should().BeEmpty();
     }
 

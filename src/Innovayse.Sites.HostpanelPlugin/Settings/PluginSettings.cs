@@ -29,10 +29,6 @@ internal sealed record SettingsRead(PluginSettings? Settings, string? InvalidFie
 /// <param name="CreditsSku">The AI credits SKU, lowercased.</param>
 /// <param name="OrderUrl">The storefront page that sells the three products, or null.</param>
 /// <param name="Nameservers">The name servers shown for the domain.</param>
-/// <param name="BoundProductIds">
-/// The host's <c>bound_products</c>: the products the service widgets show on and the host issues SSH access for. It
-/// holds every live and stage product, or a site could never be deployed.
-/// </param>
 /// <param name="PreviewPort">The port the preview links carry (a dev hosting stand-in that does not serve on 80/443), or null for none.</param>
 internal sealed record PluginSettings(
     UpstreamEndpoint SitesApi,
@@ -44,7 +40,6 @@ internal sealed record PluginSettings(
     string CreditsSku,
     Uri? OrderUrl,
     IReadOnlyList<string> Nameservers,
-    IReadOnlySet<int> BoundProductIds,
     int? PreviewPort = null)
 {
     /// <summary>The plugin id the host keys the settings under.</summary>
@@ -52,9 +47,6 @@ internal sealed record PluginSettings(
 
     /// <summary>The SKU of the AI credits product when none is set.</summary>
     public const string DefaultCreditsSku = "isites.credits";
-
-    /// <summary>The host's own field for the products a plugin is bound to (comma-separated product ids).</summary>
-    public const string BoundProductsField = "bound_products";
 
     /// <summary>The upstream call limit when none is set, in seconds.</summary>
     public const int DefaultTimeoutSeconds = 20;
@@ -106,12 +98,6 @@ internal sealed record PluginSettings(
             return Invalid("stageProductIds");
         }
 
-        // Read by the host as well (slots and SSH access); declared here so the admin can set it in the plugin's settings.
-        if (Ids(Value(BoundProductsField), required: true) is not { } bound || !bound.IsSupersetOf(prod) || !bound.IsSupersetOf(stage))
-        {
-            return Invalid(BoundProductsField);
-        }
-
         if (Ids(Value("creditsProductIds"), required: false) is not { } credits)
         {
             return Invalid("creditsProductIds");
@@ -159,7 +145,6 @@ internal sealed record PluginSettings(
                 sku,
                 orderUrl,
                 nameservers,
-                bound,
                 previewPort),
             null);
     }

@@ -26,7 +26,6 @@ public sealed class PluginSettingsTests
         ["integration:innovayse-sites:ownerPrefix"] = "hp1",
         ["integration:innovayse-sites:prodProductIds"] = "4, 7",
         ["integration:innovayse-sites:stageProductIds"] = "5",
-        ["integration:innovayse-sites:bound_products"] = "4,5, 7",
         ["integration:innovayse-sites:creditsProductIds"] = "6",
         ["integration:innovayse-sites:creditsSku"] = "ISITES.credits",
         ["integration:innovayse-sites:orderUrl"] = "https://panel.example.test/store/ai-hosting",
@@ -58,27 +57,17 @@ public sealed class PluginSettingsTests
         settings.Nameservers.Should().Equal("ns1.example.test", "ns2.example.test");
     }
 
-    /// <summary>Reads the bound products.</summary>
+    /// <summary>
+    /// A leftover <c>bound_products</c> value from an older install is not a setting any more and changes nothing: product
+    /// binding is the host operator's (slot widgets, SSH access), not the plugin's.
+    /// </summary>
     [Fact]
-    public void Reads_the_bound_products()
-    {
-        PluginSettings.Read(Config(Valid())).Settings!.BoundProductIds.Should().BeEquivalentTo([4, 5, 7]);
-    }
-
-    /// <summary>Bound products must be ids covering every live and stage product.</summary>
-    /// <param name="value">The bound-products setting under test, or null for unset.</param>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("4,x,5,7")]
-    [InlineData("4,7")]
-    [InlineData("4,5")]
-    public void Bound_products_must_be_ids_covering_every_live_and_stage_product(string? value)
+    public void A_leftover_bound_products_value_changes_nothing()
     {
         var values = Valid();
-        values["integration:innovayse-sites:bound_products"] = value;
+        values["integration:innovayse-sites:bound_products"] = "not ids";
 
-        PluginSettings.Read(Config(values)).InvalidField.Should().Be("bound_products");
+        PluginSettings.Read(Config(values)).InvalidField.Should().BeNull();
     }
 
     /// <summary>Optional settings have their defaults.</summary>
