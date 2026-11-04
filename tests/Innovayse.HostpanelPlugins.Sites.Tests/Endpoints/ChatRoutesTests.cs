@@ -65,7 +65,7 @@ public sealed class ChatRoutesTests
 
         var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Rename my site" }));
 
-        events.Select(e => e.Name).Should().Equal("delta", "delta", "done");
+        events.Select(e => e.Name).Should().Equal("delta", "delta");
         world.Store.Json("conv:10").GetProperty("conversationId").GetGuid().Should().Be(conversation);
         var history = Calls.Json(await world.ClientAsync(Routes.ChatHistory));
         history.EnumerateArray().Select(m => $"{m.GetProperty("role").GetString()}:{m.GetProperty("text").GetString()}")
@@ -86,7 +86,7 @@ public sealed class ChatRoutesTests
 
         var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Add a gallery" }));
 
-        events.Select(e => e.Name).Should().Equal("status", "delta", "link", "done");
+        events.Select(e => e.Name).Should().Equal("status", "delta", "link");
         var link = events.Single(e => e.Name == "link").Json();
         link.GetProperty("text").GetString().Should().Be("Open preview");
         link.GetProperty("url").GetString().Should().Be("http://stage-bakery.example.test/");
@@ -145,7 +145,7 @@ public sealed class ChatRoutesTests
             count++;
         }
 
-        count.Should().Be(2002);
+        count.Should().Be(2001, "the first delta, 2000 more and nothing for the end: the stream ending is the end of the turn");
     }
 
     /// <summary>An empty or too long message is 400.</summary>
@@ -161,34 +161,42 @@ public sealed class ChatRoutesTests
         Calls.Problem(await world.ClientAsync(Routes.ChatSend, new { message = new string('a', 8001) }), HttpStatusCode.BadRequest);
     }
 
-    /// <summary>A refusal before the stream is one error event and the message is kept.</summary>
+    /// <summary>A refusal before the stream is one message event and keeps nothing, so no unanswered request stays in the history.</summary>
     /// <param name="code">The refusal code innovayse-ai answers before streaming.</param>
     /// <param name="expected">A fragment the shown sentence must contain.</param>
     [Theory]
     [InlineData("BUDGET_EXCEEDED", "Not enough")]
     [InlineData("SITES_OWNER_PAUSED", "paused")]
-    public async Task A_refusal_before_the_stream_is_one_error_event_and_the_message_is_kept(string code, string expected)
+    public async Task A_refusal_before_the_stream_is_one_message_event_and_keeps_nothing(string code, string expected)
     {
         var world = WithSite();
         world.Http.On(HttpMethod.Post, "/internal/sites/chat", HttpStatusCode.PaymentRequired, $"{{\"type\":\"{code}\"}}");
 
         var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Hi" }));
 
-        events.Should().ContainSingle().Which.Json().GetProperty("text").GetString().Should().Contain(expected);
-        world.Store.Json("chat:10").GetArrayLength().Should().Be(1);
+        var only = events.Should().ContainSingle().Which;
+        only.Name.Should().Be("message");
+        only.Json().GetProperty("text").GetString().Should().Contain(expected);
+        world.Store.Values.Should().NotContainKey("chat:10");
     }
 
-    /// <summary>A message sent again after a failed turn is kept once.</summary>
+    /// <summary>A message refused twice is never kept, and kept once when a later turn is taken.</summary>
     [Fact]
-    public async Task A_message_sent_again_after_a_failed_turn_is_kept_once()
+    public async Task A_message_refused_twice_is_never_kept_and_kept_once_when_a_later_turn_is_taken()
     {
         var world = WithSite();
         world.Http.On(HttpMethod.Post, "/internal/sites/chat", HttpStatusCode.PaymentRequired, "{\"type\":\"BUDGET_EXCEEDED\"}");
 
         await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Hi" }));
         await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Hi" }));
+        world.Store.Values.Should().NotContainKey("chat:10");
 
-        world.Store.Json("chat:10").GetArrayLength().Should().Be(1);
+        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse("event: message.delta\ndata: {\"text\":\"Hello\"}\n\nevent: done\ndata: {}\n\n")));
+        await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Hi" }));
+
+        var history = Calls.Json(await world.ClientAsync(Routes.ChatHistory));
+        history.EnumerateArray().Select(m => $"{m.GetProperty("role").GetString()}:{m.GetProperty("text").GetString()}")
+            .Should().Equal("user:Hi", "assistant:Hello");
     }
 
     /// <summary>The history shows a run of the same user message once.</summary>
@@ -221,7 +229,7 @@ public sealed class ChatRoutesTests
 
         var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Hi" }));
 
-        events.Select(e => e.Name).Should().Equal("done");
+        events.Should().BeEmpty();
         calls.Should().Be(2);
         JsonDocument.Parse(world.Http.Requests.Last().Body).RootElement.TryGetProperty("conversationId", out _).Should().BeFalse();
         world.Store.Values.Should().NotContainKey("conv:10");
@@ -248,7 +256,7 @@ public sealed class ChatRoutesTests
 
         var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Hi" }));
 
-        events.Single().Name.Should().Be("error");
+        events.Single().Name.Should().Be("message");
     }
 
     /// <summary>Leaving before the AI answers cancels the turn.</summary>
@@ -362,6 +370,39 @@ public sealed class ChatRoutesTests
 
         /// <inheritdoc />
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>
+    /// An AI failure during the turn writes its sentence after the partial answer, sends no host-reserved event, and keeps
+    /// the exchange closed in the history, so the next turn does not read as an unanswered request.
+    /// </summary>
+    [Fact]
+    public async Task An_ai_failure_during_the_turn_ends_it_with_a_sentence_and_a_closed_exchange()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+            "event: message.delta\ndata: {\"text\":\"Working\"}\n\nevent: error\ndata: {\"code\":\"AI_UNAVAILABLE\",\"message\":\"sk-x\"}\n\nevent: done\ndata: {}\n\n")));
+
+        var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Add a page" }));
+
+        events.Select(e => e.Name).Should().Equal("delta", "delta");
+        events.Last().Json().GetProperty("text").GetString().Should().StartWith("\n\n").And.Contain("temporarily unavailable");
+        var history = Calls.Json(await world.ClientAsync(Routes.ChatHistory));
+        history.EnumerateArray().Select(m => m.GetProperty("role").GetString()).Should().Equal("user", "assistant");
+        history[1].GetProperty("text").GetString().Should().StartWith("Working").And.Contain("temporarily unavailable");
+    }
+
+    /// <summary>An AI failure before any answer text replaces the reply with its sentence.</summary>
+    [Fact]
+    public async Task An_ai_failure_before_any_answer_is_the_whole_reply()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+            "event: error\ndata: {\"code\":\"AI_TIMEOUT\"}\n\n")));
+
+        var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Hi" }));
+
+        events.Should().ContainSingle().Which.Name.Should().Be("message");
     }
 
     /// <summary>Reset forgets the conversation and the history.</summary>
