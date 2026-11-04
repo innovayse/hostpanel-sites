@@ -1,14 +1,14 @@
 name: CI
 
-# Builds and tests the plugin on a push to main or develop and on every pull request. It needs no secrets: the SDK
-# comes from nuget.org (pinned in the project files) and the signing tests make their own key per run.
+# Builds, tests and checks the package on every pull request and push. It needs no secrets, which is also what
+# makes it safe to run on pull requests from forks. Signing lives only in release.yml.
 #
-# Third-party actions are pinned to a commit SHA with the version in a comment, as in hostpanel.
+# Third-party actions are pinned to a commit SHA with the version in a comment.
 
 on:
+  pull_request:
   push:
     branches: [main, develop]
-  pull_request:
 
 permissions:
   contents: read
@@ -21,25 +21,68 @@ env:
   DOTNET_VERSION: "9.0.x"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
+  PROJECT: src/Innovayse.Hostpanel.Plugins.Sites
 
 jobs:
   test:
-    name: Build + tests
+    name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
+
       - name: Restore
-        run: dotnet restore Innovayse.HostpanelPlugins.Sites.sln
+        run: dotnet restore Innovayse.Hostpanel.Plugins.Sites.sln
+
       # Directory.Build.props sets TreatWarningsAsErrors, so a warning or a missing XML doc fails here.
-      - name: Build
-        run: dotnet build Innovayse.HostpanelPlugins.Sites.sln -c Release --no-restore
+      - name: Build, warnings are errors
+        run: dotnet build Innovayse.Hostpanel.Plugins.Sites.sln -c Release --no-restore
+
       - name: Test
-        run: timeout 20m dotnet test Innovayse.HostpanelPlugins.Sites.sln -c Release --no-build --blame-hang --blame-hang-timeout 5m --logger "console;verbosity=normal"
+        run: timeout 20m dotnet test Innovayse.Hostpanel.Plugins.Sites.sln -c Release --no-build --blame-hang --blame-hang-timeout 5m --logger "console;verbosity=normal"
+
       - name: Package script checks
         run: sh scripts/tests/build-package-origins-test.sh
+
+  package:
+    name: Package check
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build the plugin
+        run: |
+          dotnet restore "$PROJECT"
+          dotnet build "$PROJECT" -c Release --no-restore
+
+      - name: Stage the package folder
+        env:
+          PREVIEW_ORIGINS: https://*.sites.example.com
+        run: sh scripts/package.sh 0.0.1 "$PROJECT/bin/Release/net9.0" "$RUNNER_TEMP/package"
+
+      # The host refuses a package that carries an assembly it already provides, so the staged folder must hold
+      # exactly the plugin assembly, plugin.json with its views, icon.svg and LICENSE.
+      - name: Check the package contents
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/package"
+          test "$(ls -1 | wc -l)" -eq 5
+          test -f plugin.json
+          test -f icon.svg
+          test -f LICENSE
+          test -d views
+          test -f Innovayse.Hostpanel.Plugins.Sites.dll

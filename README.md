@@ -22,10 +22,10 @@ stays generic; everything specific to Innovayse lives here.
 | `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}` | Dashboard card, admin overview (keys only as "configured"; its connection line is the status check in the admin's language), admin service panel. |
 | Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. |
 
-Routes are declared in `plugin.json` under `api.client` and `api.admin` (SDK 2.x endpoint contract), and the manifest
+Routes are declared in `plugin.json` under `api.client` and `api.admin` (the SDK endpoint contract), and the manifest
 declares the `endpoints` capability, without which the host serves a Fulfilment plugin no routes and no UI. The host
 matches a request by area, method and template and hands the declared template back in `PluginCall.Route`; the plugin
-dispatches on that triple (`Endpoints/RouteTemplates.cs`). A body is read only when sent as `application/json` and at most
+dispatches on that triple (`Application/Endpoints/RouteTemplates.cs`). A body is read only when sent as `application/json` and at most
 64 KB. A problem answers a snake_case code (the sentence key: `site.notFound` is `site_not_found`) and the sentence in the
 caller's language as its detail. Routes have no ids, so the views in `package/views` name a route by method and path
 (`PluginViewRoute`: `{ "method": "post", "path": "/services/{serviceId}/site/publish" }`), written exactly as declared;
@@ -97,14 +97,19 @@ three; the plugin explains what is missing when one is.
 
 ## Build, test, sign and package
 
-Naming is `<Company>.HostpanelPlugins.<Name>`: the host reserves the `Innovayse.Hostpanel.` assembly prefix for its own assemblies and refuses a plugin that uses it. Projects: `src/Innovayse.HostpanelPlugins.Sites` and `tests/Innovayse.HostpanelPlugins.Sites.Tests`; the plugin id stays `innovayse-sites`.
+Naming is `Innovayse.Hostpanel.Plugins.<Name>`: the host reserves the `Innovayse.Hostpanel.` assembly prefix for its own assemblies and carves out exactly this plugin namespace, so an official plugin ships as `Innovayse.Hostpanel.Plugins.<Name>.dll`.
+Projects: `src/Innovayse.Hostpanel.Plugins.Sites` and `tests/Innovayse.Hostpanel.Plugins.Sites.Tests`; the plugin id stays `innovayse-sites`.
 
-The plugin references the hostpanel SDK as the NuGet package `Innovayse.SDK` from nuget.org (`nuget.config` lists no
-other source), pinned to an exact version in both project files (`ExcludeAssets="runtime"` in the plugin: the host
-loads its own SDK). It is on `2.1.0-preview.2`, the prerelease of 2.1.0 (the 2.x endpoint contract, fulfilment
-`ClientRef` (innovayse/hostpanel#757), plugin SSH access (#758), the view schema with `PluginViewRoute` and the slot list
-with its context keys); move to `2.1.0` once it is released. This preview pin is known and tracked: it is the one
-prerelease dependency the plugin has. No project or path outside this repository is referenced.
+The plugin references the hostpanel SDK as the NuGet package `Hostpanel.Sdk` (renamed from `Innovayse.SDK` in 3.0.0) from
+nuget.org (`nuget.config` lists no other source apart from a commented local line for an unreleased build), pinned to one
+exact version, `[3.0.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
+SDK). A plugin built on 3.0.0 does not load on a host that ships SDK 2.x. No project or path outside this repository is
+referenced. Dependencies are updated by hand with the code that needs them; no bot opens pull requests here.
+
+Code layout (details in [rules/plugin.md](rules/plugin.md)): `Domain` (owner references, site and credit shapes),
+`Application` (`SitesPlugin`, the routes, the credit fulfilment, the settings and the `ISitesApi` / `IAiSitesApi` ports),
+`Infrastructure` (the two HTTP clients and the settings reader). `LayerDependencyTests` pins that dependencies point
+inward. The rules every change follows are in [rules/](rules/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 scripts/test.sh                            # all tests, in a throwaway SDK container (no host dotnet needed)
@@ -112,8 +117,9 @@ sh scripts/tests/build-package-origins-test.sh
 PREVIEW_ORIGINS="https://*.sites.example.com" scripts/build-package.sh 1.0.0 /path/to/signing.key <key-id>
 ```
 
-`build-package.sh` publishes the plugin in a throwaway container, assembles `out/innovayse-sites` (the plugin DLL only,
-no SDK copy, plus `package/`), fills in the version and the site origins the links may open (`PREVIEW_ORIGINS`, required:
+`build-package.sh` is the local flow. It publishes the plugin in a throwaway container and stages `out/innovayse-sites` with
+`scripts/package.sh` (the plugin DLL only, no SDK copy, plus `package/` with its `icon.svg`, and `LICENSE`), which fills in
+the version and the site origins the links may open (`PREVIEW_ORIGINS`, required:
 each `https://host` or `https://*.domain` with an optional port; the host renders an absolute link only on https and only
 on a declared origin, so the script refuses an empty list or an http origin rather than ship blank links), signs it with
 `scripts/sign-package.sh` and zips it to `dist/innovayse-sites-<version>.zip` with a `.sha256` beside it.
@@ -125,13 +131,14 @@ written by hostpanel's `backend/tools/Innovayse.Hostpanel.PluginSigner keygen`; 
 host's trust list. Keys live outside the repository (`*.pem` and `*.key` are ignored); the release key is only the
 repository secret below.
 
-**CI** (`.github/workflows/`): `ci.yml` restores, builds (warnings are errors) and tests on a push to `main` or `develop` and on every pull request;
-`release.yml` runs on a tag `vX.Y.Z` and refuses a tag whose commit is not on `main`: one job (read-only repository
-access) builds, tests and runs `build-package.sh` with the tag's version, a second job (allowed to write releases, never
-given the key) attaches the signed zip and its checksum to a GitHub release. The secret `PLUGIN_SIGNING_KEY` and the
-variables `PLUGIN_SIGNING_KEY_ID` and `PREVIEW_ORIGINS` live in the protected `release` environment; without the key it
-fails instead of shipping unsigned. Dependabot (`.github/dependabot.yml`) keeps the pinned actions and NuGet packages
-current.
+**CI** (`.github/workflows/`): `ci.yml` restores, builds (warnings are errors), tests and checks the staged package on a push to
+`main` or `develop` and on every pull request, with no secrets. `release.yml` runs on a tag `vX.Y.Z`. Its `package` job
+(no secrets) refuses a tag whose commit is not on `main`, builds, tests and stages the package with `scripts/package.sh`
+(the tag's version, and the repository variable `PREVIEW_ORIGINS`). Its `sign` job runs in the protected `release`
+environment, refuses a `HOSTPANEL_SIGNER_REF` variable that is not a full 40 character commit SHA, builds the pinned
+PluginSigner tool, and only then writes the key (environment secrets `PLUGIN_SIGNING_KEY` and `PLUGIN_SIGNING_KEY_ID`) for the
+signing step, signs, zips and attaches the signed zip and its checksum to a GitHub release. Without the key it fails
+instead of shipping unsigned.
 
 ## Local development against a Hostpanel checkout
 

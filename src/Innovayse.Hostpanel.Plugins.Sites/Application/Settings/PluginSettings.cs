@@ -1,0 +1,48 @@
+using Innovayse.Hostpanel.Plugins.Sites.Domain;
+
+namespace Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
+
+/// <summary>
+/// The plugin's settings, typed, as the admin entered them in the host (keys <c>integration:innovayse-sites:{field}</c>;
+/// the two keys are <c>secret</c> settings the host stores encrypted). A value is checked here, once, and a bad one is
+/// reported by its field name only, so no key ever reaches a status line, a reply or a log.
+/// </summary>
+/// <param name="SitesApi">innovayse-sites, with the Owner key.</param>
+/// <param name="AiApi">innovayse-ai, with the Sites service key.</param>
+/// <param name="OwnerPrefix">The owner reference prefix.</param>
+/// <param name="ProdProductIds">The live hosting products.</param>
+/// <param name="StageProductIds">The stage hosting products.</param>
+/// <param name="CreditsProductIds">The AI credits products (besides the SKU).</param>
+/// <param name="CreditsSku">The AI credits SKU, lowercased.</param>
+/// <param name="OrderUrl">The storefront page that sells the three products, or null.</param>
+/// <param name="Nameservers">The name servers shown for the domain.</param>
+/// <param name="PreviewPort">The port the preview links carry (a dev hosting stand-in that does not serve on 80/443), or null for none.</param>
+internal sealed record PluginSettings(
+    UpstreamEndpoint SitesApi,
+    UpstreamEndpoint AiApi,
+    string OwnerPrefix,
+    IReadOnlySet<int> ProdProductIds,
+    IReadOnlySet<int> StageProductIds,
+    IReadOnlySet<int> CreditsProductIds,
+    string CreditsSku,
+    Uri? OrderUrl,
+    IReadOnlyList<string> Nameservers,
+    int? PreviewPort = null)
+{
+    /// <summary>The plugin id the host keys the settings under.</summary>
+    public const string PluginId = "innovayse-sites";
+
+    /// <summary>The SKU of the AI credits product when none is set.</summary>
+    public const string DefaultCreditsSku = "isites.credits";
+
+    /// <summary>The upstream call limit when none is set, in seconds.</summary>
+    public const int DefaultTimeoutSeconds = 20;
+
+    /// <summary>The longest upstream call limit accepted, in seconds.</summary>
+    public const int MaxTimeoutSeconds = 120;
+
+    /// <summary>Describes the settings without either key.</summary>
+    /// <returns>The addresses, prefix and product ids.</returns>
+    public override string ToString() =>
+        $"sites {SitesApi}, ai {AiApi}, prefix {OwnerPrefix}, prod [{string.Join(',', ProdProductIds)}], stage [{string.Join(',', StageProductIds)}]";
+}

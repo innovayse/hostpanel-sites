@@ -1,8 +1,7 @@
-# hostpanel-sites (copied from hostpanel backend/.editorconfig): formatting and analyzer settings for every file in this project.
+# Innovayse Sites plugin: formatting and analyzer settings for every file in this repository.
 #
-# Everything here is enforced: dotnet build runs the analyzers (EnforceCodeStyleInBuild in
-# Directory.Build.props), dotnet format --verify-no-changes runs in CI, and the frontend's ESLint
-# reads the same indentation. A rule marked :error fails the build, not the review.
+# dotnet build runs the analyzers (EnforceCodeStyleInBuild in Directory.Build.props), so a rule marked :error
+# fails the build, not the review.
 root = true
 
 [*]
@@ -17,7 +16,8 @@ max_line_length = 120
 indent_size = 4
 
 # ── Documentation — every member, every project (see rules/documentation.md) ─────────────
-# CS1591 covers public members; SA1600 below (documentPrivateElements in stylecop.json) covers the rest.
+# CS1591 fails the build on a public member without a summary. Private members and tests are held by review: the SA rules
+# below do nothing until a StyleCop analyzer package is referenced, and this repository does not reference one.
 dotnet_diagnostic.CS1591.severity = error
 
 # ── Braces on every block (see rules/code-style.md) ──────────────────────────────────────
@@ -32,8 +32,8 @@ csharp_indent_switch_labels = true
 csharp_indent_block_contents = true
 csharp_indent_braces = false
 
-# ── StyleCop: only documentation and braces are on; everything else stays silent ─────────
-dotnet_diagnostic.SA1600.severity = error   # elements should be documented (private too, per stylecop.json)
+# ── StyleCop: inert without the analyzer package (none is referenced); kept so adding it later changes nothing else ──
+dotnet_diagnostic.SA1600.severity = error   # elements should be documented
 dotnet_diagnostic.SA1601.severity = error   # partial elements should be documented
 dotnet_diagnostic.SA1602.severity = error   # enumeration items should be documented
 dotnet_diagnostic.SA1611.severity = error   # element parameters should be documented
