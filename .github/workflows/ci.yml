@@ -35,11 +35,11 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Restore
-        run: dotnet restore Innovayse.Providers.Sites.sln
+        run: dotnet restore Innovayse.Hostpanel.Plugins.Sites.sln
       # Directory.Build.props sets TreatWarningsAsErrors, so a warning or a missing XML doc fails here.
       - name: Build
-        run: dotnet build Innovayse.Providers.Sites.sln -c Release --no-restore
+        run: dotnet build Innovayse.Hostpanel.Plugins.Sites.sln -c Release --no-restore
       - name: Test
-        run: dotnet test Innovayse.Providers.Sites.sln -c Release --no-build --logger "console;verbosity=normal"
+        run: dotnet test Innovayse.Hostpanel.Plugins.Sites.sln -c Release --no-build --logger "console;verbosity=normal"
       - name: Package script checks
         run: sh scripts/tests/build-package-origins-test.sh

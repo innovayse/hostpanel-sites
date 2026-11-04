@@ -1,0 +1,144 @@
+using System.Net;
+using System.Text.Json;
+using Innovayse.Hostpanel.Plugins.Sites.Tests.Fakes;
+using Innovayse.Hostpanel.Plugins.Sites.Upstream;
+
+namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Upstream;
+
+/// <summary><see cref="SitesApi"/>: the innovayse-sites calls, their headers and bodies, and how a refusal surfaces.</summary>
+public sealed class SitesApiTests
+{
+    /// <summary>The innovayse-sites API key the client sends.</summary>
+    private const string Key = "sk-SITES-SECRET";
+
+    /// <summary>A site as innovayse-sites answers it, JSON.</summary>
+    private const string SiteJson = """
+        {"id":"0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d","slug":"bakery","displayName":"Bakery","ownerRef":"hp1:abc","status":"Active",
+         "stage":{"host":"stage.example.test","port":22,"user":"st","domain":"st.example.test","hasKey":true,"keyFingerprint":"SHA256:x"},
+         "prod":null,"lastVersionNumber":3,"liveStageRelease":"r3","liveProdRelease":null,
+         "createdAt":"2026-10-31T10:00:00Z","updatedAt":"2026-10-31T10:00:00Z"}
+        """;
+
+    /// <summary>The id of the site in <see cref="SiteJson"/>.</summary>
+    private static readonly Guid SiteId = Guid.Parse("0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d");
+
+    /// <summary>The innovayse-sites client over a fake upstream.</summary>
+    /// <param name="baseUrl">The configured base URL, with or without a trailing slash.</param>
+    /// <returns>The client and the upstream it calls.</returns>
+    private static (SitesApi Api, FakeHttp Http) Create(string baseUrl = "http://sites-api:8080/")
+    {
+        var http = new FakeHttp();
+        return (new SitesApi(http, new UpstreamEndpoint(new Uri(baseUrl), Key, TimeSpan.FromSeconds(20))), http);
+    }
+
+    /// <summary>Every call sends the sites key and no other and joins the base without double slashes.</summary>
+    [Fact]
+    public async Task Every_call_sends_the_sites_key_and_no_other_and_joins_the_base_without_double_slashes()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Get, "/api/v1/access/whoami", HttpStatusCode.OK, "{\"scopes\":[]}");
+
+        await api.WhoAmIAsync(CancellationToken.None);
+
+        var request = http.Requests.Single();
+        request.Url.ToString().Should().Be("http://sites-api:8080/api/v1/access/whoami");
+        request.Headers["X-Api-Key"].Should().Be(Key);
+        request.Headers.Should().NotContainKey("X-Service-Key");
+        http.ClientNames.Should().Equal(SitesApi.ClientName);
+    }
+
+    /// <summary>Create posts camel case with the owner normalised.</summary>
+    [Fact]
+    public async Task Create_posts_camel_case_with_the_owner_normalised()
+    {
+        var (api, http) = Create("http://sites-api:8080");
+        http.On(HttpMethod.Post, "/api/v1/sites", HttpStatusCode.Created, SiteJson);
+
+        var site = await api.CreateSiteAsync("bakery", "Bakery", " HP1:ABC ", CancellationToken.None);
+
+        site.Id.Should().Be(SiteId);
+        site.Stage!.Host.Should().Be("stage.example.test");
+        var body = JsonDocument.Parse(http.Requests.Single().Body).RootElement;
+        body.GetProperty("slug").GetString().Should().Be("bakery");
+        body.GetProperty("displayName").GetString().Should().Be("Bakery");
+        body.GetProperty("ownerRef").GetString().Should().Be("hp1:abc");
+    }
+
+    /// <summary>List by owner get versions targets and publish use the documented routes.</summary>
+    [Fact]
+    public async Task List_by_owner_get_versions_targets_and_publish_use_the_documented_routes()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Get, "/api/v1/sites", HttpStatusCode.OK, $"{{\"items\":[{SiteJson}],\"pageNumber\":1,\"pageSize\":100,\"totalPages\":1,\"totalCount\":1}}");
+        http.On(HttpMethod.Get, $"/api/v1/sites/{SiteId}", HttpStatusCode.OK, SiteJson);
+        http.On(HttpMethod.Get, $"/api/v1/sites/{SiteId}/versions", HttpStatusCode.OK,
+            "{\"items\":[{\"number\":3,\"message\":\"Bakery\",\"status\":\"Built\",\"releaseId\":\"r3\",\"createdAt\":\"2026-10-31T10:00:00Z\"}],\"pageNumber\":2,\"pageSize\":10,\"totalPages\":2,\"totalCount\":11}");
+        http.On(HttpMethod.Put, $"/api/v1/sites/{SiteId}/targets/stage", HttpStatusCode.OK, SiteJson);
+        http.On(HttpMethod.Post, $"/api/v1/sites/{SiteId}/versions/3/publish", HttpStatusCode.Created, "{\"id\":\"9b2f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d\",\"versionNumber\":3,\"status\":\"Running\"}");
+
+        (await api.ListSitesAsync("HP1:abc", CancellationToken.None)).Should().ContainSingle();
+        (await api.GetSiteAsync(SiteId, CancellationToken.None)).LastVersionNumber.Should().Be(3);
+        var versions = await api.ListVersionsAsync(SiteId, 2, 10, CancellationToken.None);
+        await api.SetTargetAsync(SiteId, SiteTarget.Stage, new TargetBody("h", 22, "u", "d.example.test", "KEY"), CancellationToken.None);
+        (await api.PublishAsync(SiteId, 3, CancellationToken.None)).VersionNumber.Should().Be(3);
+
+        versions.Items.Single().ReleaseId.Should().Be("r3");
+        versions.TotalCount.Should().Be(11);
+        http.Requests.Select(r => $"{r.Method} {r.PathAndQuery}").Should().Equal(
+            "GET /api/v1/sites?ownerRef=hp1%3Aabc&pageNumber=1&pageSize=100",
+            $"GET /api/v1/sites/{SiteId}",
+            $"GET /api/v1/sites/{SiteId}/versions?pageNumber=2&pageSize=10",
+            $"PUT /api/v1/sites/{SiteId}/targets/stage",
+            $"POST /api/v1/sites/{SiteId}/versions/3/publish");
+        JsonDocument.Parse(http.Requests[3].Body).RootElement.GetProperty("privateKey").GetString().Should().Be("KEY");
+    }
+
+    /// <summary>A refusal is an UpstreamException with the code and status and no body URL or key.</summary>
+    [Fact]
+    public async Task A_refusal_is_an_UpstreamException_with_the_code_and_status_and_no_body_url_or_key()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Post, "/api/v1/sites", HttpStatusCode.Conflict,
+            $"{{\"type\":\"SITE_SLUG_CONFLICT\",\"title\":\"Conflict\",\"status\":409,\"detail\":\"echo {Key} /home/secret\"}}");
+
+        var act = () => api.CreateSiteAsync("bakery", "Bakery", "hp1:abc", CancellationToken.None);
+
+        var thrown = (await act.Should().ThrowAsync<UpstreamException>()).Which;
+        thrown.Code.Should().Be("SITE_SLUG_CONFLICT");
+        thrown.Status.Should().Be(409);
+        thrown.Message.Should().NotContain(Key).And.NotContain("/home").And.NotContain("sites-api").And.NotContain("echo");
+    }
+
+    /// <summary>A refusal without a JSON body has a code from the status.</summary>
+    [Fact]
+    public async Task A_refusal_without_a_json_body_has_a_code_from_the_status()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Get, "/api/v1/access/whoami", (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadGateway)
+        {
+            Content = new StringContent("<html>gateway</html>"),
+        }));
+
+        var thrown = (await ((Func<Task>)(() => api.WhoAmIAsync(CancellationToken.None))).Should().ThrowAsync<UpstreamException>()).Which;
+
+        thrown.Code.Should().Be("HTTP_502");
+        thrown.Status.Should().Be(502);
+    }
+
+    /// <summary>A call that outlasts the timeout is an UpstreamException marked as a timeout.</summary>
+    [Fact]
+    public async Task A_call_that_outlasts_the_timeout_is_an_UpstreamException_marked_as_a_timeout()
+    {
+        var http = new FakeHttp();
+        http.On(HttpMethod.Get, "/api/v1/access/whoami", async (_, ct) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            return FakeHttp.Json(HttpStatusCode.OK, "{}");
+        });
+        var api = new SitesApi(http, new UpstreamEndpoint(new Uri("http://sites-api/"), Key, TimeSpan.FromMilliseconds(100)));
+
+        var thrown = (await ((Func<Task>)(() => api.WhoAmIAsync(CancellationToken.None))).Should().ThrowAsync<UpstreamException>()).Which;
+
+        thrown.IsTimeout.Should().BeTrue();
+    }
+}
