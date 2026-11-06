@@ -25,6 +25,12 @@ internal static class RouteTemplates
     /// <summary>Starts a new conversation (POST).</summary>
     public const string ChatReset = "/services/{serviceId}/site/chat/reset";
 
+    /// <summary>What the top of the builder reads (GET).</summary>
+    public const string SiteState = "/services/{serviceId}/site/state";
+
+    /// <summary>Puts the previous version back on the preview (POST).</summary>
+    public const string SiteUndo = "/services/{serviceId}/site/undo";
+
     /// <summary>The client dashboard card (GET).</summary>
     public const string DashboardCredits = "/credits";
 

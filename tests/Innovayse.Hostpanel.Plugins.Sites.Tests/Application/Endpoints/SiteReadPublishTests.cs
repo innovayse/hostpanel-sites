@@ -68,6 +68,18 @@ public sealed class SiteReadPublishTests
         site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test:8088/");
     }
 
+    /// <summary>A localhost domain, the one name a local preview may frame, stays on plain http.</summary>
+    [Fact]
+    public async Task A_localhost_domain_stays_on_plain_http()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("stage-bakery.example.test", "bakery-stage.localhost", StringComparison.Ordinal));
+
+        var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
+
+        site.GetProperty("stageUrl").GetString().Should().Be("http://bakery-stage.localhost/");
+    }
+
     /// <summary>Without a site the service has none.</summary>
     [Fact]
     public async Task Without_a_site_the_service_has_none()
@@ -102,7 +114,7 @@ public sealed class SiteReadPublishTests
         var versions = Calls.Json(await world.ClientAsync(Routes.SiteVersions, query: new() { ["page"] = ["2"] }));
 
         versions.GetArrayLength().Should().Be(2);
-        versions[0].EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("number", "message", "status", "createdAt");
+        versions[0].EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("number", "message", "status", "createdAt", "checks");
         world.Http.Requests.Last().PathAndQuery.Should().EndWith("versions?pageNumber=2&pageSize=20");
     }
 

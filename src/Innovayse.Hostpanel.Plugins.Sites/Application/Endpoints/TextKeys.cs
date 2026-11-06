@@ -33,8 +33,6 @@ internal static class TextKeys
     /// <summary>The conversation was reset.</summary>
     public const string ChatReset = "chat.reset";
 
-    /// <summary>The text of the stage preview link a chat turn offers.</summary>
-    public const string ChatOpenPreview = "chat.openPreview";
 
     /// <summary>The AI is reading the site.</summary>
     public const string ToolReading = "tool.reading";
@@ -86,4 +84,124 @@ internal static class TextKeys
 
     /// <summary>The turn failed.</summary>
     public const string ChatFailed = "chat.failed";
+
+    /// <summary>The sentence <c>state.none</c>.</summary>
+    public const string StateNone = "state.none";
+
+    /// <summary>The sentence <c>state.live</c>.</summary>
+    public const string StateLive = "state.live";
+
+    /// <summary>The sentence <c>state.noLive</c>.</summary>
+    public const string StateNoLive = "state.noLive";
+
+    /// <summary>The sentence <c>state.ready</c>.</summary>
+    public const string StateReady = "state.ready";
+
+    /// <summary>The sentence <c>state.credits</c>.</summary>
+    public const string StateCredits = "state.credits";
+
+    /// <summary>The publish button with the version it publishes.</summary>
+    public const string StatePublish = "state.publish";
+
+    /// <summary>The note over the preview when its version is not live.</summary>
+    public const string NoteStagePending = "note.stagePending";
+
+    /// <summary>The note over the preview when its version is the live one.</summary>
+    public const string NoteStageLive = "note.stageLive";
+
+    /// <summary>The note over the live site.</summary>
+    public const string NoteLive = "note.live";
+
+    /// <summary>What a turn charged.</summary>
+    public const string ResultCharged = "result.charged";
+
+    /// <summary>The card's button that sends the message again.</summary>
+    public const string ResultRetry = "result.retry";
+
+    /// <summary>How many checks of a version passed.</summary>
+    public const string ChecksSummary = "checks.summary";
+
+    /// <summary>The sentence <c>undo.nothing</c>.</summary>
+    public const string UndoNothing = "undo.nothing";
+
+    /// <summary>The sentence <c>undo.started</c>.</summary>
+    public const string UndoStarted = "undo.started";
+
+    /// <summary>The sentence <c>result.reason.siteData</c>.</summary>
+    public const string ReasonSiteData = "result.reason.siteData";
+
+    /// <summary>The sentence <c>result.reason.code</c>.</summary>
+    public const string ReasonCode = "result.reason.code";
+
+    /// <summary>The sentence <c>result.reason.tests</c>.</summary>
+    public const string ReasonTests = "result.reason.tests";
+
+    /// <summary>The sentence <c>result.reason.policy</c>.</summary>
+    public const string ReasonPolicy = "result.reason.policy";
+
+    /// <summary>The sentence <c>result.reason.other</c>.</summary>
+    public const string ReasonOther = "result.reason.other";
+
+    /// <summary>The sentence <c>result.unchanged</c>.</summary>
+    public const string ResultUnchanged = "result.unchanged";
+
+    /// <summary>The sentence <c>result.failedTitle</c>.</summary>
+    public const string ResultFailedTitle = "result.failedTitle";
+
+    /// <summary>The sentence <c>result.pendingTitle</c>.</summary>
+    public const string ResultPendingTitle = "result.pendingTitle";
+
+    /// <summary>The sentence <c>result.pendingText</c>.</summary>
+    public const string ResultPendingText = "result.pendingText";
+
+    /// <summary>The sentence <c>result.noLive</c>.</summary>
+    public const string ResultNoLive = "result.noLive";
+
+    /// <summary>The sentence <c>result.stillLive</c>.</summary>
+    public const string ResultStillLive = "result.stillLive";
+
+    /// <summary>The sentence <c>result.readyTitle</c>.</summary>
+    public const string ResultReadyTitle = "result.readyTitle";
+
+    /// <summary>The sentence <c>result.unknownTitle</c>.</summary>
+    public const string ResultUnknownTitle = "result.unknownTitle";
+
+    /// <summary>The sentence <c>result.unknownText</c>.</summary>
+    public const string ResultUnknownText = "result.unknownText";
+
+    /// <summary>The sentence <c>result.publish</c>.</summary>
+    public const string ResultPublish = "result.publish";
+
+    /// <summary>The sentence <c>result.publishConfirm</c>.</summary>
+    public const string ResultPublishConfirm = "result.publishConfirm";
+
+    /// <summary>The sentence <c>result.undo</c>.</summary>
+    public const string ResultUndo = "result.undo";
+
+    /// <summary>The sentence <c>result.undoConfirm</c>.</summary>
+    public const string ResultUndoConfirm = "result.undoConfirm";
+
+    /// <summary>The sentence <c>tool.checksFailed</c>.</summary>
+    public const string ToolChecksFailed = "tool.checksFailed";
+
+    /// <summary>The sentence <c>tool.deployFailed</c>.</summary>
+    public const string ToolDeployFailed = "tool.deployFailed";
+
+    /// <summary>The sentence <c>tool.readingDone</c>.</summary>
+    public const string ToolReadingDone = "tool.readingDone";
+
+    /// <summary>The sentence <c>tool.writingDone</c>.</summary>
+    public const string ToolWritingDone = "tool.writingDone";
+
+    /// <summary>The sentence <c>tool.savingDone</c>.</summary>
+    public const string ToolSavingDone = "tool.savingDone";
+
+    /// <summary>The sentence <c>tool.checkingDone</c>.</summary>
+    public const string ToolCheckingDone = "tool.checkingDone";
+
+    /// <summary>The sentence <c>tool.deployingDone</c>.</summary>
+    public const string ToolDeployingDone = "tool.deployingDone";
+
+    /// <summary>The sentence <c>tool.workingDone</c>.</summary>
+    public const string ToolWorkingDone = "tool.workingDone";
 }

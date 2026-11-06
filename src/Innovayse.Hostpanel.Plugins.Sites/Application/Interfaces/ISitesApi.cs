@@ -50,6 +50,19 @@ internal interface ISitesApi
     /// <returns>The page.</returns>
     public Task<Page<VersionInfo>> ListVersionsAsync(Guid siteId, int pageNumber, int pageSize, CancellationToken ct);
 
+    /// <summary>Puts the release that was live on stage before the current one back.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The running deployment.</returns>
+    public Task<DeploymentInfo> RollbackStageAsync(Guid siteId, CancellationToken ct);
+
+    /// <summary>The newest deployment of a target, or null before the first.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="target">Stage or prod.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The deployment, or null.</returns>
+    public Task<DeploymentInfo?> LatestDeploymentAsync(Guid siteId, SiteTarget target, CancellationToken ct);
+
     /// <summary>Publishes a version to prod.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="number">Version number.</param>
