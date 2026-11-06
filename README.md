@@ -40,7 +40,7 @@ the area is that of the page or slot showing the view, and each `{serviceId}` is
 widget asks for (`contextKeys`).
 
 **Host requirements.** A Hostpanel build that serves the `endpoints` capability, client plugin pages and slots and plugin
-SSH access (innovayse/hostpanel#843 and later) and accepts manifest `sdkVersion` `1.0`.
+SSH access (innovayse/hostpanel#843 and later) and accepts manifest `sdkVersion` `1.0`. Element selection on the builder preview also needs a build that includes innovayse/hostpanel#946, the first one after v0.4.0 that refuses a resend whose page changed and has a frame send `ready` again after a release change.
 
 The owner of a hostpanel client is `{ownerPrefix}:{first 40 hex of SHA-256(ClientRef)}`, where `ClientRef` is the host's
 plugin-scoped reference to the client: the same in fulfilment contexts and endpoint calls.

@@ -100,6 +100,6 @@ internal sealed class SelectionRoutes
             return kind;
         }
 
-        return kind + LabelSeparator + (content.Length <= MaxLabelLength ? content : content[..MaxLabelLength] + "…");
+        return kind + LabelSeparator + (content.Length <= MaxLabelLength ? content : TextBounds.Cut(content, MaxLabelLength) + "…");
     }
 }

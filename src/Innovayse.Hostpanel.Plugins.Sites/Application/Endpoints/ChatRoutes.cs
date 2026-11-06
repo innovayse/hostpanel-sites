@@ -117,8 +117,10 @@ internal sealed class ChatRoutes
             return await ScopedAsync(route, site, message, claimed, ct);
         }
 
-        // No selection: whatever a turn cut off earlier left behind must not confine this one.
-        await _sitesApi.ClearEditScopeAsync(site.Id, ct);
+        // No selection: whatever a turn cut off earlier left behind should not confine this one. A failed clear is logged and
+        // does not stop the message: plain chat must survive an outage or an older sites service, and a scope left behind can
+        // only narrow what this turn may change, never widen it.
+        await EndScopeAsync(site.Id);
         return PluginReply.Stream(TurnAsync(route, site, message, message, CancellationToken.None));
     }
 

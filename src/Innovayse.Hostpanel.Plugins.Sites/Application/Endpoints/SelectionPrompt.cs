@@ -56,8 +56,8 @@ internal static class SelectionPrompt
         return text.Append("</selected-elements>\nThe customer's request:\n").Append(message).ToString();
     }
 
-    /// <summary>Bounds a text.</summary>
+    /// <summary>Bounds a text, never inside a character.</summary>
     /// <param name="value">The text.</param>
     /// <returns>The text, shortened to the bound.</returns>
-    private static string Short(string value) => value.Length <= MaxTextLength ? value : value[..MaxTextLength];
+    private static string Short(string value) => TextBounds.Cut(value, MaxTextLength);
 }

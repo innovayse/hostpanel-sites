@@ -8,7 +8,7 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Added
 
-- Select elements on the builder preview and ask the AI to change only those: text and images. Needs the host's preview selection and the sites service's edit scope.
+- Select elements on the builder preview and ask the AI to change only those: text and images. Needs a Hostpanel build that includes innovayse/hostpanel#946 (preview selection) and the sites service's edit scope. Deploy in this order: the sites service, then Hostpanel, then this plugin. A plain chat message clears any edit scope left behind; if that call fails it is logged and the message still goes.
 
 ### Fixed
 

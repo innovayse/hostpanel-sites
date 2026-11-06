@@ -183,6 +183,154 @@ public sealed class SelectionRoutesTests
         JsonDocument.Parse(world.Http.Requests.Single(request => request.Url.AbsolutePath == "/internal/sites/chat").Body).RootElement.GetProperty("message").GetString().Should().Be("Plain");
     }
 
+    /// <summary>A failed clear on a plain message is logged and does not stop the message, so chat survives an outage or an older sites service.</summary>
+    [Fact]
+    public async Task A_plain_message_still_goes_when_the_clear_fails()
+    {
+        var world = World();
+        world.Http.On(HttpMethod.Delete, $"/api/v1/sites/{Calls.SiteId}/edit-scope", HttpStatusCode.InternalServerError, "{}");
+
+        await DrainAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Plain" }));
+
+        world.Http.Requests.Should().Contain(request => request.Url.AbsolutePath == "/internal/sites/chat");
+        world.Logs.Lines.Should().Contain(line => line.Contains("could not be cleared", StringComparison.Ordinal));
+    }
+
+    /// <summary>A stream that breaks in the middle of a scoped turn still ends the scope.</summary>
+    [Fact]
+    public async Task A_stream_that_fails_midway_ends_the_scope()
+    {
+        var world = World();
+        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) =>
+        {
+            var content = new StreamContent(new BreakingStream("event: message.delta\ndata: {\"text\":\"Part\"}\n\n"));
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        });
+
+        var reply = await world.ClientAsync(Routes.ChatSend, new { message = "Shorter", selection = new { releaseId = Release, ids = new[] { Heading } } });
+        try
+        {
+            await DrainAsync(reply);
+        }
+        catch (IOException)
+        {
+            // The break may surface or be turned into a card; the scope must end either way.
+        }
+
+        var paths = world.Http.Requests.Select(request => $"{request.Method} {request.Url.AbsolutePath}").ToList();
+        paths.Last(path => path.Contains("edit-scope", StringComparison.Ordinal)).Should().StartWith("DELETE");
+    }
+
+    /// <summary>A lookup on a service whose site belongs to another client is not found and reads no element.</summary>
+    [Fact]
+    public async Task A_lookup_on_another_clients_site_is_not_found_and_reads_nothing()
+    {
+        var world = new Calls();
+        world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(liveStage: Release, owner: "hp1:someoneelse"));
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/{Release}", HttpStatusCode.OK, """{"number":4,"status":"Built","releaseId":"r4","createdAt":"2026-11-01T00:00:00Z"}""");
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/4/elements", HttpStatusCode.OK, Elements);
+
+        var lookup = await world.ClientAsync(Routes.SiteSelection, new { releaseId = Release, ids = new[] { Heading } });
+        var chat = await world.ClientAsync(Routes.ChatSend, new { message = "x", selection = new { releaseId = Release, ids = new[] { Heading } } });
+
+        lookup.Status.Should().Be(404);
+        chat.Status.Should().Be(404);
+        world.Http.Requests.Should().NotContain(request => request.PathAndQuery.Contains("/elements", StringComparison.Ordinal) || request.Method == HttpMethod.Put);
+    }
+
+    /// <summary>A text cut for the model or a chip never ends inside an emoji, which would be invalid text.</summary>
+    [Fact]
+    public void A_cut_text_never_splits_an_emoji()
+    {
+        var text = new string('a', 119) + "\U0001F600" + "tail";
+
+        var cut = TextBounds.Cut(text, 120);
+
+        cut.Should().Be(new string('a', 119));
+        TextBounds.Cut(text, 121).Should().EndWith("\U0001F600");
+        TextBounds.Cut("short", 120).Should().Be("short");
+        var encoded = System.Text.Encoding.UTF8.GetBytes(cut);
+        System.Text.Encoding.UTF8.GetString(encoded).Should().Be(cut);
+    }
+
+    /// <summary>A scoped turn on an element whose text puts an emoji at the cut still starts: the request is built and sent.</summary>
+    [Fact]
+    public async Task A_scoped_turn_on_text_with_an_emoji_at_the_cut_still_starts()
+    {
+        var world = World();
+        var longText = new string('a', 119) + "\U0001F600" + new string('b', 40);
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/4/elements", HttpStatusCode.OK,
+            JsonSerializer.Serialize(new[] { new { id = Heading, kind = "Text", value = (string?)null, texts = new Dictionary<string, string> { ["en"] = longText } } }));
+
+        await DrainAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Shorter", selection = new { releaseId = Release, ids = new[] { Heading } } }));
+
+        world.Http.Requests.Should().Contain(request => request.Url.AbsolutePath == "/internal/sites/chat");
+    }
+
+    /// <summary>A body that delivers some bytes and then breaks, as a connection cut mid-stream does.</summary>
+    private sealed class BreakingStream : Stream
+    {
+        /// <summary>What is left to deliver before the break.</summary>
+        private readonly MemoryStream _first;
+
+        /// <summary>Initializes a new instance of the <see cref="BreakingStream"/> class.</summary>
+        /// <param name="text">The text delivered before the break.</param>
+        public BreakingStream(string text) => _first = new MemoryStream(Encoding.UTF8.GetBytes(text));
+
+        /// <inheritdoc />
+        public override bool CanRead => true;
+
+        /// <inheritdoc />
+        public override bool CanSeek => false;
+
+        /// <inheritdoc />
+        public override bool CanWrite => false;
+
+        /// <inheritdoc />
+        public override long Length => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        /// <inheritdoc />
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var read = _first.Read(buffer, offset, count);
+            return read > 0 ? read : throw new IOException("connection reset");
+        }
+
+        /// <inheritdoc />
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            Task.FromResult(Read(buffer, offset, count));
+
+        /// <inheritdoc />
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var read = _first.Read(buffer.Span);
+            return read > 0 ? ValueTask.FromResult(read) : throw new IOException("connection reset");
+        }
+
+        /// <inheritdoc />
+        public override void Flush()
+        {
+        }
+
+        /// <inheritdoc />
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     /// <summary>A version that failed the scope check reads as its own reason, in the three languages.</summary>
     /// <param name="language">The reader's language.</param>
     /// <param name="word">A word of the sentence.</param>
