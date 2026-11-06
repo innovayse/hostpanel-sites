@@ -29,4 +29,10 @@ internal static class UpstreamCodes
 
     /// <summary>innovayse-ai: the owner is out of credits.</summary>
     public const string BudgetExceeded = "BUDGET_EXCEEDED";
+
+    /// <summary>The site's newest code is not the version a selection was made on.</summary>
+    public const string EditScopeBaseMoved = "EDIT_SCOPE_BASE_MOVED_CONFLICT";
+
+    /// <summary>A selection names an element the version does not hold.</summary>
+    public const string EditScopeInvalid = "EDIT_SCOPE_VALIDATION_FAILED";
 }

@@ -223,6 +223,7 @@
                         "method": "get",
                         "path": "/services/{serviceId}/site/chat"
                       },
+                      "selection": true,
                       "placeholder": "chat.placeholder",
                       "maxLength": 8000,
                       "assistant": {
@@ -392,6 +393,20 @@
                   "path": "/services/{serviceId}/site/state"
                 },
                 "field": "previewNotes"
+              },
+              "selection": {
+                "sources": ["preview"],
+                "route": {
+                  "method": "post",
+                  "path": "/services/{serviceId}/site/selection"
+                },
+                "release": {
+                  "route": {
+                    "method": "get",
+                    "path": "/services/{serviceId}/site/state"
+                  },
+                  "field": "previewRelease"
+                }
               }
             }
           ]

@@ -204,4 +204,22 @@ internal static class TextKeys
 
     /// <summary>The sentence <c>tool.workingDone</c>.</summary>
     public const string ToolWorkingDone = "tool.workingDone";
+
+    /// <summary>The sentence <c>selection.invalid</c>.</summary>
+    public const string SelectionInvalid = "selection.invalid";
+
+    /// <summary>The sentence <c>selection.stale</c>.</summary>
+    public const string SelectionStale = "selection.stale";
+
+    /// <summary>The sentence <c>selection.baseMoved</c>.</summary>
+    public const string SelectionBaseMoved = "selection.baseMoved";
+
+    /// <summary>The word <c>selection.text</c>.</summary>
+    public const string SelectionText = "selection.text";
+
+    /// <summary>The word <c>selection.image</c>.</summary>
+    public const string SelectionImage = "selection.image";
+
+    /// <summary>The sentence <c>result.reason.scope</c>.</summary>
+    public const string ReasonScope = "result.reason.scope";
 }

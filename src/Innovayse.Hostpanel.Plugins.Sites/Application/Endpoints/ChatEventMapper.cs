@@ -42,6 +42,7 @@ internal static class ChatEventMapper
         [AiToolNames.ListBlocks] = StepReading,
         [AiToolNames.GetStatus] = StepReading,
         [AiToolNames.WriteFile] = StepWriting,
+        [AiToolNames.SetSiteField] = StepWriting,
         [AiToolNames.DeleteFile] = StepWriting,
         [AiToolNames.CommitVersion] = StepSaving,
         [AiToolNames.CheckVersion] = StepChecking,

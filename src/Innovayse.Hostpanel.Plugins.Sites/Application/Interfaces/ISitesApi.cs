@@ -57,6 +57,27 @@ internal interface ISitesApi
     /// <returns>The version, or null when no version of the site holds that release.</returns>
     public Task<VersionInfo?> FindVersionByReleaseAsync(Guid siteId, string releaseId, CancellationToken ct);
 
+    /// <summary>The fields of a version a customer may select, read from that version's own commit.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="number">Version number.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The elements.</returns>
+    public Task<IReadOnlyList<SelectableElementInfo>> GetVersionElementsAsync(Guid siteId, int number, CancellationToken ct);
+
+    /// <summary>Confines the versions committed from now on to elements selected on a version.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="baseVersion">The version the selection was made on.</param>
+    /// <param name="paths">The selected element ids.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task SetEditScopeAsync(Guid siteId, int baseVersion, IReadOnlyList<string> paths, CancellationToken ct);
+
+    /// <summary>Ends the confinement of a site's edits; versions committed under it stay confined.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task ClearEditScopeAsync(Guid siteId, CancellationToken ct);
+
     /// <summary>Puts the release that was live on stage before the current one back.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="expectedVersion">The version the caller means to undo; another one live refuses the rollback.</param>

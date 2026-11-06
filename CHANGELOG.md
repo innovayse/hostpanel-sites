@@ -6,6 +6,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Select elements on the builder preview and ask the AI to change only those: text and images. Needs the host's preview selection and the sites service's edit scope.
+
 ### Fixed
 
 - Publish and undo send the version the customer saw and are refused, with a sentence and a refreshed page, once the preview has moved; a result card's Publish names its version. Needs a host with `bodySource` on action blocks (hostpanel #940) and, for undo, `expectedVersion` on the stage rollback of innovayse-sites: deploy both first.
