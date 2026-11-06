@@ -2,6 +2,13 @@
 
 Repository: github.com/innovayse/hostpanel-sites (private). Published by Innovayse; see [LICENSE](LICENSE).
 
+[Hostpanel](https://github.com/innovayse/hostpanel) |
+[Documentation](https://hostpanel.innovayse.com/docs/) |
+[Writing and publishing plugins](https://hostpanel.innovayse.com/docs/developers/write-a-plugin) |
+[Discord](https://discord.gg/NfqTkyTgD)
+
+Licence: proprietary, all rights reserved by Innovayse. This plugin is not listed on the public plugin marketplace.
+
 A private, signed hostpanel plugin (`innovayse-sites`, manifest v2, type `Fulfilment`) that sells and runs the AI
 site builder inside a hostpanel client panel: AI credits granted when an invoice is paid, one site per live hosting
 service (stage + prod hosting accounts), a streamed chat with the AI, a stage preview and a Publish button. hostpanel
@@ -102,7 +109,7 @@ Projects: `src/Innovayse.Hostpanel.Plugins.Sites` and `tests/Innovayse.Hostpanel
 
 The plugin references the hostpanel SDK as the NuGet package `Hostpanel.Sdk` (renamed from `Innovayse.SDK` in 3.0.0) from
 nuget.org (`nuget.config` lists no other source apart from a commented local line for an unreleased build), pinned to one
-exact version, `[3.0.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
+exact version, `[3.1.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
 SDK). A plugin built on 3.0.0 does not load on a host that ships SDK 2.x. No project or path outside this repository is
 referenced. Dependencies are updated by hand with the code that needs them; no bot opens pull requests here.
 
