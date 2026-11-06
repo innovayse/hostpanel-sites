@@ -44,8 +44,14 @@ internal sealed class ChatRoutes
     /// <summary>innovayse-ai.</summary>
     private readonly IAiSitesApi _ai;
 
+    /// <summary>innovayse-sites, for the confinement of a scoped turn.</summary>
+    private readonly ISitesApi _sitesApi;
+
     /// <summary>Reads the site behind the service.</summary>
     private readonly SiteRoutes _sites;
+
+    /// <summary>Looks a selection up in the plugin's own copy of the version.</summary>
+    private readonly SelectionRoutes _selection;
 
     /// <summary>Writes the card closing a turn from the version's real state.</summary>
     private readonly TurnResults _results;
@@ -56,14 +62,18 @@ internal sealed class ChatRoutes
     /// <summary>Initializes a new instance of the <see cref="ChatRoutes"/> class.</summary>
     /// <param name="settings">The settings.</param>
     /// <param name="ai">innovayse-ai.</param>
+    /// <param name="sitesApi">innovayse-sites, for the confinement of a scoped turn.</param>
     /// <param name="sites">Reads the site behind the service.</param>
+    /// <param name="selection">Looks a selection up in the plugin's own copy of the version.</param>
     /// <param name="results">Writes the card closing a turn.</param>
     /// <param name="logger">Logger.</param>
-    public ChatRoutes(PluginSettings settings, IAiSitesApi ai, SiteRoutes sites, TurnResults results, ILogger logger)
+    public ChatRoutes(PluginSettings settings, IAiSitesApi ai, ISitesApi sitesApi, SiteRoutes sites, SelectionRoutes selection, TurnResults results, ILogger logger)
     {
         _settings = settings;
         _ai = ai;
+        _sitesApi = sitesApi;
         _sites = sites;
+        _selection = selection;
         _results = results;
         _logger = logger;
     }
@@ -102,7 +112,99 @@ internal sealed class ChatRoutes
             return One(Texts.Get(TextKeys.ChatOrderCredits, route.Language, _settings.OrderUrl?.ToString() ?? string.Empty));
         }
 
-        return PluginReply.Stream(TurnAsync(route, site, message, CancellationToken.None));
+        if (body is { } sent && sent.TryGetProperty(SelectionRoutes.SelectionMember, out var claimed))
+        {
+            return await ScopedAsync(route, site, message, claimed, ct);
+        }
+
+        // No selection: whatever a turn cut off earlier left behind should not confine this one. A failed clear is logged and
+        // does not stop the message: plain chat must survive an outage or an older sites service, and a scope left behind can
+        // only narrow what this turn may change, never widen it.
+        await EndScopeAsync(site.Id);
+        return PluginReply.Stream(TurnAsync(route, site, message, message, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Sends a message with a selection. The claim is checked here against the version on the preview, the scope is set before
+    /// the AI hears of the turn, and what the AI is told comes from the plugin's lookup alone.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="site">The site.</param>
+    /// <param name="message">The customer's message.</param>
+    /// <param name="claimed">The selection the browser claims.</param>
+    /// <param name="ct">The request's cancellation token.</param>
+    /// <returns>The stream, or a problem the composer shows: the selection stays the customer's to make again.</returns>
+    private async Task<PluginReply> ScopedAsync(RouteContext route, SiteInfo site, string message, JsonElement claimed, CancellationToken ct)
+    {
+        if (PreviewSelection.Parse(claimed) is not { } selection)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, TextKeys.SelectionInvalid);
+        }
+
+        var (version, elements) = await _selection.ElementsOnPreviewAsync(site, selection.ReleaseId, ct);
+        if (version is not { } number)
+        {
+            return route.Problem(HttpStatusCode.Conflict, TextKeys.SelectionStale);
+        }
+
+        var byId = elements.ToDictionary(element => element.Id, StringComparer.Ordinal);
+        if (!selection.Ids.All(byId.ContainsKey))
+        {
+            return route.Problem(HttpStatusCode.UnprocessableEntity, TextKeys.SelectionInvalid);
+        }
+
+        try
+        {
+            await _sitesApi.SetEditScopeAsync(site.Id, number, selection.Ids, ct);
+        }
+        catch (UpstreamException ex) when (ex.Code is UpstreamCodes.EditScopeBaseMoved or UpstreamCodes.EditScopeInvalid)
+        {
+            return ex.Code == UpstreamCodes.EditScopeBaseMoved
+                ? route.Problem(HttpStatusCode.Conflict, TextKeys.SelectionBaseMoved)
+                : route.Problem(HttpStatusCode.UnprocessableEntity, TextKeys.SelectionInvalid);
+        }
+
+        var prompt = SelectionPrompt.Compose(message, number, selection.Ids.Select(id => byId[id]).ToList());
+        return PluginReply.Stream(ConfinedTurnAsync(route, site, message, prompt));
+    }
+
+    /// <summary>
+    /// A turn under a scope, whose confinement ends with it however it ends. A version already committed stays confined, so a
+    /// stream cut off here can free nothing; a clear that fails leaves the scope for the next message to replace.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="site">The site.</param>
+    /// <param name="message">The customer's message, which the history keeps.</param>
+    /// <param name="prompt">What the AI receives.</param>
+    /// <returns>The chat block's events.</returns>
+    private async IAsyncEnumerable<PluginEvent> ConfinedTurnAsync(RouteContext route, SiteInfo site, string message, string prompt)
+    {
+        try
+        {
+            await foreach (var shown in TurnAsync(route, site, message, prompt, CancellationToken.None))
+            {
+                yield return shown;
+            }
+        }
+        finally
+        {
+            await EndScopeAsync(site.Id);
+        }
+    }
+
+    /// <summary>Ends a turn's confinement.</summary>
+    /// <param name="siteId">The site.</param>
+    /// <returns>A task; a failure is logged, never thrown over the turn's own outcome.</returns>
+    private async Task EndScopeAsync(Guid siteId)
+    {
+        try
+        {
+            await _sitesApi.ClearEditScopeAsync(siteId, CancellationToken.None);
+        }
+        catch (UpstreamException ex)
+        {
+            _logger.LogWarning("The edit scope of site {SiteId} could not be cleared: {Code} {Status}", siteId, ex.Code, ex.Status);
+        }
     }
 
     /// <summary>The kept chat history.</summary>
@@ -217,17 +319,18 @@ internal sealed class ChatRoutes
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="site">The site.</param>
-    /// <param name="message">The message.</param>
+    /// <param name="message">The customer's message, which the history keeps.</param>
+    /// <param name="prompt">What the AI receives: the message, with a scoped turn's instructions around it.</param>
     /// <param name="ct">The token the host enumerates the stream with; it ends the turn when the caller leaves.</param>
     /// <returns>The chat block's events.</returns>
-    private async IAsyncEnumerable<PluginEvent> TurnAsync(RouteContext route, SiteInfo site, string message, [EnumeratorCancellation] CancellationToken ct)
+    private async IAsyncEnumerable<PluginEvent> TurnAsync(RouteContext route, SiteInfo site, string message, string prompt, [EnumeratorCancellation] CancellationToken ct)
     {
         var conversation = await route.Links.ConversationAsync(route.ServiceId, ct);
-        var turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, conversation, message, route.Language), ct);
+        var turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, conversation, prompt, route.Language), ct);
         if (turn.Failure is { Code: UpstreamCodes.ConversationNotFound } && conversation is not null)
         {
             await route.Links.ForgetConversationAsync(route.ServiceId, ct);
-            turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, null, message, route.Language), ct);
+            turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, null, prompt, route.Language), ct);
         }
 
         if (turn.Failure is { } failure)

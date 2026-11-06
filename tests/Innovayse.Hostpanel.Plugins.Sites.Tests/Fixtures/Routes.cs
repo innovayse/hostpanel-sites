@@ -27,6 +27,9 @@ public static class Routes
     /// <summary>Puts the previous version back on the preview.</summary>
     public static readonly HostRoute SiteUndo = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteUndo);
 
+    /// <summary>Looks a claimed selection up against the version on the preview.</summary>
+    public static readonly HostRoute SiteSelection = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteSelection);
+
     /// <summary>Sends a chat message; answers a stream.</summary>
     public static readonly HostRoute ChatSend = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat);
 

@@ -121,7 +121,10 @@ internal sealed class BuilderRoutes
             canPublish ? Texts.Get(TextKeys.StatePublish, route.Language, stage!.Number) : null,
             PreviewNotes(stage, live, route.Language),
             PublishState(await _sites.LatestDeploymentAsync(site.Id, SiteTarget.Stage, ct)),
-            canPublish ? stage!.Number : null));
+            canPublish ? stage!.Number : null,
+            // The release the selection check compares with (site.LiveStageRelease), never the version's own ReleaseId: a version
+            // deployed again carries a newer release than the one a deploy or an undo left live, and the two would differ.
+            stage is null ? null : site.LiveStageRelease));
     }
 
     /// <summary>Puts the previous version back on the preview; the live site is not touched.</summary>

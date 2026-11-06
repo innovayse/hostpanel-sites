@@ -45,6 +45,21 @@ public sealed class BuilderRoutesTests
         state.GetProperty("previewNotes").GetProperty("live").GetString().Should().Be("Live, version 2");
     }
 
+    /// <summary>
+    /// The release a selection is made on is the one the stage is live at, which the claim check compares with, even when the
+    /// version behind it reports a newer release of its own after a deploy again or an undo; otherwise every selection would be stale.
+    /// </summary>
+    [Fact]
+    public async Task The_preview_release_is_the_live_stage_release_even_when_the_version_reports_another()
+    {
+        var world = World();
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.OK, Version(3, "r5"));
+
+        var state = Calls.Json(await world.ClientAsync(Routes.SiteState));
+
+        state.GetProperty("previewRelease").GetString().Should().Be("r3");
+    }
+
     /// <summary>A version older than any page of the list is still named, and no page of versions is read for it.</summary>
     [Fact]
     public async Task The_state_names_a_live_version_past_the_newest_hundred()

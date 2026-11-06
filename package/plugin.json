@@ -343,6 +343,12 @@
       },
       {
         "method": "post",
+        "path": "/services/{serviceId}/site/selection",
+        "permission": "ViewProductsServices",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "post",
         "path": "/services/{serviceId}/site/chat",
         "permission": "PlaceNewOrders",
         "streaming": true,

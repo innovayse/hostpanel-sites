@@ -14,6 +14,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="PreviewNotes">The sentence over the preview, by the preview block's source id.</param>
 /// <param name="PreviewState">The latest deployment to the preview, in the words of <paramref name="PublishState"/>.</param>
 /// <param name="PublishVersion">The version on the publish button's label, which the button sends back; null when there is none.</param>
+/// <param name="PreviewRelease">The release on the preview, which selections are made on; null when there is none.</param>
 internal sealed record BuilderStateView(
     string Headline,
     bool CanPublish,
@@ -27,4 +28,5 @@ internal sealed record BuilderStateView(
     string? PublishLabel,
     IReadOnlyDictionary<string, string> PreviewNotes,
     string PreviewState,
-    int? PublishVersion);
+    int? PublishVersion,
+    string? PreviewRelease = null);

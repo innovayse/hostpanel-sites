@@ -37,7 +37,7 @@ public sealed class Calls
     public FakeHostApi AdminHost { get; } = new();
 
     /// <summary>The fake upstreams, innovayse-sites and innovayse-ai.</summary>
-    public FakeHttp Http { get; } = new();
+    public FakeHttp Http { get; } = new FakeHttp().On(HttpMethod.Delete, "/api/v1/sites/", HttpStatusCode.NoContent);
 
     /// <summary>Every line the plugin logged, for leak checks.</summary>
     public CapturingLogger Logs { get; } = new();

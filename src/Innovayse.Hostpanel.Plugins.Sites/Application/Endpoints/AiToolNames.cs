@@ -21,6 +21,9 @@ internal static class AiToolNames
     /// <summary>Writes one file of the site.</summary>
     public const string WriteFile = "write_file";
 
+    /// <summary>Changes one value of the site definition.</summary>
+    public const string SetSiteField = "set_site_field";
+
     /// <summary>Deletes one file of the site.</summary>
     public const string DeleteFile = "delete_file";
 

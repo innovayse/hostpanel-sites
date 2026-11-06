@@ -13,6 +13,9 @@ internal static class RouteTemplates
     /// <summary>A page of the site's versions (GET).</summary>
     public const string SiteVersions = "/services/{serviceId}/site/versions";
 
+    /// <summary>Looks a claimed selection up against the version on the preview (POST).</summary>
+    public const string SiteSelection = "/services/{serviceId}/site/selection";
+
     /// <summary>Publishes the version live on stage (POST).</summary>
     public const string SitePublish = "/services/{serviceId}/site/publish";
 
