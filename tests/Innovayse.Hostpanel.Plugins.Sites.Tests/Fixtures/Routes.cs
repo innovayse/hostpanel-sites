@@ -21,6 +21,12 @@ public static class Routes
     /// <summary>Reads the caller's AI credits on the service tab.</summary>
     public static readonly HostRoute SiteCredits = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteCredits);
 
+    /// <summary>Reads the top line of the builder.</summary>
+    public static readonly HostRoute SiteState = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteState);
+
+    /// <summary>Puts the previous version back on the preview.</summary>
+    public static readonly HostRoute SiteUndo = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteUndo);
+
     /// <summary>Sends a chat message; answers a stream.</summary>
     public static readonly HostRoute ChatSend = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat);
 

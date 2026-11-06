@@ -1,32 +1,62 @@
 using System.Globalization;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
+using Hostpanel.Sdk.Plugins.Ui;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Upstream;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 
 /// <summary>
-/// Turns innovayse-ai's turn events into the host chat block's vocabulary (<c>delta</c>, <c>status</c>; the routes add
-/// <c>link</c> and write a failure sentence), in the caller's language. The AI's <c>done</c> and <c>error</c> are never
+/// Turns innovayse-ai's turn events into the host chat block's vocabulary (<c>delta</c>, <c>status</c>, <c>step</c>; the routes add
+/// the result card and write a failure sentence), in the caller's language. The AI's <c>done</c> and <c>error</c> are never
 /// forwarded under those names: the host reserves them (<see cref="HostStreamEventNames"/>). Thinking is not shown; a tool is named only from a fixed vocabulary; a tool's
 /// summary, paths and upstream messages never reach the client.
 /// </summary>
 internal static class ChatEventMapper
 {
-    /// <summary>The tools the client sees by a friendly name; any other is "working on your site".</summary>
-    private static readonly Dictionary<string, string> ToolTexts = new(StringComparer.Ordinal)
+    /// <summary>The key of the step that checks a version.</summary>
+    public const string StepChecking = "checking";
+
+    /// <summary>The key of the step that puts a version on the preview.</summary>
+    public const string StepDeploying = "deploying";
+
+    /// <summary>The step of a tool the client has no friendly name for.</summary>
+    private const string StepWorking = "working";
+
+    /// <summary>The key of the step that reads the site.</summary>
+    private const string StepReading = "reading";
+
+    /// <summary>The key of the step that edits the site.</summary>
+    private const string StepWriting = "writing";
+
+    /// <summary>The key of the step that saves a version.</summary>
+    private const string StepSaving = "saving";
+
+    /// <summary>The step each tool belongs to; several tools share one row, so the list stays short.</summary>
+    private static readonly Dictionary<string, string> ToolSteps = new(StringComparer.Ordinal)
     {
-        [AiToolNames.GetSiteDefinition] = TextKeys.ToolReading,
-        [AiToolNames.ReadFile] = TextKeys.ToolReading,
-        [AiToolNames.ListFiles] = TextKeys.ToolReading,
-        [AiToolNames.ListBlocks] = TextKeys.ToolReading,
-        [AiToolNames.GetStatus] = TextKeys.ToolReading,
-        [AiToolNames.WriteFile] = TextKeys.ToolWriting,
-        [AiToolNames.DeleteFile] = TextKeys.ToolWriting,
-        [AiToolNames.CommitVersion] = TextKeys.ToolSaving,
-        [AiToolNames.CheckVersion] = TextKeys.ToolChecking,
-        [AiToolNames.DeployStage] = TextKeys.ToolDeploying,
+        [AiToolNames.GetSiteDefinition] = StepReading,
+        [AiToolNames.ReadFile] = StepReading,
+        [AiToolNames.ListFiles] = StepReading,
+        [AiToolNames.ListBlocks] = StepReading,
+        [AiToolNames.GetStatus] = StepReading,
+        [AiToolNames.WriteFile] = StepWriting,
+        [AiToolNames.DeleteFile] = StepWriting,
+        [AiToolNames.CommitVersion] = StepSaving,
+        [AiToolNames.CheckVersion] = StepChecking,
+        [AiToolNames.DeployStage] = StepDeploying,
+    };
+
+    /// <summary>A step's sentences: while it runs, and once it finished.</summary>
+    private static readonly Dictionary<string, (string Running, string Done)> StepTexts = new(StringComparer.Ordinal)
+    {
+        [StepReading] = (TextKeys.ToolReading, TextKeys.ToolReadingDone),
+        [StepWriting] = (TextKeys.ToolWriting, TextKeys.ToolWritingDone),
+        [StepSaving] = (TextKeys.ToolSaving, TextKeys.ToolSavingDone),
+        [StepChecking] = (TextKeys.ToolChecking, TextKeys.ToolCheckingDone),
+        [StepDeploying] = (TextKeys.ToolDeploying, TextKeys.ToolDeployingDone),
+        [StepWorking] = (TextKeys.ToolWorking, TextKeys.ToolWorkingDone),
     };
 
     /// <summary>Maps one event.</summary>
@@ -44,16 +74,19 @@ internal static class ChatEventMapper
                 var text = Str(data, AiFrameFields.Text) ?? string.Empty;
                 return new ChatStep(Event(ChatEventNames.Delta, text), null, false, text, false);
             case AiFrameNames.ToolCall:
-                var tool = ToolTexts.GetValueOrDefault(Str(data, AiFrameFields.Tool) ?? string.Empty, TextKeys.ToolWorking);
-                return Status(Texts.Get(tool, language));
+                var running = StepOf(Str(data, AiFrameFields.Tool));
+                return Step(running, Texts.Get(StepTexts[running].Running, language), PluginChatEvents.StepRunning);
             case AiFrameNames.ToolResult:
                 if (Str(data, AiFrameFields.Code) == AiErrorCodes.AiToolLoop)
                 {
                     return new ChatStep(Event(ChatEventNames.Status, Texts.Get(TextKeys.ChatNewConversationNext, language)), null, true, null, false);
                 }
 
-                // A step that worked shows nothing: the step on screen stays until the next one starts.
-                return IsSuccessfulResult(frame) ? new ChatStep(null, null, false, null, false) : Status(Texts.Get(TextKeys.ToolFailed, language));
+                // The tool's "ok" only says the tool ran: whether its version really passed is read from the version when the turn ends.
+                var finished = StepOf(Str(data, AiFrameFields.Tool));
+                return IsSuccessfulResult(frame)
+                    ? Step(finished, Texts.Get(StepTexts[finished].Done, language), PluginChatEvents.StepDone)
+                    : Step(finished, Texts.Get(TextKeys.ToolFailed, language), PluginChatEvents.StepFailed);
             case AiFrameNames.Usage:
                 return data.ValueKind == JsonValueKind.Object && data.TryGetProperty(AiFrameFields.RemainingCredits, out var left) && left.ValueKind == JsonValueKind.Number && left.TryGetDecimal(out var credits)
                     ? Status(Texts.Get(TextKeys.ChatCreditsLeft, language, Math.Floor(Math.Max(0m, credits)).ToString(CultureInfo.InvariantCulture)))
@@ -69,14 +102,6 @@ internal static class ChatEventMapper
         }
     }
 
-    /// <summary>The tool an AI event calls.</summary>
-    /// <param name="frame">The AI event.</param>
-    /// <returns>The tool's name for a <c>tool.call</c>; otherwise null.</returns>
-    public static string? ToolOf(SseFrame frame)
-    {
-        return frame.Event == AiFrameNames.ToolCall ? Str(frame.Data, AiFrameFields.Tool) : null;
-    }
-
     /// <summary>Whether an AI event is a tool's result that worked.</summary>
     /// <param name="frame">The AI event.</param>
     /// <returns>True for a <c>tool.result</c> with <c>ok: true</c>.</returns>
@@ -85,6 +110,15 @@ internal static class ChatEventMapper
         return frame.Event == AiFrameNames.ToolResult && frame.Data.ValueKind == JsonValueKind.Object
             && frame.Data.TryGetProperty(AiFrameFields.Ok, out var flag) && flag.ValueKind == JsonValueKind.True;
     }
+
+    /// <summary>The credits a usage event says the turn charged.</summary>
+    /// <param name="frame">The AI event.</param>
+    /// <returns>The credits, or null for any other event or an odd value.</returns>
+    public static decimal? ChargedOf(SseFrame frame) =>
+        frame.Event == AiFrameNames.Usage && frame.Data.ValueKind == JsonValueKind.Object
+        && frame.Data.TryGetProperty(AiFrameFields.ChargedCredits, out var charged) && charged.ValueKind == JsonValueKind.Number && charged.TryGetDecimal(out var credits)
+            ? credits
+            : null;
 
     /// <summary>The sentence of an AI error code, in a language.</summary>
     /// <param name="code">The code, or null.</param>
@@ -117,6 +151,19 @@ internal static class ChatEventMapper
     /// <param name="text">The text.</param>
     /// <returns>The event.</returns>
     public static PluginEvent Event(string type, string text) => PluginEvent.FromJson(new ChatTextView(text), type);
+
+    /// <summary>The row of a tool.</summary>
+    /// <param name="tool">The tool's name, or null.</param>
+    /// <returns>The step's key.</returns>
+    private static string StepOf(string? tool) => ToolSteps.GetValueOrDefault(tool ?? string.Empty, StepWorking);
+
+    /// <summary>A step row.</summary>
+    /// <param name="id">The row's key.</param>
+    /// <param name="label">The sentence.</param>
+    /// <param name="state">The state.</param>
+    /// <returns>The step.</returns>
+    private static ChatStep Step(string id, string label, string state) =>
+        new(PluginEvent.FromJson(new ChatStepView(id, label, state), PluginChatEvents.Step), null, false, null, false);
 
     /// <summary>A status step.</summary>
     /// <param name="text">The sentence.</param>

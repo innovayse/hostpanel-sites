@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 
 /// <summary>A version of a site.</summary>
@@ -6,5 +8,6 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 /// <param name="Status">The check and build status name, as innovayse-sites writes it.</param>
 /// <param name="ReleaseId">The release its build produced, or null before one exists.</param>
 /// <param name="CreatedAt">When innovayse-sites recorded it, UTC.</param>
+/// <param name="CheckReport">The last check's report, or null; only the names of its failed checks are ever read.</param>
 internal sealed record VersionInfo(
-    int Number, string? Message, string Status, string? ReleaseId, DateTimeOffset CreatedAt);
+    int Number, string? Message, string Status, string? ReleaseId, DateTimeOffset CreatedAt, JsonElement? CheckReport = null);

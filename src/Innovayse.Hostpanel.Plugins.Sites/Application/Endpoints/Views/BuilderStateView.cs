@@ -1,0 +1,28 @@
+namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
+
+/// <summary>What the top of the builder and the service tab read.</summary>
+/// <param name="Headline">The site, its live version, the version ready to publish and the credits, on one line.</param>
+/// <param name="CanPublish">Whether the version on the preview differs from the live one.</param>
+/// <param name="PublishState">The latest publish: <c>none</c>, <c>running</c>, <c>done</c> or <c>failed</c>.</param>
+/// <param name="BuilderPath">The panel path of the builder page of this service.</param>
+/// <param name="OrderUrl">Where more credits are ordered, or null.</param>
+/// <param name="Name">The site's name, or null without a site.</param>
+/// <param name="Domain">The live domain, or null.</param>
+/// <param name="LiveText">Which version is live, or that none is, or that there is no site.</param>
+/// <param name="CreditsText">The credits left, or null when the AI did not answer.</param>
+/// <param name="PublishLabel">The publish button's text with the version it publishes, or null when there is none.</param>
+/// <param name="PreviewNotes">The sentence over the preview, by the preview block's source id.</param>
+/// <param name="PreviewState">The latest deployment to the preview, in the words of <paramref name="PublishState"/>.</param>
+internal sealed record BuilderStateView(
+    string Headline,
+    bool CanPublish,
+    string PublishState,
+    string BuilderPath,
+    string? OrderUrl,
+    string? Name,
+    string? Domain,
+    string LiveText,
+    string? CreditsText,
+    string? PublishLabel,
+    IReadOnlyDictionary<string, string> PreviewNotes,
+    string PreviewState);

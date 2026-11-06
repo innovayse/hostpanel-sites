@@ -221,7 +221,7 @@ internal sealed partial class SiteRoutes
 
         var page = route.Call.Query.TryGetValue("page", out var raw) && raw.Count == 1 && int.TryParse(raw[0], out var number) && number is > 0 and < 10_000 ? number : 1;
         var versions = await _sites.ListVersionsAsync(site.Id, page, 20, ct);
-        return RouteContext.Ok(versions.Items.Select(version => version.ToView(Placement(site, version, route.Language))).ToList());
+        return RouteContext.Ok(versions.Items.Select(version => version.ToView(Placement(site, version, route.Language), VersionChecks.Summary(version, route.Language))).ToList());
     }
 
     /// <summary>
@@ -332,7 +332,7 @@ internal sealed partial class SiteRoutes
             : SiteLookup.Refused(route.Problem(HttpStatusCode.NotFound, "site.notFound"));
     }
 
-    /// <summary>The address of a target's domain: plain http on a reserved test or local domain, https otherwise.</summary>
+    /// <summary>The address of a target's domain: plain http on a reserved test, local or localhost domain, https otherwise.</summary>
     /// <param name="target">The target.</param>
     /// <returns>The address, or null.</returns>
     internal string? Url(TargetInfo? target)
@@ -343,6 +343,7 @@ internal sealed partial class SiteRoutes
         }
 
         var scheme = target.Domain.EndsWith(".test", StringComparison.OrdinalIgnoreCase) || target.Domain.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
+            || target.Domain.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
             ? "http"
             : "https";
         var port = _settings.PreviewPort is { } number ? $":{number.ToString(CultureInfo.InvariantCulture)}" : string.Empty;

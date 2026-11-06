@@ -1,0 +1,393 @@
+{
+  "schema": 1,
+  "blocks": [
+    {
+      "kind": "header",
+      "id": "top",
+      "compact": true,
+      "titleSource": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}/site/state"
+        },
+        "field": "name"
+      },
+      "subtitleSource": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}/site/state"
+        },
+        "field": "domain"
+      },
+      "actions": [
+        {
+          "kind": "badge",
+          "id": "liveState",
+          "source": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "field": "liveText"
+          }
+        },
+        {
+          "kind": "badge",
+          "id": "credits",
+          "source": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "field": "creditsText"
+          }
+        },
+        {
+          "kind": "link",
+          "id": "addCredits",
+          "label": "site.addCredits",
+          "source": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "field": "orderUrl"
+          }
+        },
+        {
+          "kind": "action",
+          "id": "publish",
+          "label": "actions.publish",
+          "route": {
+            "method": "post",
+            "path": "/services/{serviceId}/site/publish"
+          },
+          "confirm": "actions.publishConfirm",
+          "style": "primary",
+          "visibleWhen": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "field": "canPublish",
+            "equals": true
+          },
+          "refresh": [
+            "top",
+            "liveState",
+            "credits",
+            "addCredits",
+            "publish",
+            "publishFailed",
+            "sitePreview",
+            "versions",
+            "domain",
+            "nameservers"
+          ],
+          "followUp": {
+            "refresh": [
+              "top",
+              "liveState",
+              "credits",
+              "addCredits",
+              "publish",
+              "publishFailed",
+              "sitePreview",
+              "versions",
+              "domain",
+              "nameservers"
+            ],
+            "until": {
+              "route": {
+                "method": "get",
+                "path": "/services/{serviceId}/site/state"
+              },
+              "field": "publishState",
+              "equals": [
+                "done",
+                "failed"
+              ]
+            }
+          },
+          "labelSource": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "field": "publishLabel"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "alert",
+      "id": "publishFailed",
+      "tone": "danger",
+      "text": "publish.failed",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}/site/state"
+        },
+        "field": "publishState",
+        "equals": "failed"
+      }
+    },
+    {
+      "kind": "form",
+      "id": "createForm",
+      "title": "create.title",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}/site"
+        },
+        "field": "hasSite",
+        "equals": false
+      },
+      "fields": [
+        {
+          "key": "name",
+          "label": "create.name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "slug",
+          "label": "create.slug",
+          "type": "text",
+          "required": true,
+          "placeholder": "create.slugHint"
+        }
+      ],
+      "submit": {
+        "route": {
+          "method": "post",
+          "path": "/services/{serviceId}/site"
+        },
+        "label": "create.submit",
+        "refresh": [
+          "createForm",
+          "workspace",
+          "top",
+          "liveState",
+          "credits",
+          "addCredits",
+          "publish",
+          "publishFailed",
+          "sitePreview",
+          "versions",
+          "domain",
+          "nameservers"
+        ]
+      }
+    },
+    {
+      "kind": "split",
+      "id": "workspace",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}/site"
+        },
+        "field": "hasSite",
+        "equals": true
+      },
+      "panes": [
+        {
+          "blocks": [
+            {
+              "kind": "tabs",
+              "tabs": [
+                {
+                  "id": "chat",
+                  "title": "tabs.chat",
+                  "blocks": [
+                    {
+                      "kind": "chat",
+                      "id": "conversation",
+                      "send": {
+                        "method": "post",
+                        "path": "/services/{serviceId}/site/chat"
+                      },
+                      "history": {
+                        "method": "get",
+                        "path": "/services/{serviceId}/site/chat"
+                      },
+                      "placeholder": "chat.placeholder",
+                      "maxLength": 8000,
+                      "assistant": {
+                        "label": "chat.assistant"
+                      },
+                      "intro": {
+                        "title": "chat.introTitle",
+                        "text": "chat.introText"
+                      },
+                      "suggestions": [
+                        {
+                          "label": "chat.suggest.gallery",
+                          "text": "chat.suggest.galleryText"
+                        },
+                        {
+                          "label": "chat.suggest.color",
+                          "text": "chat.suggest.colorText"
+                        },
+                        {
+                          "label": "chat.suggest.hours",
+                          "text": "chat.suggest.hoursText"
+                        }
+                      ],
+                      "refresh": [
+                        "top",
+                        "liveState",
+                        "credits",
+                        "addCredits",
+                        "publish",
+                        "publishFailed",
+                        "sitePreview",
+                        "versions",
+                        "domain",
+                        "nameservers"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "versions",
+                  "title": "tabs.versions",
+                  "blocks": [
+                    {
+                      "kind": "table",
+                      "id": "versions",
+                      "source": {
+                        "route": {
+                          "method": "get",
+                          "path": "/services/{serviceId}/site/versions"
+                        }
+                      },
+                      "columns": [
+                        {
+                          "field": "number",
+                          "label": "versions.number"
+                        },
+                        {
+                          "field": "status",
+                          "label": "versions.status",
+                          "format": "badge"
+                        },
+                        {
+                          "field": "message",
+                          "label": "versions.message"
+                        },
+                        {
+                          "field": "checks",
+                          "label": "versions.checks"
+                        },
+                        {
+                          "field": "createdAt",
+                          "label": "versions.createdAt",
+                          "format": "datetime"
+                        }
+                      ],
+                      "display": "cards"
+                    }
+                  ]
+                },
+                {
+                  "id": "dns",
+                  "title": "tabs.dns",
+                  "blocks": [
+                    {
+                      "kind": "text",
+                      "text": "dns.intro"
+                    },
+                    {
+                      "kind": "stat",
+                      "id": "domain",
+                      "label": "dns.domain",
+                      "source": {
+                        "route": {
+                          "method": "get",
+                          "path": "/services/{serviceId}/site"
+                        },
+                        "field": "domain"
+                      }
+                    },
+                    {
+                      "kind": "table",
+                      "id": "nameservers",
+                      "source": {
+                        "route": {
+                          "method": "get",
+                          "path": "/services/{serviceId}/site"
+                        },
+                        "field": "nameservers"
+                      },
+                      "columns": [
+                        {
+                          "field": "name",
+                          "label": "dns.nameserver"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "actions": [
+                {
+                  "kind": "action",
+                  "label": "actions.newConversation",
+                  "route": {
+                    "method": "post",
+                    "path": "/services/{serviceId}/site/chat/reset"
+                  },
+                  "confirm": "actions.newConversationConfirm",
+                  "style": "neutral",
+                  "refresh": [
+                    "conversation"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "kind": "preview",
+              "id": "sitePreview",
+              "size": "desktop",
+              "sources": [
+                {
+                  "id": "preview",
+                  "label": "preview.stage",
+                  "route": {
+                    "method": "get",
+                    "path": "/services/{serviceId}/site"
+                  },
+                  "field": "stageUrl"
+                },
+                {
+                  "id": "live",
+                  "label": "preview.live",
+                  "route": {
+                    "method": "get",
+                    "path": "/services/{serviceId}/site"
+                  },
+                  "field": "prodUrl"
+                }
+              ],
+              "note": {
+                "route": {
+                  "method": "get",
+                  "path": "/services/{serviceId}/site/state"
+                },
+                "field": "previewNotes"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

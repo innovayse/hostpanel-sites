@@ -8,6 +8,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Changed
 
+- The client UI is a builder workspace (`views/builder.json`, a `workspace` page): chat, versions and domain beside a sandboxed preview of the stage and live site; the create form shows only while no site exists; publish shows its result without a reload. The service tab opens it. Built on `Hostpanel.Sdk` 3.2.0.
+- The builder's top is one slim line (site, domain, live version, credits, publish with its version number), new conversation is a small action on the tab row, versions are cards with a check summary, the preview carries a note saying which version it shows, and the empty chat offers three ready-made messages.
+- A result card says what changed and what the turn charged, both from the service's own data; a failed one offers Try again and details of its checks.
+- A chat turn shows its tool work as steps and closes with a card read from the version's real state: ready to review with Publish and Undo, or not applied with the reason. New routes `GET .../site/state` and `POST .../site/undo`.
 - Built on `Hostpanel.Sdk` 3.0.0 (the package was `Innovayse.SDK` 2.1.0-preview.2): the package pin, the usings and the docs follow the rename. The pin is one exact version in `Directory.Packages.props`. A plugin built on this does not load on a host that ships SDK 2.x.
 - The code is laid out in the `Domain`, `Application` and `Infrastructure` layers, with the two upstream clients behind the `ISitesApi` and `IAiSitesApi` ports and the settings reader in Infrastructure. The entry point is now `Innovayse.Hostpanel.Plugins.Sites.Application.SitesPlugin`; the plugin id `innovayse-sites` is unchanged. A `LayerDependencyTests` architecture test pins the layers.
 - `ChatRequest` is `ChatInstruction`.

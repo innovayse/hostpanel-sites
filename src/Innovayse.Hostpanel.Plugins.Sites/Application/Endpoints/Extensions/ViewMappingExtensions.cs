@@ -33,9 +33,10 @@ internal static class ViewMappingExtensions
     /// <summary>A version as the client sees it.</summary>
     /// <param name="version">The version.</param>
     /// <param name="status">Where it runs, or its build status, in the reader's language.</param>
+    /// <param name="checks">How many of its checks passed, in the reader's language, or null.</param>
     /// <returns>The view.</returns>
-    public static VersionView ToView(this VersionInfo version, string status) =>
-        new(version.Number, version.Message, status, version.CreatedAt);
+    public static VersionView ToView(this VersionInfo version, string status, string? checks) =>
+        new(version.Number, version.Message, status, version.CreatedAt, checks);
 
     /// <summary>A version for the admin service panel.</summary>
     /// <param name="version">The version.</param>

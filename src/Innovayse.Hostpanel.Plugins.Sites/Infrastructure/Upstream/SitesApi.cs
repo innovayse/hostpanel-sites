@@ -125,6 +125,26 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
         return SendForAsync<DeploymentInfo>(HttpMethod.Post, path, null, ct);
     }
 
+    /// <summary>Puts the release that was live on stage before the current one back.</summary>
+    /// <param name="siteId">The site's id in innovayse-sites.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The running deployment.</returns>
+    /// <exception cref="UpstreamException">innovayse-sites refused (409 with nothing to go back to), failed or timed out.</exception>
+    public Task<DeploymentInfo> RollbackStageAsync(Guid siteId, CancellationToken ct) =>
+        SendForAsync<DeploymentInfo>(HttpMethod.Post, $"{SitePath(siteId)}/stage/rollback", null, ct);
+
+    /// <summary>The newest deployment of a target.</summary>
+    /// <param name="siteId">The site's id in innovayse-sites.</param>
+    /// <param name="target">Stage or prod.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The deployment, or null before the first.</returns>
+    /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
+    public async Task<DeploymentInfo?> LatestDeploymentAsync(Guid siteId, SiteTarget target, CancellationToken ct)
+    {
+        var path = $"{SitePath(siteId)}/deployments?environment={target}&pageNumber=1&pageSize=1";
+        return (await SendForAsync<Page<DeploymentInfo>>(HttpMethod.Get, path, null, ct)).Items.FirstOrDefault();
+    }
+
     /// <summary>The path of one site.</summary>
     /// <param name="siteId">The site's id in innovayse-sites.</param>
     /// <returns>The path, e.g. <c>api/v1/sites/{id}</c>.</returns>

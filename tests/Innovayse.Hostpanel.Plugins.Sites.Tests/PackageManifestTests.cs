@@ -580,49 +580,56 @@ public sealed partial class PackageManifestTests
     private static List<string> StringsOf(JsonElement element, string property) =>
         element.TryGetProperty(property, out var value) ? value.EnumerateArray().Select(item => item.GetString()!).ToList() : [];
 
-    /// <summary>Submitting the create form refreshes exactly the blocks that read the site, its versions and the credits.</summary>
+    /// <summary>Creating a site reads the form and the workspace again, and every block that reads the site.</summary>
     [Fact]
-    public void Creating_a_site_refreshes_every_block_that_reads_the_site()
+    public void Creating_a_site_refreshes_the_form_the_workspace_and_every_reader_of_the_site()
     {
-        var view = View("views/service-site.json");
-        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form"
-            && Reads(RouteOf(block.GetProperty("submit").GetProperty("route")), Routes.SiteCreate));
+        var view = View("views/builder.json");
+        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form");
 
-        var readers = ReadersOf(view, Routes.SiteGet, Routes.SiteVersions, Routes.SiteCredits);
-
-        readers.Should().NotContain("<no id>");
-        StringsOf(form.GetProperty("submit"), "refresh").Should().BeEquivalentTo(readers.Distinct());
+        Reads(RouteOf(form.GetProperty("submit").GetProperty("route")), Routes.SiteCreate).Should().BeTrue();
+        StringsOf(form.GetProperty("submit"), "refresh").Should().Contain(["createForm", "workspace", "sitePreview", "liveState"])
+            .And.Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
     }
 
-    /// <summary>The Create tab shows whether the site exists, and creating refreshes that block, so the tab reflects a new site.</summary>
+    /// <summary>The create form shows only without a site, and the workspace only with one.</summary>
     [Fact]
-    public void The_create_tab_shows_the_site_state_and_creating_refreshes_it()
+    public void The_create_form_and_the_workspace_exclude_each_other()
     {
-        var view = View("views/service-site.json");
-        var create = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "tabs")
-            .GetProperty("tabs").EnumerateArray().Single(tab => tab.GetProperty("id").GetString() == "create");
-        var status = create.GetProperty("blocks").EnumerateArray().Single(block => block.GetProperty("kind").GetString() == "stat");
-        var form = create.GetProperty("blocks").EnumerateArray().Single(block => block.GetProperty("kind").GetString() == "form");
+        var view = View("views/builder.json");
+        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form");
+        var split = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "split");
 
-        Reads(RouteOf(status.GetProperty("source").GetProperty("route")), Routes.SiteGet).Should().BeTrue();
-        StringsOf(form.GetProperty("submit"), "refresh").Should().Contain(status.GetProperty("id").GetString());
+        form.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeFalse();
+        split.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
     }
 
-    /// <summary>A chat turn refreshes exactly the blocks that read the credits, the site and its versions.</summary>
+    /// <summary>The builder is a workspace page whose preview shows the stage site first, then the live one.</summary>
     [Fact]
-    public void A_chat_turn_refreshes_the_credits_the_site_and_its_versions()
+    public void The_builder_is_a_workspace_page_with_the_stage_and_the_live_site()
     {
-        var view = View("views/service-site.json");
+        var page = Manifest().Ui.Client!.Pages.Should().ContainSingle().Subject;
+        page.Layout.Should().Be("workspace");
+
+        var preview = Blocks(View(page.View)).Single(block => block.GetProperty("kind").GetString() == "preview");
+        preview.GetProperty("sources").EnumerateArray().Select(source => source.GetProperty("field").GetString()).Should().Equal("stageUrl", "prodUrl");
+    }
+
+    /// <summary>A chat turn reads the top line, the preview, the versions and the domain again.</summary>
+    [Fact]
+    public void A_chat_turn_refreshes_the_top_line_the_preview_and_the_versions()
+    {
+        var view = View("views/builder.json");
         var chat = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "chat");
 
-        StringsOf(chat, "refresh").Should().BeEquivalentTo(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions, Routes.SiteCredits).Distinct());
+        StringsOf(chat, "refresh").Should().Contain(["liveState", "publish", "sitePreview"]).And.Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
     }
 
     /// <summary>Starting a new conversation refreshes the chat, so the old thread leaves the screen with the server's.</summary>
     [Fact]
     public void A_new_conversation_refreshes_the_chat()
     {
-        var view = View("views/service-site.json");
+        var view = View("views/builder.json");
         var chat = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "chat");
         var reset = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "action"
             && Reads(RouteOf(block.GetProperty("route")), Routes.ChatReset));
@@ -631,15 +638,18 @@ public sealed partial class PackageManifestTests
         StringsOf(reset, "refresh").Should().Equal(id.GetString());
     }
 
-    /// <summary>The publish action refreshes every block that reads the site or its versions.</summary>
+    /// <summary>Publish shows only when a version is ready and follows the publish to its end without a reload.</summary>
     [Fact]
-    public void Publishing_refreshes_the_site_and_its_versions()
+    public void Publish_shows_when_ready_and_follows_its_result()
     {
-        var view = View("views/service-site.json");
+        var view = View("views/builder.json");
         var publish = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "action"
             && Reads(RouteOf(block.GetProperty("route")), Routes.SitePublish));
 
-        StringsOf(publish, "refresh").Should().Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
+        publish.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("canPublish");
+        var followUp = publish.GetProperty("followUp");
+        followUp.GetProperty("until").GetProperty("field").GetString().Should().Be("publishState");
+        StringsOf(followUp, "refresh").Should().Contain(["liveState", "publishFailed", "sitePreview"]).And.Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
     }
 
     /// <summary>A literal path segment, and the widget id shape: lowercase letters, digits, hyphens and underscores.</summary>

@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Upstream;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints;
@@ -75,35 +77,172 @@ public sealed class ChatRoutesTests
         sent.GetProperty("siteId").GetGuid().Should().Be(Calls.SiteId);
     }
 
-    /// <summary>A turn that put a version on stage offers the preview link before it ends.</summary>
-    [Fact]
-    public async Task A_turn_that_put_a_version_on_stage_offers_the_preview_link_before_it_ends()
+    /// <summary>A world whose site, after the turn, holds a new version 4 in the given state.</summary>
+    /// <param name="status">The version's status.</param>
+    /// <param name="release">The version's release, or null.</param>
+    /// <param name="stage">The release live on stage after the turn.</param>
+    /// <param name="report">The check report as JSON.</param>
+    /// <param name="claim">What the model says about it.</param>
+    /// <returns>The world.</returns>
+    private static Calls WithNewVersion(string status, string? release, string stage, string report, string claim)
     {
         var world = WithSite();
+        var reads = 0;
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", (_, _) => Task.FromResult(FakeHttp.Json(
+            HttpStatusCode.OK,
+            Interlocked.Increment(ref reads) == 1
+                ? world.SiteJson()
+                : world.SiteJson(stage).Replace("\"lastVersionNumber\":3", "\"lastVersionNumber\":4", StringComparison.Ordinal).Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r2\"", StringComparison.Ordinal))));
+        var releaseJson = release is null ? "null" : $"\"{release}\"";
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions", HttpStatusCode.OK, $$"""
+            {"items":[{"number":4,"message":"m","status":"{{status}}","releaseId":{{releaseJson}},"createdAt":"2026-11-01T00:00:00Z","checkReport":{{report}}},
+                      {"number":2,"message":"m","status":"Built","releaseId":"r2","createdAt":"2026-10-01T00:00:00Z"}],
+             "totalCount":2,"pageNumber":1,"pageSize":100}
+            """);
         world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
-            "event: tool.call\ndata: {\"tool\":\"deploy_stage\"}\n\nevent: tool.result\ndata: {\"ok\":true}\n\n" +
-            "event: message.delta\ndata: {\"text\":\"Done.\"}\n\nevent: done\ndata: {}\n\n")));
-
-        var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Add a gallery" }));
-
-        events.Select(e => e.Name).Should().Equal("status", "delta", "link");
-        var link = events.Single(e => e.Name == "link").Json();
-        link.GetProperty("text").GetString().Should().Be("Open preview");
-        link.GetProperty("url").GetString().Should().Be("http://stage-bakery.example.test/");
+            "event: tool.call\ndata: {\"tool\":\"check_version\"}\n\nevent: tool.result\ndata: {\"tool\":\"check_version\",\"ok\":true}\n\n" +
+            $"event: message.delta\ndata: {{\"text\":\"{claim}\"}}\n\nevent: done\ndata: {{}}\n\n")));
+        return world;
     }
 
-    /// <summary>A turn whose stage step failed or did not run offers no link.</summary>
+    /// <summary>A version on stage closes the turn with a ready card naming the live version, with Publish and Undo.</summary>
     [Fact]
-    public async Task A_turn_whose_stage_step_failed_or_did_not_run_offers_no_link()
+    public async Task A_version_on_stage_closes_the_turn_with_a_ready_card()
     {
-        var world = WithSite();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
-            "event: tool.call\ndata: {\"tool\":\"deploy_stage\"}\n\nevent: tool.result\ndata: {\"ok\":false}\n\n" +
-            "event: tool.call\ndata: {\"tool\":\"write_file\"}\n\nevent: tool.result\ndata: {\"ok\":true}\n\nevent: done\ndata: {}\n\n")));
+        var world = WithNewVersion("Built", "r4", "r4", "null", "Done.");
 
         var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Add a gallery" }));
 
-        events.Select(e => e.Name).Should().NotContain("link");
+        events.Select(e => e.Name).Should().Equal("step", "step", "delta", "result");
+        var card = events.Last().Json();
+        card.GetProperty("tone").GetString().Should().Be("success");
+        card.GetProperty("title").GetString().Should().Be("Version 4 is ready to review");
+        card.GetProperty("text").GetString().Should().Be("m Your live site still shows version 2.");
+        card.GetProperty("actions").EnumerateArray().Select(a => a.GetProperty("route").GetProperty("path").GetString())
+            .Should().Equal(RouteTemplates.SitePublish, RouteTemplates.SiteUndo);
+    }
+
+    /// <summary>What a turn charged comes from its usage report, and the check summary from the version's report.</summary>
+    [Fact]
+    public async Task A_card_says_what_the_turn_charged_and_how_many_checks_passed()
+    {
+        var world = WithNewVersion("Built", "r4", "r4", """{"checks":[{"name":"tests","ok":true},{"name":"phpstan","ok":true}]}""", "Done.");
+        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+            "event: usage\ndata: {\"chargedCredits\":3.5,\"remainingCredits\":90}\n\nevent: done\ndata: {}\n\n")));
+
+        var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Add a gallery" }));
+
+        var card = events.Last().Json();
+        card.GetProperty("text").GetString().Should().EndWith("3.5 credits charged.");
+        card.GetProperty("details").EnumerateArray().Select(line => line.GetString()).Should().Equal("Checks passed: 2 of 2");
+    }
+
+    /// <summary>Publish and Undo start a deployment that runs on after their reply, so each names when it has ended.</summary>
+    [Fact]
+    public async Task A_cards_actions_name_when_their_deployment_ended()
+    {
+        var world = WithNewVersion("Built", "r4", "r4", "null", "Done.");
+
+        var card = (await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "x" }))).Last().Json();
+
+        card.GetProperty("actions").EnumerateArray().Select(a => a.GetProperty("until").GetProperty("field").GetString())
+            .Should().Equal("publishState", "previewState");
+    }
+
+    /// <summary>A turn that reported no charge says nothing about credits rather than a made-up zero.</summary>
+    [Fact]
+    public async Task A_card_never_invents_a_charge()
+    {
+        var world = WithNewVersion("Built", "r4", "r4", "null", "Done.");
+
+        var card = (await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "x" }))).Last().Json();
+
+        card.GetProperty("text").GetString().Should().NotContain("credits charged");
+        card.GetProperty("details").GetArrayLength().Should().Be(0);
+    }
+
+    /// <summary>A failed version says so with its reason even when the model claims success, in the card, the step and the history.</summary>
+    [Fact]
+    public async Task A_failed_version_shows_failure_whatever_the_model_claims()
+    {
+        var world = WithNewVersion("Failed", null, "r3", """{"ok":false,"checks":[{"ok":true,"name":"php-lint"},{"ok":false,"name":"site-json","errors":["/home/secret/path"]}]}""", "All done, it works!");
+
+        var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Add a tagline" }));
+
+        var card = events.Single(e => e.Name == "result").Json();
+        card.GetProperty("tone").GetString().Should().Be("danger");
+        card.GetProperty("title").GetString().Should().Be("Version 4 was not applied");
+        card.GetProperty("text").GetString().Should().Contain("page data was not valid").And.Contain("did not change").And.NotContain("/home");
+        var retry = card.GetProperty("actions").EnumerateArray().Single();
+        retry.GetProperty("resend").GetBoolean().Should().BeTrue();
+        retry.TryGetProperty("route", out _).Should().BeFalse();
+        var step = events.Last(e => e.Name == "step").Json();
+        step.GetProperty("id").GetString().Should().Be("checking");
+        step.GetProperty("state").GetString().Should().Be("failed");
+        var history = Calls.Json(await world.ClientAsync(Routes.ChatHistory));
+        history[1].GetProperty("text").GetString().Should().Contain("Version 4 was not applied");
+    }
+
+    /// <summary>A checked version that never reached the stage is a warning, not a success.</summary>
+    [Fact]
+    public async Task A_version_that_did_not_reach_the_stage_is_a_warning()
+    {
+        var world = WithNewVersion("Checked", null, "r3", "null", "Done.");
+
+        var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Add a gallery" }));
+
+        var card = events.Single(e => e.Name == "result").Json();
+        card.GetProperty("tone").GetString().Should().Be("warning");
+        card.GetProperty("title").GetString().Should().Be("Version 4 is not on the preview");
+    }
+
+    /// <summary>A turn that made no version shows no card.</summary>
+    [Fact]
+    public async Task A_turn_without_a_new_version_shows_no_card()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+            "event: message.delta\ndata: {\"text\":\"Which colour?\"}\n\nevent: done\ndata: {}\n\n")));
+
+        var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Change the colour" }));
+
+        events.Select(e => e.Name).Should().Equal("delta");
+    }
+
+    /// <summary>A failed read after the turn says the result is not known, never success.</summary>
+    [Fact]
+    public async Task A_failed_read_after_the_turn_says_the_result_is_not_known()
+    {
+        var world = WithSite();
+        var reads = 0;
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", (_, _) => Task.FromResult(
+            Interlocked.Increment(ref reads) == 1 ? FakeHttp.Json(HttpStatusCode.OK, world.SiteJson()) : FakeHttp.Json(HttpStatusCode.BadGateway, "{}")));
+        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse("event: done\ndata: {}\n\n")));
+
+        var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Hi" }));
+
+        events.Single(e => e.Name == "result").Json().GetProperty("tone").GetString().Should().Be("warning");
+    }
+
+    /// <summary>A silent wait for the next frame yields keep-alives and still delivers the frame, read once.</summary>
+    [Fact]
+    public async Task A_silent_wait_yields_keep_alives_and_then_the_frame()
+    {
+        static async IAsyncEnumerable<SseFrame> Slow()
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+            yield return new SseFrame("done", JsonDocument.Parse("{}").RootElement);
+        }
+
+        var seen = new List<SseFrame?>();
+        await foreach (var frame in ChatRoutes.WithKeepAliveAsync(Slow(), TimeSpan.FromMilliseconds(20), CancellationToken.None))
+        {
+            seen.Add(frame);
+        }
+
+        seen.Should().HaveCountGreaterThan(1);
+        seen.Last()!.Event.Should().Be("done");
+        seen.Count(frame => frame is not null).Should().Be(1);
     }
 
     /// <summary>A long answer streams without waiting for the end.</summary>
@@ -231,7 +370,7 @@ public sealed class ChatRoutesTests
 
         events.Should().BeEmpty();
         calls.Should().Be(2);
-        JsonDocument.Parse(world.Http.Requests.Last().Body).RootElement.TryGetProperty("conversationId", out _).Should().BeFalse();
+        JsonDocument.Parse(world.Http.Requests.Last(r => r.Url.AbsolutePath == "/internal/sites/chat").Body).RootElement.TryGetProperty("conversationId", out _).Should().BeFalse();
         world.Store.Values.Should().NotContainKey("conv:10");
     }
 
@@ -385,8 +524,8 @@ public sealed class ChatRoutesTests
 
         var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Add a page" }));
 
-        events.Select(e => e.Name).Should().Equal("delta", "delta");
-        events.Last().Json().GetProperty("text").GetString().Should().StartWith("\n\n").And.Contain("temporarily unavailable");
+        events.Select(e => e.Name).Should().Equal("delta", "issue");
+        events.Last().Json().GetProperty("text").GetString().Should().Contain("temporarily unavailable");
         var history = Calls.Json(await world.ClientAsync(Routes.ChatHistory));
         history.EnumerateArray().Select(m => m.GetProperty("role").GetString()).Should().Equal("user", "assistant");
         history[1].GetProperty("text").GetString().Should().StartWith("Working").And.Contain("temporarily unavailable");
@@ -402,7 +541,7 @@ public sealed class ChatRoutesTests
 
         var events = await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Hi" }));
 
-        events.Should().ContainSingle().Which.Name.Should().Be("message");
+        events.Should().ContainSingle().Which.Name.Should().Be("issue");
     }
 
     /// <summary>Reset forgets the conversation and the history.</summary>

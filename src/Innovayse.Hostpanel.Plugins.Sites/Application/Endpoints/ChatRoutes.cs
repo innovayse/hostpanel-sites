@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text;
 using Hostpanel.Sdk.Plugins.Endpoints;
+using Hostpanel.Sdk.Plugins.Ui;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
@@ -28,8 +29,11 @@ internal sealed class ChatRoutes
     /// </summary>
     private const string StartRefusedFormat = "innovayse-ai refused the turn: {0}.";
 
-    /// <summary>What separates a failure sentence from the partial answer written before it.</summary>
-    private const string FailureSeparator = "\n\n";
+    /// <summary>What separates the parts of an answer as the history keeps it.</summary>
+    private const string PartSeparator = "\n\n";
+
+    /// <summary>How long a turn stays silent before it says it is still there; well under the host's limit on a silent stream.</summary>
+    private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(10);
 
     /// <summary>The longest message.</summary>
     public const int MaxMessageLength = 8000;
@@ -43,6 +47,9 @@ internal sealed class ChatRoutes
     /// <summary>Reads the site behind the service.</summary>
     private readonly SiteRoutes _sites;
 
+    /// <summary>Writes the card closing a turn from the version's real state.</summary>
+    private readonly TurnResults _results;
+
     /// <summary>Logger.</summary>
     private readonly ILogger _logger;
 
@@ -50,12 +57,14 @@ internal sealed class ChatRoutes
     /// <param name="settings">The settings.</param>
     /// <param name="ai">innovayse-ai.</param>
     /// <param name="sites">Reads the site behind the service.</param>
+    /// <param name="results">Writes the card closing a turn.</param>
     /// <param name="logger">Logger.</param>
-    public ChatRoutes(PluginSettings settings, IAiSitesApi ai, SiteRoutes sites, ILogger logger)
+    public ChatRoutes(PluginSettings settings, IAiSitesApi ai, SiteRoutes sites, TurnResults results, ILogger logger)
     {
         _settings = settings;
         _ai = ai;
         _sites = sites;
+        _results = results;
         _logger = logger;
     }
 
@@ -167,22 +176,33 @@ internal sealed class ChatRoutes
         yield return ChatEventMapper.Event(ChatEventNames.Message, text);
     }
 
-    /// <summary>
-    /// The event that writes a failure sentence into the reply: the whole reply when nothing was written yet, otherwise
-    /// a paragraph after the partial answer, which stays on screen.
-    /// </summary>
-    /// <param name="answer">What the reply already holds.</param>
-    /// <param name="sentence">The failure sentence.</param>
-    /// <returns>The event, and the text it adds to the answer as the history keeps it.</returns>
-    private static (PluginEvent Event, string Text) FailureEvent(StringBuilder answer, string sentence)
+    /// <summary>The frames of a turn, with a null each time none came for an interval; the read under way is kept, never restarted.</summary>
+    /// <param name="frames">The frames.</param>
+    /// <param name="interval">The longest silence.</param>
+    /// <param name="ct">The stream's cancellation token.</param>
+    /// <returns>The frames and the nulls.</returns>
+    internal static async IAsyncEnumerable<SseFrame?> WithKeepAliveAsync(
+        IAsyncEnumerable<SseFrame> frames, TimeSpan interval, [EnumeratorCancellation] CancellationToken ct)
     {
-        if (answer.Length == 0)
+        await using var reader = frames.GetAsyncEnumerator(ct);
+        var next = reader.MoveNextAsync().AsTask();
+        while (true)
         {
-            return (ChatEventMapper.Event(ChatEventNames.Message, sentence), sentence);
-        }
+            // The delay takes no token: cancellation must surface through the read, since a reader cannot be disposed with a read under way.
+            if (await Task.WhenAny(next, Task.Delay(interval)) != next)
+            {
+                yield return null;
+                continue;
+            }
 
-        var paragraph = FailureSeparator + sentence;
-        return (ChatEventMapper.Event(ChatEventNames.Delta, paragraph), paragraph);
+            if (!await next)
+            {
+                yield break;
+            }
+
+            yield return reader.Current;
+            next = reader.MoveNextAsync().AsTask();
+        }
     }
 
     /// <summary>
@@ -191,8 +211,9 @@ internal sealed class ChatRoutes
     /// maps the AI's events as they arrive, keeping the conversation and, at the end, the answer. A refusal before the
     /// turn is one sentence and keeps nothing, so the history never holds a request nobody answered. A failure during
     /// the turn ends it with its sentence in the reply, kept as the answer, so the history reads as a closed exchange.
-    /// A turn whose <c>deploy_stage</c> step worked offers the stage address as a <c>link</c> just before it ends. The
-    /// stream simply ends: the host and the chat block take that as the end of the turn.
+    /// Every turn closes with a card read from the version's real state, kept in the history too because the chat block
+    /// does not keep cards there, so a reload never leaves only the model's own words. The stream simply ends: the host
+    /// and the chat block take that as the end of the turn.
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="site">The site.</param>
@@ -217,22 +238,18 @@ internal sealed class ChatRoutes
 
         // Kept only now that the AI holds the turn: a message kept before a refusal would sit unanswered in the history.
         await route.Links.AppendChatAsync(route.ServiceId, ChatRoles.User, message, ct);
-        var stageUrl = _sites.Url(site.Stage);
         var answer = new StringBuilder();
-        var lastTool = (string?)null;
-        var staged = false;
-        await foreach (var frame in turn.Frames!.WithCancellation(ct))
+        decimal? charged = null;
+        await foreach (var frame in WithKeepAliveAsync(turn.Frames!, KeepAliveInterval, ct).WithCancellation(ct))
         {
-            var step = ChatEventMapper.Map(frame, route.Language);
-            if (ChatEventMapper.ToolOf(frame) is { } tool)
+            if (frame is null)
             {
-                lastTool = tool;
-            }
-            else if (ChatEventMapper.IsSuccessfulResult(frame) && lastTool == AiToolNames.DeployStage)
-            {
-                staged = true;
+                yield return ChatEventMapper.Event(ChatEventNames.KeepAlive, string.Empty);
+                continue;
             }
 
+            charged = ChatEventMapper.ChargedOf(frame) ?? charged;
+            var step = ChatEventMapper.Map(frame, route.Language);
             if (step.ConversationId is { } started)
             {
                 await route.Links.SaveConversationAsync(route.ServiceId, started, ct);
@@ -256,13 +273,20 @@ internal sealed class ChatRoutes
 
             if (step.Failure is { } sentence)
             {
-                var (failed, text) = FailureEvent(answer, sentence);
-                answer.Append(text);
-                yield return failed;
+                answer.Append(answer.Length == 0 ? sentence : PartSeparator + sentence);
+                yield return ChatEventMapper.Event(PluginChatEvents.Issue, sentence);
             }
-            else if (staged && stageUrl is not null)
+
+            var outcome = await _results.ReadAsync(site, route.Language, charged, ct);
+            if (outcome.CorrectedStep is { } corrected)
             {
-                yield return PluginEvent.FromJson(new ChatLinkView(Texts.Get(TextKeys.ChatOpenPreview, route.Language), stageUrl), ChatEventNames.Link);
+                yield return PluginEvent.FromJson(corrected, PluginChatEvents.Step);
+            }
+
+            if (outcome.Card is { } card)
+            {
+                answer.Append(answer.Length == 0 ? string.Empty : PartSeparator).Append(card.Title).Append(PartSeparator).Append(card.Text);
+                yield return PluginEvent.FromJson(card, PluginChatEvents.Result);
             }
 
             if (answer.Length > 0)

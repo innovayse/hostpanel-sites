@@ -57,8 +57,9 @@ public sealed class ChatEventMapperTests
     {
         var step = Map("tool.call", $"{{\"invocationId\":\"{Guid.NewGuid()}\",\"tool\":\"{tool}\",\"argumentsPreview\":\"/home/x\"}}", language);
 
-        step.Event!.Name.Should().Be("status");
-        Text(step).Should().Contain(expected).And.NotContain("/home").And.NotContain(tool == "rm_rf_everything" ? tool : "\u0000");
+        step.Event!.Name.Should().Be("step");
+        step.Event.Json().GetProperty("state").GetString().Should().Be("running");
+        step.Event.Json().GetProperty("label").GetString().Should().Contain(expected).And.NotContain("/home").And.NotContain(tool == "rm_rf_everything" ? tool : "\u0000");
     }
 
     /// <summary>A tool result never shows its summary and a loop forgets the conversation.</summary>
@@ -69,8 +70,10 @@ public sealed class ChatEventMapperTests
         var failed = Map("tool.result", "{\"tool\":\"write_file\",\"ok\":false,\"summary\":\"EACCES /srv\"}");
         var loop = Map("tool.result", "{\"tool\":\"write_file\",\"ok\":false,\"summary\":\"x\",\"code\":\"AI_TOOL_LOOP\"}");
 
-        ok.Event.Should().BeNull("a step that worked leaves the current step on screen until the next one starts");
-        Text(failed).Should().NotContain("EACCES");
+        ok.Event!.Json().GetProperty("state").GetString().Should().Be("done");
+        ok.Event!.Data.Should().NotContain("secret");
+        failed.Event!.Json().GetProperty("state").GetString().Should().Be("failed");
+        failed.Event!.Data.Should().NotContain("EACCES");
         loop.ForgetConversation.Should().BeTrue();
         Text(loop).Should().Contain("new conversation");
     }

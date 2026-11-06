@@ -34,8 +34,6 @@
       "chat.suggest.galleryText": "Add a photo gallery section to the home page.",
       "chat.suggest.hours": "Add opening hours",
       "chat.suggest.hoursText": "Add our opening hours: Monday to Saturday 9:00–19:00, closed on Sunday.",
-      "chat.suggest.translate": "Translate the site",
-      "chat.suggest.translateText": "Translate the whole site into English and add a language switcher.",
       "create.name": "Site name",
       "create.slug": "Address name",
       "create.slugHint": "3 to 30 lowercase letters, digits or dashes",
@@ -63,21 +61,25 @@
       "settings.upstreamTimeoutSeconds": "Service timeout (seconds)",
       "site.about": "Describe what to change. Changes show on the stage preview first; Publish makes them live.",
       "site.credits": "AI credits left",
-      "site.prodLink": "Open live site",
-      "site.stageLink": "Open stage preview",
       "site.status": "Site status",
       "slots.adminSite": "AI site",
       "slots.credits": "AI Sites",
       "slots.site": "AI site",
       "tabs.chat": "Chat",
-      "tabs.create": "Create",
       "tabs.dns": "Domain",
       "tabs.versions": "Versions",
       "versions.createdAt": "Created",
       "versions.message": "Change",
       "versions.number": "Version",
       "versions.status": "Status",
-      "site.title": "Your website"
+      "site.openBuilder": "Open the site builder",
+      "site.addCredits": "Add credits",
+      "preview.stage": "Preview",
+      "preview.live": "Live",
+      "pages.builder": "AI site builder",
+      "publish.failed": "The last publish did not finish. Your live site still shows the earlier version.",
+      "site.title": "Your website",
+      "versions.checks": "Checks"
     },
     "ru": {
       "admin.serviceNotice": "Примечание",
@@ -101,8 +103,6 @@
       "chat.suggest.galleryText": "Добавь на главную страницу раздел с фотогалереей.",
       "chat.suggest.hours": "Добавить часы работы",
       "chat.suggest.hoursText": "Добавь часы работы: с понедельника по субботу 9:00–19:00, воскресенье — выходной.",
-      "chat.suggest.translate": "Перевести сайт",
-      "chat.suggest.translateText": "Переведи весь сайт на английский и добавь переключатель языка.",
       "create.name": "Название сайта",
       "create.slug": "Имя адреса",
       "create.slugHint": "От 3 до 30 строчных букв, цифр или дефисов",
@@ -130,21 +130,25 @@
       "settings.upstreamTimeoutSeconds": "Тайм-аут сервисов (секунды)",
       "site.about": "Опишите, что изменить. Изменения сначала появятся в тестовой версии, а кнопка «Опубликовать» выведет их на рабочий сайт.",
       "site.credits": "Осталось кредитов ИИ",
-      "site.prodLink": "Открыть рабочий сайт",
-      "site.stageLink": "Открыть тестовую версию",
       "site.status": "Статус сайта",
       "slots.adminSite": "ИИ-сайт",
       "slots.credits": "ИИ-сайты",
       "slots.site": "ИИ-сайт",
       "tabs.chat": "Чат",
-      "tabs.create": "Создание",
       "tabs.dns": "Домен",
       "tabs.versions": "Версии",
       "versions.createdAt": "Создана",
       "versions.message": "Изменение",
       "versions.number": "Версия",
       "versions.status": "Статус",
-      "site.title": "Ваш сайт"
+      "site.openBuilder": "Открыть конструктор сайта",
+      "site.addCredits": "Добавить кредиты",
+      "preview.stage": "Предпросмотр",
+      "preview.live": "Рабочий сайт",
+      "pages.builder": "Конструктор сайта с ИИ",
+      "publish.failed": "Последняя публикация не завершилась. На рабочем сайте осталась прежняя версия.",
+      "site.title": "Ваш сайт",
+      "versions.checks": "Проверки"
     },
     "hy": {
       "admin.serviceNotice": "Ծանուցում",
@@ -168,8 +172,6 @@
       "chat.suggest.galleryText": "Գլխավոր էջում ավելացրու լուսանկարների պատկերասրահի բաժին։",
       "chat.suggest.hours": "Ավելացնել աշխատանքային ժամերը",
       "chat.suggest.hoursText": "Ավելացրու մեր աշխատանքային ժամերը՝ երկուշաբթիից շաբաթ 9:00–19:00, կիրակի՝ հանգստյան օր։",
-      "chat.suggest.translate": "Թարգմանել կայքը",
-      "chat.suggest.translateText": "Թարգմանիր ամբողջ կայքը անգլերեն և ավելացրու լեզվի փոխարկիչ։",
       "create.name": "Կայքի անունը",
       "create.slug": "Հասցեի անունը",
       "create.slugHint": "3-ից 30 փոքրատառ, թվանշան կամ գծիկ",
@@ -197,67 +199,243 @@
       "settings.upstreamTimeoutSeconds": "Ծառայությունների սպասման ժամկետ (վայրկյան)",
       "site.about": "Նկարագրեք, թե ինչ փոխել։ Փոփոխությունները նախ կերևան փորձնական տարբերակում, իսկ «Հրապարակել» կոճակը դրանք կտեղադրի գործող կայքում։",
       "site.credits": "Մնացած ԱԲ կրեդիտներ",
-      "site.prodLink": "Բացել գործող կայքը",
-      "site.stageLink": "Բացել փորձնական տարբերակը",
       "site.status": "Կայքի կարգավիճակ",
       "slots.adminSite": "ԱԲ կայք",
       "slots.credits": "ԱԲ կայքեր",
       "slots.site": "ԱԲ կայք",
       "tabs.chat": "Զրույց",
-      "tabs.create": "Ստեղծում",
       "tabs.dns": "Դոմեն",
       "tabs.versions": "Տարբերակներ",
       "versions.createdAt": "Ստեղծվել է",
       "versions.message": "Փոփոխություն",
       "versions.number": "Տարբերակ",
       "versions.status": "Կարգավիճակ",
-      "site.title": "Ձեր կայքը"
+      "site.openBuilder": "Բացել կայքի կառուցիչը",
+      "site.addCredits": "Ավելացնել կրեդիտներ",
+      "preview.stage": "Նախադիտում",
+      "preview.live": "Գործող կայք",
+      "pages.builder": "ԱԲ կայքի կառուցիչ",
+      "publish.failed": "Վերջին հրապարակումը չավարտվեց։ Գործող կայքը դեռ ցույց է տալիս նախորդ տարբերակը։",
+      "site.title": "Ձեր կայքը",
+      "versions.checks": "Ստուգումներ"
     }
   },
-  "hostAccess": ["ssh"],
-  "capabilities": ["endpoints"],
+  "hostAccess": [
+    "ssh"
+  ],
+  "capabilities": [
+    "endpoints"
+  ],
   "showInIntegrations": true,
   "settings": [
-    { "key": "sitesApiBaseUrl", "type": "url", "required": true, "label": "settings.sitesApiBaseUrl" },
-    { "key": "sitesApiKey", "type": "secret", "required": true, "label": "settings.sitesApiKey" },
-    { "key": "aiApiBaseUrl", "type": "url", "required": true, "label": "settings.aiApiBaseUrl" },
-    { "key": "aiServiceKey", "type": "secret", "required": true, "label": "settings.aiServiceKey" },
-    { "key": "ownerPrefix", "type": "text", "required": true, "label": "settings.ownerPrefix" },
-    { "key": "prodProductIds", "type": "text", "required": true, "label": "settings.prodProductIds" },
-    { "key": "stageProductIds", "type": "text", "required": true, "label": "settings.stageProductIds" },
-    { "key": "creditsProductIds", "type": "text", "label": "settings.creditsProductIds" },
-    { "key": "creditsSku", "type": "text", "label": "settings.creditsSku" },
-    { "key": "orderUrl", "type": "url", "label": "settings.orderUrl" },
-    { "key": "nameservers", "type": "textarea", "label": "settings.nameservers" },
-    { "key": "previewPort", "type": "number", "label": "settings.previewPort" },
-    { "key": "upstreamTimeoutSeconds", "type": "number", "label": "settings.upstreamTimeoutSeconds" }
+    {
+      "key": "sitesApiBaseUrl",
+      "type": "url",
+      "required": true,
+      "label": "settings.sitesApiBaseUrl"
+    },
+    {
+      "key": "sitesApiKey",
+      "type": "secret",
+      "required": true,
+      "label": "settings.sitesApiKey"
+    },
+    {
+      "key": "aiApiBaseUrl",
+      "type": "url",
+      "required": true,
+      "label": "settings.aiApiBaseUrl"
+    },
+    {
+      "key": "aiServiceKey",
+      "type": "secret",
+      "required": true,
+      "label": "settings.aiServiceKey"
+    },
+    {
+      "key": "ownerPrefix",
+      "type": "text",
+      "required": true,
+      "label": "settings.ownerPrefix"
+    },
+    {
+      "key": "prodProductIds",
+      "type": "text",
+      "required": true,
+      "label": "settings.prodProductIds"
+    },
+    {
+      "key": "stageProductIds",
+      "type": "text",
+      "required": true,
+      "label": "settings.stageProductIds"
+    },
+    {
+      "key": "creditsProductIds",
+      "type": "text",
+      "label": "settings.creditsProductIds"
+    },
+    {
+      "key": "creditsSku",
+      "type": "text",
+      "label": "settings.creditsSku"
+    },
+    {
+      "key": "orderUrl",
+      "type": "url",
+      "label": "settings.orderUrl"
+    },
+    {
+      "key": "nameservers",
+      "type": "textarea",
+      "label": "settings.nameservers"
+    },
+    {
+      "key": "previewPort",
+      "type": "number",
+      "label": "settings.previewPort"
+    },
+    {
+      "key": "upstreamTimeoutSeconds",
+      "type": "number",
+      "label": "settings.upstreamTimeoutSeconds"
+    }
   ],
   "api": {
     "client": [
-      { "method": "get", "path": "/services/{serviceId}/site", "permission": "ViewProductsServices" },
-      { "method": "post", "path": "/services/{serviceId}/site", "permission": "PlaceNewOrders", "rateLimit": "strict" },
-      { "method": "get", "path": "/services/{serviceId}/site/versions", "permission": "ViewProductsServices" },
-      { "method": "post", "path": "/services/{serviceId}/site/publish", "permission": "PlaceNewOrders", "rateLimit": "strict" },
-      { "method": "get", "path": "/services/{serviceId}/site/credits", "permission": "ViewProductsServices" },
-      { "method": "post", "path": "/services/{serviceId}/site/chat", "permission": "PlaceNewOrders", "streaming": true, "rateLimit": "heavy" },
-      { "method": "get", "path": "/services/{serviceId}/site/chat", "permission": "ViewProductsServices" },
-      { "method": "post", "path": "/services/{serviceId}/site/chat/reset", "permission": "PlaceNewOrders" },
-      { "method": "get", "path": "/credits", "permission": "ViewProductsServices" }
+      {
+        "method": "get",
+        "path": "/services/{serviceId}/site",
+        "permission": "ViewProductsServices"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/site",
+        "permission": "PlaceNewOrders",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "get",
+        "path": "/services/{serviceId}/site/versions",
+        "permission": "ViewProductsServices"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/site/publish",
+        "permission": "PlaceNewOrders",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "get",
+        "path": "/services/{serviceId}/site/credits",
+        "permission": "ViewProductsServices"
+      },
+      {
+        "method": "get",
+        "path": "/services/{serviceId}/site/state",
+        "permission": "ViewProductsServices"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/site/undo",
+        "permission": "PlaceNewOrders",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/site/chat",
+        "permission": "PlaceNewOrders",
+        "streaming": true,
+        "rateLimit": "heavy"
+      },
+      {
+        "method": "get",
+        "path": "/services/{serviceId}/site/chat",
+        "permission": "ViewProductsServices"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/site/chat/reset",
+        "permission": "PlaceNewOrders"
+      },
+      {
+        "method": "get",
+        "path": "/credits",
+        "permission": "ViewProductsServices"
+      }
     ],
     "admin": [
-      { "method": "get", "path": "/overview" },
-      { "method": "get", "path": "/services/{serviceId}" }
+      {
+        "method": "get",
+        "path": "/overview"
+      },
+      {
+        "method": "get",
+        "path": "/services/{serviceId}"
+      }
     ]
   },
   "ui": {
+    "client": {
+      "pages": [
+        {
+          "id": "builder",
+          "path": "/services/{serviceId}/builder",
+          "title": "pages.builder",
+          "view": "views/builder.json",
+          "permission": "ViewProductsServices",
+          "layout": "workspace"
+        }
+      ]
+    },
     "admin": {
-      "menus": [ { "id": "overview", "page": "overview", "label": "nav.overview", "icon": "globe" } ],
-      "pages": [ { "id": "overview", "path": "/overview", "title": "pages.overview", "view": "views/admin-overview.json" } ]
+      "menus": [
+        {
+          "id": "overview",
+          "page": "overview",
+          "label": "nav.overview",
+          "icon": "globe"
+        }
+      ],
+      "pages": [
+        {
+          "id": "overview",
+          "path": "/overview",
+          "title": "pages.overview",
+          "view": "views/admin-overview.json"
+        }
+      ]
     },
     "slots": [
-      { "slot": "client.service.tabs", "id": "site", "title": "slots.site", "permission": "ViewProductsServices", "view": "views/service-site.json", "order": 10, "contextKeys": ["serviceId"] },
-      { "slot": "client.dashboard.cards", "id": "credits", "title": "slots.credits", "permission": "ViewProductsServices", "view": "views/dashboard-card.json", "order": 10 },
-      { "slot": "admin.service.panels", "id": "site", "title": "slots.adminSite", "view": "views/admin-service.json", "order": 10, "contextKeys": ["serviceId"] }
+      {
+        "slot": "client.service.tabs",
+        "id": "site",
+        "title": "slots.site",
+        "permission": "ViewProductsServices",
+        "view": "views/service-site.json",
+        "order": 10,
+        "contextKeys": [
+          "serviceId"
+        ]
+      },
+      {
+        "slot": "client.dashboard.cards",
+        "id": "credits",
+        "title": "slots.credits",
+        "permission": "ViewProductsServices",
+        "view": "views/dashboard-card.json",
+        "order": 10
+      },
+      {
+        "slot": "admin.service.panels",
+        "id": "site",
+        "title": "slots.adminSite",
+        "view": "views/admin-service.json",
+        "order": 10,
+        "contextKeys": [
+          "serviceId"
+        ]
+      }
     ]
   },
   "externalOrigins": []

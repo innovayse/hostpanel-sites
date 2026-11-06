@@ -20,4 +20,7 @@ internal static class AiFrameFields
 
     /// <summary>The owner's credits left after the turn, a JSON number.</summary>
     public const string RemainingCredits = "remainingCredits";
+
+    /// <summary>The credits the turn charged, a JSON number.</summary>
+    public const string ChargedCredits = "chargedCredits";
 }
