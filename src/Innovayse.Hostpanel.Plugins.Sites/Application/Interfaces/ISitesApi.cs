@@ -59,9 +59,10 @@ internal interface ISitesApi
 
     /// <summary>Puts the release that was live on stage before the current one back.</summary>
     /// <param name="siteId">Site.</param>
+    /// <param name="expectedVersion">The version the caller means to undo; another one live refuses the rollback.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The running deployment.</returns>
-    public Task<DeploymentInfo> RollbackStageAsync(Guid siteId, CancellationToken ct);
+    public Task<DeploymentInfo> RollbackStageAsync(Guid siteId, int expectedVersion, CancellationToken ct);
 
     /// <summary>The newest deployment of a target, or null before the first.</summary>
     /// <param name="siteId">Site.</param>

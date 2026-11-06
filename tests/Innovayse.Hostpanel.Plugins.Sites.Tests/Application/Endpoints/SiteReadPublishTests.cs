@@ -161,26 +161,45 @@ public sealed class SiteReadPublishTests
         versions[1].GetProperty("status").GetString().Should().Be("Built");
     }
 
-    /// <summary>Publish publishes the version live on stage.</summary>
+    /// <summary>Publish asks the service for exactly the version the caller saw.</summary>
     [Fact]
-    public async Task Publish_publishes_the_version_live_on_stage()
+    public async Task Publish_publishes_the_version_the_caller_saw()
     {
         var world = WithSite();
 
-        var reply = Calls.Json(await world.ClientAsync(Routes.SitePublish, new { }));
+        var reply = Calls.Json(await world.ClientAsync(Routes.SitePublish, new { expectedVersion = 3 }));
 
         reply.GetProperty("message").GetString().Should().Contain("3");
         world.Http.Requests.Last().PathAndQuery.Should().Be($"/api/v1/sites/{Calls.SiteId}/versions/3/publish");
     }
 
-    /// <summary>A stage release no version holds is refused, and nothing is published.</summary>
-    [Fact]
-    public async Task Publish_of_a_release_no_version_holds_is_a_sentence()
+    /// <summary>A button still showing a version stage moved past is refused in the service's own check, with the sentence and in the reader's language.</summary>
+    /// <param name="status">The upstream's status.</param>
+    /// <param name="code">The upstream's code.</param>
+    [Theory]
+    [InlineData(HttpStatusCode.Conflict, "PUBLISH_STAGE_NOT_VERIFIED_CONFLICT")]
+    [InlineData(HttpStatusCode.NotFound, "VERSION_NOT_FOUND")]
+    public async Task Publish_of_a_stale_version_is_refused(HttpStatusCode status, string code)
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.NotFound, "{\"type\":\"VERSION_NOT_FOUND\"}");
+        world.Http.On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/versions/", status, $"{{\"type\":\"{code}\"}}");
 
-        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain("stage");
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { expectedVersion = 2 }), HttpStatusCode.Conflict).Should().Contain("no longer");
+        world.Http.Requests.Last().PathAndQuery.Should().Be($"/api/v1/sites/{Calls.SiteId}/versions/2/publish");
+    }
+
+    /// <summary>A call naming no version, or not a whole number from 1 up, reaches no publish.</summary>
+    /// <param name="body">The body as JSON.</param>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"expectedVersion":0}""")]
+    [InlineData("""{"expectedVersion":"3"}""")]
+    [InlineData("""{"expectedVersion":3.5}""")]
+    public async Task Publish_naming_no_version_is_refused(string body)
+    {
+        var world = WithSite();
+
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish, JsonDocument.Parse(body).RootElement), HttpStatusCode.Conflict).Should().Contain("no longer");
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
     }
 
@@ -190,7 +209,7 @@ public sealed class SiteReadPublishTests
     {
         var world = WithSite(liveStage: null);
 
-        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain("stage");
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { expectedVersion = 3 }), HttpStatusCode.Conflict).Should().Contain("stage");
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
     }
 
@@ -206,7 +225,7 @@ public sealed class SiteReadPublishTests
         var world = WithSite();
         world.Http.On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/versions/", HttpStatusCode.Conflict, $"{{\"type\":\"{code}\"}}");
 
-        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain(word);
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { expectedVersion = 3 }), HttpStatusCode.Conflict).Should().Contain(word);
     }
 
     /// <summary>A suspended live service cannot publish but can read.</summary>
@@ -216,7 +235,7 @@ public sealed class SiteReadPublishTests
         var world = WithSite();
         world.Host.Services[0] = world.Host.Services[0] with { Status = PluginServiceStatus.Suspended };
 
-        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain("suspended");
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { expectedVersion = 3 }), HttpStatusCode.Conflict).Should().Contain("suspended");
         Calls.Json(await world.ClientAsync(Routes.SiteGet)).GetProperty("hasSite").GetBoolean().Should().BeTrue();
     }
 

@@ -92,7 +92,8 @@ internal sealed class BuilderRoutes
                 credits,
                 null,
                 new Dictionary<string, string>(StringComparer.Ordinal),
-                SiteStatuses.PublishNone));
+                SiteStatuses.PublishNone,
+                null));
         }
 
         // By release, never from a page of versions: a site past the newest page would show nothing live and offer no publish.
@@ -119,7 +120,8 @@ internal sealed class BuilderRoutes
             credits,
             canPublish ? Texts.Get(TextKeys.StatePublish, route.Language, stage!.Number) : null,
             PreviewNotes(stage, live, route.Language),
-            PublishState(await _sites.LatestDeploymentAsync(site.Id, SiteTarget.Stage, ct))));
+            PublishState(await _sites.LatestDeploymentAsync(site.Id, SiteTarget.Stage, ct)),
+            canPublish ? stage!.Number : null));
     }
 
     /// <summary>Puts the previous version back on the preview; the live site is not touched.</summary>
@@ -139,15 +141,24 @@ internal sealed class BuilderRoutes
             return problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound");
         }
 
+        // A call that names no version has seen none; undoing whatever is on the preview now could undo a change never shown.
+        if (route.ExpectedVersion() is not { } expected)
+        {
+            return route.Problem(HttpStatusCode.Conflict, TextKeys.UndoStale);
+        }
+
         try
         {
-            await _sites.RollbackStageAsync(site.Id, ct);
+            await _sites.RollbackStageAsync(site.Id, expected, ct);
         }
         catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.Conflict)
         {
-            return ex.Code == UpstreamCodes.DeploymentInProgress
-                ? route.Problem(HttpStatusCode.Conflict, "publish.inProgress")
-                : route.Problem(HttpStatusCode.Conflict, TextKeys.UndoNothing);
+            return ex.Code switch
+            {
+                UpstreamCodes.DeploymentInProgress => route.Problem(HttpStatusCode.Conflict, "publish.inProgress"),
+                UpstreamCodes.RollbackVersionMoved => route.Problem(HttpStatusCode.Conflict, TextKeys.UndoStale),
+                _ => route.Problem(HttpStatusCode.Conflict, TextKeys.UndoNothing),
+            };
         }
 
         _logger.LogInformation("The preview of the site of service {ServiceId} is going back a version.", route.ServiceId);

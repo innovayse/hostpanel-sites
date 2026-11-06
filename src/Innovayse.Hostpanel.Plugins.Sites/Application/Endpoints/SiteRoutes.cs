@@ -264,32 +264,36 @@ internal sealed partial class SiteRoutes
             return problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound");
         }
 
-        if (site.LiveStageRelease is null)
+        // A call that names no version has seen none; publishing whatever is on stage now could ship a version never shown.
+        if (route.ExpectedVersion() is not { } expected)
         {
-            return route.Problem(HttpStatusCode.Conflict, "publish.nothingOnStage");
+            return route.Problem(HttpStatusCode.Conflict, "publish.stale");
         }
 
-        if (await _sites.FindVersionByReleaseAsync(site.Id, site.LiveStageRelease, ct) is not { } live)
+        if (site.LiveStageRelease is null)
         {
             return route.Problem(HttpStatusCode.Conflict, "publish.nothingOnStage");
         }
 
         try
         {
-            await _sites.PublishAsync(site.Id, live.Number, ct);
+            // The number goes into the service's own publish check rather than being compared here: that check refuses a
+            // version no longer live on stage and publishes this number or nothing, so no moment is left between the two.
+            await _sites.PublishAsync(site.Id, expected, ct);
         }
-        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.Conflict)
+        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.Conflict || ex.Code == UpstreamCodes.VersionNotFound)
         {
             return ex.Code switch
             {
                 UpstreamCodes.DeploymentInProgress => route.Problem(HttpStatusCode.Conflict, "publish.inProgress"),
                 UpstreamCodes.PublishRuleRequired => route.Problem(HttpStatusCode.Conflict, "publish.needsApproval"),
+                UpstreamCodes.PublishStageNotVerified or UpstreamCodes.VersionNotFound => route.Problem(HttpStatusCode.Conflict, "publish.stale"),
                 _ => route.Problem(HttpStatusCode.Conflict, "publish.notReady"),
             };
         }
 
-        _logger.LogInformation("Version {Number} of the site of service {ServiceId} is being published.", live.Number, route.ServiceId);
-        return RouteContext.Ok(new MessageView(Texts.Get("publish.started", route.Language, live.Number)));
+        _logger.LogInformation("Version {Number} of the site of service {ServiceId} is being published.", expected, route.ServiceId);
+        return RouteContext.Ok(new MessageView(Texts.Get("publish.started", route.Language, expected)));
     }
 
     /// <summary>The caller's AI credits.</summary>

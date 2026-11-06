@@ -116,10 +116,25 @@ public sealed class BuilderRoutesTests
         var world = World();
         world.Http.On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/stage/rollback", HttpStatusCode.Created, $$"""{"id":"{{Guid.NewGuid()}}","versionNumber":2,"status":"Running"}""");
 
-        var reply = Calls.Json(await world.ClientAsync(Routes.SiteUndo));
+        var reply = Calls.Json(await world.ClientAsync(Routes.SiteUndo, new { expectedVersion = 3 }));
 
         reply.GetProperty("message").GetString().Should().Contain("previous version");
         world.Http.Requests.Should().NotContain(request => request.Url.AbsolutePath.EndsWith("/prod/rollback", StringComparison.Ordinal));
+        JsonDocument.Parse(world.Http.Requests.Last().Body).RootElement.GetProperty("expectedVersion").GetInt32().Should().Be(3);
+    }
+
+    /// <summary>A preview that moved past the change is a sentence, and an undo naming no version reaches no rollback.</summary>
+    [Fact]
+    public async Task Undo_of_a_stale_version_is_refused()
+    {
+        var world = World();
+        world.Http.On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/stage/rollback", HttpStatusCode.Conflict, """{"type":"ROLLBACK_VERSION_MOVED_CONFLICT"}""");
+
+        Calls.Problem(await world.ClientAsync(Routes.SiteUndo, new { expectedVersion = 2 }), HttpStatusCode.Conflict).Should().Contain("moved on");
+        var posts = world.Http.Requests.Count(request => request.Method == HttpMethod.Post);
+
+        Calls.Problem(await world.ClientAsync(Routes.SiteUndo, new { }), HttpStatusCode.Conflict).Should().Contain("moved on");
+        world.Http.Requests.Count(request => request.Method == HttpMethod.Post).Should().Be(posts);
     }
 
     /// <summary>Nothing to go back to is a sentence, not a fault.</summary>
@@ -129,6 +144,6 @@ public sealed class BuilderRoutesTests
         var world = World();
         world.Http.On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/stage/rollback", HttpStatusCode.Conflict, """{"code":"NOTHING_TO_ROLL_BACK"}""");
 
-        Calls.Problem(await world.ClientAsync(Routes.SiteUndo), HttpStatusCode.Conflict).Should().Contain("no earlier version");
+        Calls.Problem(await world.ClientAsync(Routes.SiteUndo, new { expectedVersion = 3 }), HttpStatusCode.Conflict).Should().Contain("no earlier version");
     }
 }

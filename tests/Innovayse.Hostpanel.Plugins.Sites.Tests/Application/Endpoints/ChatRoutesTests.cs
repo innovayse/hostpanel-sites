@@ -120,6 +120,8 @@ public sealed class ChatRoutesTests
         card.GetProperty("text").GetString().Should().Be("m Your live site still shows version 2.");
         card.GetProperty("actions").EnumerateArray().Select(a => a.GetProperty("route").GetProperty("path").GetString())
             .Should().Equal(RouteTemplates.SitePublish, RouteTemplates.SiteUndo);
+        card.GetProperty("actions")[0].GetProperty("label").GetString().Should().Be("Publish version 4");
+        card.GetProperty("actions").EnumerateArray().Select(a => a.GetProperty("body").GetProperty("expectedVersion").GetInt32()).Should().Equal(4, 4);
     }
 
     /// <summary>What a turn charged comes from its usage report, and the check summary from the version's report.</summary>
