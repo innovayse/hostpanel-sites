@@ -26,9 +26,6 @@ internal sealed class BuilderRoutes
     /// <summary>The names innovayse-sites gives a deployment that put its release live.</summary>
     private const string DeploymentSucceeded = "Succeeded";
 
-    /// <summary>How many versions are read to name the live one and the one on the preview.</summary>
-    private const int VersionsRead = 100;
-
     /// <summary>The id of the preview block's stage source in <c>views/builder.json</c>.</summary>
     private const string PreviewSourceStage = "preview";
 
@@ -98,9 +95,9 @@ internal sealed class BuilderRoutes
                 SiteStatuses.PublishNone));
         }
 
-        var versions = (await _sites.ListVersionsAsync(site.Id, 1, VersionsRead, ct)).Items;
-        var live = versions.FirstOrDefault(version => version.ReleaseId is not null && version.ReleaseId == site.LiveProdRelease);
-        var stage = versions.FirstOrDefault(version => version.ReleaseId is not null && version.ReleaseId == site.LiveStageRelease);
+        // By release, never from a page of versions: a site past the newest page would show nothing live and offer no publish.
+        var live = await VersionOfAsync(site.Id, site.LiveProdRelease, ct);
+        var stage = site.LiveStageRelease == site.LiveProdRelease ? live : await VersionOfAsync(site.Id, site.LiveStageRelease, ct);
         var canPublish = stage is not null && stage.ReleaseId != site.LiveProdRelease;
         var latest = await _sites.LatestDeploymentAsync(site.Id, SiteTarget.Prod, ct);
         var liveText = live is null ? Texts.Get(TextKeys.StateNoLive, route.Language) : Texts.Get(TextKeys.StateLive, route.Language, live.Number);
@@ -188,6 +185,14 @@ internal sealed class BuilderRoutes
         DeploymentSucceeded => SiteStatuses.PublishDone,
         _ => SiteStatuses.PublishFailed,
     };
+
+    /// <summary>The version behind a release.</summary>
+    /// <param name="siteId">The site.</param>
+    /// <param name="releaseId">The release, or null when nothing is live there.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The version, or null.</returns>
+    private async Task<VersionInfo?> VersionOfAsync(Guid siteId, string? releaseId, CancellationToken ct) =>
+        releaseId is null ? null : await _sites.FindVersionByReleaseAsync(siteId, releaseId, ct);
 
     /// <summary>The credits part of the top line; left out when the AI does not answer, so the rest of the line still shows.</summary>
     /// <param name="route">The route context.</param>

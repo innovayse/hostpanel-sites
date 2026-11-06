@@ -6,6 +6,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The builder's live and preview versions and Publish find a version by its release instead of among the newest 100, so an older live version is still named and can still be published. Needs the `versions/by-release` route of innovayse-sites: deploy that first.
+
 ### Changed
 
 - The client UI is a builder workspace (`views/builder.json`, a `workspace` page): chat, versions and domain beside a sandboxed preview of the stage and live site; the create form shows only while no site exists; publish shows its result without a reload. The service tab opens it. Built on `Hostpanel.Sdk` 3.2.0.
