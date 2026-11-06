@@ -64,6 +64,15 @@
           },
           "confirm": "actions.publishConfirm",
           "style": "primary",
+          "bodySource": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "fields": {
+              "expectedVersion": "publishVersion"
+            }
+          },
           "visibleWhen": {
             "route": {
               "method": "get",

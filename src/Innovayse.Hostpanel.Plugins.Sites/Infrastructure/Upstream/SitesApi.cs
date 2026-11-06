@@ -146,11 +146,12 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
 
     /// <summary>Puts the release that was live on stage before the current one back.</summary>
     /// <param name="siteId">The site's id in innovayse-sites.</param>
+    /// <param name="expectedVersion">The version the caller means to undo.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The running deployment.</returns>
-    /// <exception cref="UpstreamException">innovayse-sites refused (409 with nothing to go back to), failed or timed out.</exception>
-    public Task<DeploymentInfo> RollbackStageAsync(Guid siteId, CancellationToken ct) =>
-        SendForAsync<DeploymentInfo>(HttpMethod.Post, $"{SitePath(siteId)}/stage/rollback", null, ct);
+    /// <exception cref="UpstreamException">innovayse-sites refused (409 with nothing to go back to or another version live), failed or timed out.</exception>
+    public Task<DeploymentInfo> RollbackStageAsync(Guid siteId, int expectedVersion, CancellationToken ct) =>
+        SendForAsync<DeploymentInfo>(HttpMethod.Post, $"{SitePath(siteId)}/stage/rollback", new RollbackBody(expectedVersion), ct);
 
     /// <summary>The newest deployment of a target.</summary>
     /// <param name="siteId">The site's id in innovayse-sites.</param>

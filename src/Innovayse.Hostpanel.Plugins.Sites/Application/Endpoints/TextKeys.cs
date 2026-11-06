@@ -124,6 +124,9 @@ internal static class TextKeys
     /// <summary>The sentence <c>undo.nothing</c>.</summary>
     public const string UndoNothing = "undo.nothing";
 
+    /// <summary>The sentence <c>undo.stale</c>.</summary>
+    public const string UndoStale = "undo.stale";
+
     /// <summary>The sentence <c>undo.started</c>.</summary>
     public const string UndoStarted = "undo.started";
 
@@ -168,9 +171,6 @@ internal static class TextKeys
 
     /// <summary>The sentence <c>result.unknownText</c>.</summary>
     public const string ResultUnknownText = "result.unknownText";
-
-    /// <summary>The sentence <c>result.publish</c>.</summary>
-    public const string ResultPublish = "result.publish";
 
     /// <summary>The sentence <c>result.publishConfirm</c>.</summary>
     public const string ResultPublishConfirm = "result.publishConfirm";

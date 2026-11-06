@@ -8,9 +8,11 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="Confirm">The question asked first, or null.</param>
 /// <param name="Resend">True when it sends the last message again; left out otherwise.</param>
 /// <param name="Until">When the work it starts has ended, or null; left out then.</param>
+/// <param name="Body">What the call sends, or null; left out then.</param>
 internal sealed record ChatResultActionView(
     string Label,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ChatRouteView? Route,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Confirm,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Resend,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ChatUntilView? Until = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ChatUntilView? Until = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ChatActionBodyView? Body = null);

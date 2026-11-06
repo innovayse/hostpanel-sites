@@ -83,6 +83,8 @@ public sealed class SitesApiTests
         var versions = await api.ListVersionsAsync(SiteId, 2, 10, CancellationToken.None);
         await api.SetTargetAsync(SiteId, SiteTarget.Stage, new TargetBody("h", 22, "u", "d.example.test", "KEY"), CancellationToken.None);
         (await api.PublishAsync(SiteId, 3, CancellationToken.None)).VersionNumber.Should().Be(3);
+        http.On(HttpMethod.Post, $"/api/v1/sites/{SiteId}/stage/rollback", HttpStatusCode.Created, "{\"id\":\"9b2f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d\",\"versionNumber\":2,\"status\":\"Running\"}");
+        await api.RollbackStageAsync(SiteId, 3, CancellationToken.None);
 
         versions.Items.Single().ReleaseId.Should().Be("r3");
         versions.TotalCount.Should().Be(11);
@@ -91,7 +93,9 @@ public sealed class SitesApiTests
             $"GET /api/v1/sites/{SiteId}",
             $"GET /api/v1/sites/{SiteId}/versions?pageNumber=2&pageSize=10",
             $"PUT /api/v1/sites/{SiteId}/targets/stage",
-            $"POST /api/v1/sites/{SiteId}/versions/3/publish");
+            $"POST /api/v1/sites/{SiteId}/versions/3/publish",
+            $"POST /api/v1/sites/{SiteId}/stage/rollback");
+        JsonDocument.Parse(http.Requests[5].Body).RootElement.GetProperty("expectedVersion").GetInt32().Should().Be(3);
         JsonDocument.Parse(http.Requests[3].Body).RootElement.GetProperty("privateKey").GetString().Should().Be("KEY");
     }
 

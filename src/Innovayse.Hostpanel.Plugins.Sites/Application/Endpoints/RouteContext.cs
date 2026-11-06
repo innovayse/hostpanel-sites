@@ -19,6 +19,9 @@ internal sealed class RouteContext
     /// <summary>The largest body a route reads; the host allows more, the plugin needs far less.</summary>
     public const int MaxBodyBytes = 64 * 1024;
 
+    /// <summary>The body member naming the version an action's caller saw.</summary>
+    private const string ExpectedVersionMember = "expectedVersion";
+
     /// <summary>Initializes a new instance of the <see cref="RouteContext"/> class.</summary>
     /// <param name="call">The call.</param>
     /// <param name="serviceId">The verified service.</param>
@@ -130,6 +133,17 @@ internal sealed class RouteContext
     /// <param name="value">The value.</param>
     /// <returns>The reply.</returns>
     public static PluginReply Ok(object value) => PluginReply.Json(value);
+
+    /// <summary>The version the page showed when the caller clicked, which an action sends back to say what it saw.</summary>
+    /// <returns>The number, or null when the body names no whole number from 1 up.</returns>
+    public int? ExpectedVersion() =>
+        Body() is { } body
+        && body.TryGetProperty(ExpectedVersionMember, out var member)
+        && member.ValueKind == JsonValueKind.Number
+        && member.TryGetInt32(out var number)
+        && number >= 1
+            ? number
+            : null;
 
     /// <summary>Reads the body as a JSON object, refusing one over 64 KB, not sent as JSON, not JSON, or not an object.</summary>
     /// <returns>The object, or null when it is refused.</returns>

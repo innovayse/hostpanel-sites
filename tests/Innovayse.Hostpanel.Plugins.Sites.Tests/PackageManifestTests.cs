@@ -647,6 +647,10 @@ public sealed partial class PackageManifestTests
             && Reads(RouteOf(block.GetProperty("route")), Routes.SitePublish));
 
         publish.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("canPublish");
+        var body = publish.GetProperty("bodySource");
+        Reads(RouteOf(body.GetProperty("route")), Routes.SiteState).Should().BeTrue();
+        Reads(RouteOf(publish.GetProperty("labelSource").GetProperty("route")), Routes.SiteState).Should().BeTrue();
+        body.GetProperty("fields").GetProperty("expectedVersion").GetString().Should().Be("publishVersion");
         var followUp = publish.GetProperty("followUp");
         followUp.GetProperty("until").GetProperty("field").GetString().Should().Be("publishState");
         StringsOf(followUp, "refresh").Should().Contain(["liveState", "publishFailed", "sitePreview"]).And.Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));

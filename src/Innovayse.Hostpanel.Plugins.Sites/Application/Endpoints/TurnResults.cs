@@ -103,8 +103,8 @@ internal sealed class TurnResults
             : Texts.Get(TextKeys.ResultStillLive, language, live.Number);
         IReadOnlyList<ChatResultActionView> actions =
         [
-            new(Texts.Get(TextKeys.ResultPublish, language), new ChatRouteView("post", RouteTemplates.SitePublish), Texts.Get(TextKeys.ResultPublishConfirm, language), null, Ended("publishState")),
-            new(Texts.Get(TextKeys.ResultUndo, language), new ChatRouteView("post", RouteTemplates.SiteUndo), Texts.Get(TextKeys.ResultUndoConfirm, language), null, Ended("previewState")),
+            new(Texts.Get(TextKeys.StatePublish, language, newest.Number), new ChatRouteView("post", RouteTemplates.SitePublish), Texts.Get(TextKeys.ResultPublishConfirm, language), null, Ended("publishState"), new ChatActionBodyView(newest.Number)),
+            new(Texts.Get(TextKeys.ResultUndo, language), new ChatRouteView("post", RouteTemplates.SiteUndo), Texts.Get(TextKeys.ResultUndoConfirm, language), null, Ended("previewState"), new ChatActionBodyView(newest.Number)),
         ];
         return new TurnOutcome(
             new ChatResultView(

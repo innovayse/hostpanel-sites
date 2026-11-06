@@ -8,6 +8,7 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Fixed
 
+- Publish and undo send the version the customer saw and are refused, with a sentence and a refreshed page, once the preview has moved; a result card's Publish names its version. Needs a host with `bodySource` on action blocks (hostpanel #940) and, for undo, `expectedVersion` on the stage rollback of innovayse-sites: deploy both first.
 - The builder's live and preview versions and Publish find a version by its release instead of among the newest 100, so an older live version is still named and can still be published. Needs the `versions/by-release` route of innovayse-sites: deploy that first.
 
 ### Changed
