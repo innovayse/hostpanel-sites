@@ -7,6 +7,13 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints;
 /// <summary>The top line of the builder and the undo of a change.</summary>
 public sealed class BuilderRoutesTests
 {
+    /// <summary>One version as innovayse-sites answers it.</summary>
+    /// <param name="number">Its number.</param>
+    /// <param name="release">Its release.</param>
+    /// <returns>The JSON.</returns>
+    private static string Version(int number, string release) =>
+        $$"""{"number":{{number}},"status":"Built","releaseId":"{{release}}","createdAt":"2026-11-01T00:00:00Z"}""";
+
     /// <summary>A client world with a ready site, version 3 on stage and version 2 live.</summary>
     /// <param name="deployment">The status of the newest prod deployment, or null for none.</param>
     /// <returns>The world.</returns>
@@ -15,9 +22,8 @@ public sealed class BuilderRoutesTests
         var world = new Calls();
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r2\"", StringComparison.Ordinal));
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions", HttpStatusCode.OK, """
-            {"items":[{"number":3,"status":"Built","releaseId":"r3","createdAt":"2026-11-01T00:00:00Z"},{"number":2,"status":"Built","releaseId":"r2","createdAt":"2026-10-01T00:00:00Z"}],"totalCount":2,"pageNumber":1,"pageSize":100}
-            """);
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.OK, Version(3, "r3"));
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r2", HttpStatusCode.OK, Version(2, "r2"));
         var items = deployment is null ? string.Empty : $$"""{"id":"{{Guid.NewGuid()}}","versionNumber":2,"status":"{{deployment}}"}""";
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/deployments", HttpStatusCode.OK, $$"""{"items":[{{items}}],"totalCount":0,"pageNumber":1,"pageSize":1}""");
         world.Http.On(HttpMethod.Get, "/internal/sites/credits", HttpStatusCode.OK, """{"available":1240.5,"paused":false}""");
@@ -37,6 +43,30 @@ public sealed class BuilderRoutesTests
         state.GetProperty("publishLabel").GetString().Should().Be("Publish version 3");
         state.GetProperty("previewNotes").GetProperty("preview").GetString().Should().Be("Version 3, not live yet");
         state.GetProperty("previewNotes").GetProperty("live").GetString().Should().Be("Live, version 2");
+    }
+
+    /// <summary>A version older than any page of the list is still named, and no page of versions is read for it.</summary>
+    [Fact]
+    public async Task The_state_names_a_live_version_past_the_newest_hundred()
+    {
+        var world = World();
+
+        var state = Calls.Json(await world.ClientAsync(Routes.SiteState));
+
+        state.GetProperty("liveText").GetString().Should().Be("Live: version 2");
+        world.Http.Requests.Should().NotContain(request => request.PathAndQuery.Contains("/versions?", StringComparison.Ordinal));
+    }
+
+    /// <summary>A release no version holds shows as nothing live, not a failure.</summary>
+    [Fact]
+    public async Task The_state_reads_an_unknown_release_as_no_version()
+    {
+        var world = World();
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.NotFound, "{\"type\":\"VERSION_NOT_FOUND\"}");
+
+        var state = Calls.Json(await world.ClientAsync(Routes.SiteState));
+
+        state.GetProperty("canPublish").GetBoolean().Should().BeFalse();
     }
 
     /// <summary>The line names the site, the live version and the ready one, and publish is offered.</summary>

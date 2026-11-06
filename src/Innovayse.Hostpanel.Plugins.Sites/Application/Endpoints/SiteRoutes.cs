@@ -269,8 +269,7 @@ internal sealed partial class SiteRoutes
             return route.Problem(HttpStatusCode.Conflict, "publish.nothingOnStage");
         }
 
-        var versions = await _sites.ListVersionsAsync(site.Id, 1, 100, ct);
-        if (versions.Items.FirstOrDefault(version => version.ReleaseId == site.LiveStageRelease) is not { } live)
+        if (await _sites.FindVersionByReleaseAsync(site.Id, site.LiveStageRelease, ct) is not { } live)
         {
             return route.Problem(HttpStatusCode.Conflict, "publish.nothingOnStage");
         }

@@ -34,6 +34,7 @@ public sealed class SiteReadPublishTests
         world.Http
             .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(liveStage, owner))
             .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions", HttpStatusCode.OK, Versions)
+            .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.OK, "{\"number\":3,\"status\":\"Built\",\"releaseId\":\"r3\",\"createdAt\":\"2026-10-31T10:00:00Z\"}")
             .On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/versions/", HttpStatusCode.Created, "{\"id\":\"9b2f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d\",\"versionNumber\":3,\"status\":\"Running\"}")
             .On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, "{\"balance\":720.6,\"held\":0,\"available\":720.6,\"paused\":false}");
         return world;
@@ -170,6 +171,17 @@ public sealed class SiteReadPublishTests
 
         reply.GetProperty("message").GetString().Should().Contain("3");
         world.Http.Requests.Last().PathAndQuery.Should().Be($"/api/v1/sites/{Calls.SiteId}/versions/3/publish");
+    }
+
+    /// <summary>A stage release no version holds is refused, and nothing is published.</summary>
+    [Fact]
+    public async Task Publish_of_a_release_no_version_holds_is_a_sentence()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.NotFound, "{\"type\":\"VERSION_NOT_FOUND\"}");
+
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { }), HttpStatusCode.Conflict).Should().Contain("stage");
+        world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
     }
 
     /// <summary>Publish without anything on stage is a sentence.</summary>

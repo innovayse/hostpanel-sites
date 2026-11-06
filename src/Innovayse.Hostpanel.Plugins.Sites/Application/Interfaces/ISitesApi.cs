@@ -50,6 +50,13 @@ internal interface ISitesApi
     /// <returns>The page.</returns>
     public Task<Page<VersionInfo>> ListVersionsAsync(Guid siteId, int pageNumber, int pageSize, CancellationToken ct);
 
+    /// <summary>The version that produced a release, however old it is.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="releaseId">The release.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The version, or null when no version of the site holds that release.</returns>
+    public Task<VersionInfo?> FindVersionByReleaseAsync(Guid siteId, string releaseId, CancellationToken ct);
+
     /// <summary>Puts the release that was live on stage before the current one back.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="ct">Cancellation token.</param>

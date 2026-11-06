@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
@@ -111,6 +112,24 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
             CultureInfo.InvariantCulture,
             $"{SitePath(siteId)}/versions?pageNumber={pageNumber}&pageSize={pageSize}");
         return SendForAsync<Page<VersionInfo>>(HttpMethod.Get, path, null, ct);
+    }
+
+    /// <summary>The version that produced a release, however old it is.</summary>
+    /// <param name="siteId">The site's id in innovayse-sites.</param>
+    /// <param name="releaseId">The release.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The version, or null when no version of the site holds that release.</returns>
+    public async Task<VersionInfo?> FindVersionByReleaseAsync(Guid siteId, string releaseId, CancellationToken ct)
+    {
+        try
+        {
+            return await SendForAsync<VersionInfo>(
+                HttpMethod.Get, $"{SitePath(siteId)}/versions/by-release/{Uri.EscapeDataString(releaseId)}", null, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
+        {
+            return null;
+        }
     }
 
     /// <summary>Publishes a version to prod.</summary>
