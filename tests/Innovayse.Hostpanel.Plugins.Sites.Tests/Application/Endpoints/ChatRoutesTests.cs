@@ -169,6 +169,60 @@ public sealed class ChatRoutesTests
         conditions.Select(c => c.GetProperty("equalsAny").EnumerateArray().Select(v => v.GetInt32()).ToList()).Should().AllSatisfy(values => values.Should().Equal(4));
     }
 
+    /// <summary>
+    /// The card hands the chat block the whole of each action's <c>until</c> as the block reads it: the state route, the
+    /// field of that action's deployment, and the words that mean the deployment ended.
+    /// </summary>
+    [Fact]
+    public async Task A_cards_until_is_the_state_route_a_field_and_the_words_that_end_the_deployment()
+    {
+        var world = WithNewVersion("Built", "r4", "r4", "null", "Done.");
+
+        var card = (await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "x" }))).Last().Json();
+
+        var untils = card.GetProperty("actions").EnumerateArray().Select(a => a.GetProperty("until")).ToList();
+        untils.Should().HaveCount(2);
+        untils.Select(u => u.GetProperty("route").GetProperty("method").GetString()).Should().OnlyContain(method => method == "get");
+        untils.Select(u => u.GetProperty("route").GetProperty("path").GetString()).Should().OnlyContain(path => path == RouteTemplates.SiteState);
+        untils.Select(u => u.GetProperty("field").GetString()).Should().Equal(BuilderStateFields.PublishState, BuilderStateFields.PreviewState);
+        untils.Select(u => u.GetProperty("equalsAny").EnumerateArray().Select(v => v.GetString()).ToList())
+            .Should().AllSatisfy(values => values.Should().Equal("done", "failed"));
+    }
+
+    /// <summary>
+    /// The card is drawn only once the preview holds its version, so the state the page reads when it draws the card
+    /// already names that version and Publish is not hidden at draw time: the ready card is built from the site read after
+    /// the turn, and only when the version's release is the one live on the preview.
+    /// </summary>
+    [Fact]
+    public async Task A_ready_card_is_drawn_only_once_the_state_names_its_version()
+    {
+        var world = WithNewVersion("Built", "r4", "r4", "null", "Done.");
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r4", HttpStatusCode.OK, """{"number":4,"status":"Built","releaseId":"r4","createdAt":"2026-11-01T00:00:00Z"}""");
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r2", HttpStatusCode.OK, """{"number":2,"status":"Built","releaseId":"r2","createdAt":"2026-10-01T00:00:00Z"}""");
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/deployments", HttpStatusCode.OK, """{"items":[],"totalCount":0,"pageNumber":1,"pageSize":1}""");
+        world.Http.On(HttpMethod.Get, "/internal/sites/credits", HttpStatusCode.OK, """{"available":10,"paused":false}""");
+
+        var card = (await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "x" }))).Last().Json();
+        var state = Calls.Json(await world.ClientAsync(Routes.SiteState));
+
+        var offered = card.GetProperty("actions").EnumerateArray().Select(a => a.GetProperty("body").GetProperty("expectedVersion").GetInt32()).Distinct().Single();
+        state.GetProperty(BuilderStateFields.PublishVersion).GetInt32().Should().Be(offered);
+        state.GetProperty(BuilderStateFields.PreviewVersion).GetInt32().Should().Be(offered);
+    }
+
+    /// <summary>A version whose release has not reached the preview gets a card with no button, never a Publish the state would hide.</summary>
+    [Fact]
+    public async Task A_version_still_on_its_way_to_the_preview_is_drawn_with_no_buttons()
+    {
+        var world = WithNewVersion("Built", "r4", "r3", "null", "Done.");
+
+        var card = (await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "x" }))).Last().Json();
+
+        card.GetProperty("tone").GetString().Should().Be("warning");
+        card.GetProperty("actions").GetArrayLength().Should().Be(0);
+    }
+
     /// <summary>A failed card's Try again is not about a version, so it stays on offer.</summary>
     [Fact]
     public async Task A_failed_cards_retry_has_no_condition()
