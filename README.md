@@ -32,7 +32,7 @@ stays generic; everything specific to Innovayse lives here.
 | `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}` | Dashboard card, admin overview (keys only as "configured"; its connection line is the status check in the admin's language), admin service panel. |
 | Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. |
 
-The client area also gets a full-width builder page, `/services/{serviceId}/builder` (`ui.client.pages`, layout `workspace`, permission `ViewProductsServices`), drawn from `package/views/builder.json`: a header with the state badges and Publish, then a split of the chat and preview, versions and domain tabs. Block ids in a view must be unique; the views are checked for repeats.
+The client area also gets a full-width builder page, `/services/{serviceId}/builder` (`ui.client.pages`, layout `workspace`, permission `ViewProductsServices`), drawn from `package/views/builder.json`: a header with the state badges and Publish, then a split of the chat and preview, versions and domain tabs.
 
 Routes are declared in `plugin.json` under `api.client` and `api.admin` (the SDK endpoint contract), and the manifest
 declares the `endpoints` capability, without which the host serves a Fulfilment plugin no routes and no UI. The host
