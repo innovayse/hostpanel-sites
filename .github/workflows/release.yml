@@ -19,6 +19,18 @@ name: Release
 #     non-SHA value before it checks anything out, so a release never signs with a tool nobody pinned.
 #   - A tag protection rule for v* so only maintainers can push a release tag.
 #
+# Marketplace publishing (the last step of the sign job, after the GitHub release):
+#   - Environment secret HOSTPANEL_PLUGINS_API_KEY: an upload-only organization API key (hpk_...) of the official
+#     publisher, made in the marketplace publisher dashboard. Keep it in the "release" environment, not a repository
+#     secret, so only the approved, tag-triggered sign job can read it.
+#   - Repository variable HOSTPANEL_PLUGINS_API_URL: the https origin of the marketplace API, no trailing path.
+#   - Both must be set: the sign job refuses to start when either is missing or malformed, before anything is
+#     signed or released, and never skips publishing. The plugin id innovayse-sites must already be reserved under
+#     the official publisher with pricing Private; the workflow cannot change pricing, so a Free listing would be a
+#     marketplace-side mistake. The key is read from the environment only and is never printed.
+#   - HTTP 201 and 409 VERSION_ALREADY_PUBLISHED pass. A version that lands in the review queue is reported as a
+#     warning and in the job summary: it is stored but not offered until a marketplace administrator publishes it.
+#
 # The version comes from the tag; package/plugin.json keeps the placeholder 0.0.0 that scripts/package.sh replaces.
 # A tag is signed only when its commit is an ancestor of origin/main.
 #
@@ -131,6 +143,23 @@ jobs:
             exit 1
           fi
 
+      - name: Refuse a missing marketplace configuration
+        # Checked before anything is signed or released: a release that exists on GitHub but could not be published
+        # would burn its version number on one side only, and a missing secret must never mean a silent skip.
+        env:
+          HOSTPANEL_PLUGINS_API_KEY: ${{ secrets.HOSTPANEL_PLUGINS_API_KEY }}
+          HOSTPANEL_PLUGINS_API_URL: ${{ vars.HOSTPANEL_PLUGINS_API_URL }}
+        run: |
+          set -eu
+          if [ -z "$HOSTPANEL_PLUGINS_API_KEY" ]; then
+            echo "::error::Set the HOSTPANEL_PLUGINS_API_KEY secret in the release environment (an upload-only marketplace publisher key)."
+            exit 1
+          fi
+          if ! printf '%s' "$HOSTPANEL_PLUGINS_API_URL" | grep -Eq '^https://[^/[:space:]]+$'; then
+            echo "::error::Set the HOSTPANEL_PLUGINS_API_URL repository variable to the https origin of the marketplace API, without a path."
+            exit 1
+          fi
+
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
@@ -208,3 +237,49 @@ jobs:
           cat release-notes.txt >> "$GITHUB_STEP_SUMMARY"
           gh release create "$TAG" "release/$ARCHIVE" "release/$ARCHIVE.sha256" \
             --repo "$GITHUB_REPOSITORY" --title "Innovayse Sites plugin $VERSION" --notes-file release-notes.txt
+
+      - name: Upload to the plugin marketplace
+        # After the GitHub release, so a failed upload never loses the release. The call is safe to re-run: the
+        # marketplace answers 409 VERSION_ALREADY_PUBLISHED for a version it already holds.
+        env:
+          HOSTPANEL_PLUGINS_API_KEY: ${{ secrets.HOSTPANEL_PLUGINS_API_KEY }}
+          HOSTPANEL_PLUGINS_API_URL: ${{ vars.HOSTPANEL_PLUGINS_API_URL }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$HOSTPANEL_PLUGINS_API_KEY" ] || [ -z "$HOSTPANEL_PLUGINS_API_URL" ]; then
+            echo "::error::The marketplace key or API URL is not set; the package was not published."
+            exit 1
+          fi
+          body="$(mktemp)"
+          # The key goes to curl through a config on stdin, so it never appears in a process list or a trace.
+          status="$(printf 'header = "Authorization: Bearer %s"\n' "$HOSTPANEL_PLUGINS_API_KEY" |
+            curl --silent --show-error --config - --output "$body" --write-out '%{http_code}' \
+              --max-time 300 --retry 2 --retry-connrefused \
+              --request POST \
+              --header 'Accept: application/json' \
+              --form "file=@release/${ARCHIVE};type=application/zip" \
+              "${HOSTPANEL_PLUGINS_API_URL}/v1/plugins/${PLUGIN_ID}/versions")"
+          if [ "$status" = "201" ]; then
+            result="$(jq -r '.status // empty' "$body")"
+            case "$result" in
+              Published)
+                echo "Published ${PLUGIN_ID} ${VERSION} to the marketplace." | tee -a "$GITHUB_STEP_SUMMARY"
+                ;;
+              InReview)
+                msg="${PLUGIN_ID} ${VERSION} was stored but is in the marketplace review queue. It is not offered until an administrator publishes it."
+                echo "::warning::${msg}"
+                echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+                ;;
+              *)
+                echo "::error::The marketplace accepted the upload but answered an unknown version status."
+                exit 1
+                ;;
+            esac
+          elif [ "$status" = "409" ] && jq -e '.type == "VERSION_ALREADY_PUBLISHED"' "$body" > /dev/null 2>&1; then
+            echo "::notice::${PLUGIN_ID} ${VERSION} is already published to the marketplace, nothing to do."
+          else
+            echo "::error::The marketplace refused the upload with HTTP ${status}."
+            jq -r '[.type, .detail] | map(select(. != null)) | join(": ")' "$body" 2>/dev/null || true
+            exit 1
+          fi
