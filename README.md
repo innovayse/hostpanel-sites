@@ -24,10 +24,15 @@ stays generic; everything specific to Innovayse lives here.
 | Renewal lapsed | Pauses the owner's AI until a newer payment resumes it. |
 | `POST /services/{serviceId}/site` | Binds the live hosting service and a free stage hosting service to a new site; the host issues an SSH deploy key on each account and the plugin hands it straight to innovayse-sites. |
 | `GET /services/{serviceId}/site`, `…/site/versions` (`?page=`), `…/site/credits` | The site (no host, user, key, site id or owner), its versions, the client's credits. |
-| `POST /services/{serviceId}/site/publish` | Publishes the version live on stage to prod (client button only; `strict` rate limit, `PlaceNewOrders`). |
-| `POST` / `GET /services/{serviceId}/site/chat`, `POST …/site/chat/reset` | Streams an AI turn into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; starts a new conversation. |
+| `GET /services/{serviceId}/site/state` | What the builder page's top line reads: site name and domain, live and credits badges, the add-credits link, the Publish button's visibility, label and `publishVersion`, the publish state and the sentence over each preview source. Every value is read from the services; none is remembered. |
+| `POST /services/{serviceId}/site/undo` | Puts the previous version back on the stage preview; the live site is not touched (`strict` rate limit, `PlaceNewOrders`). |
+| `POST /services/{serviceId}/site/selection` | Looks the elements a browser claims are selected on the preview up against the version held there and answers their labels; a stale release or an unknown id goes no further (`strict` rate limit, `ViewProductsServices`). The chat send repeats the same check before the AI hears of the turn. |
+| `POST /services/{serviceId}/site/publish` | Publishes the version live on stage to prod (client button only; `strict` rate limit, `PlaceNewOrders`; the builder sends the `expectedVersion` it showed, from `publishVersion`). |
+| `POST` / `GET /services/{serviceId}/site/chat`, `POST …/site/chat/reset` | Streams an AI turn (a message of at most 8000 characters, optionally with a preview selection; `heavy` rate limit) into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; starts a new conversation. |
 | `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}` | Dashboard card, admin overview (keys only as "configured"; its connection line is the status check in the admin's language), admin service panel. |
 | Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. |
+
+The client area also gets a full-width builder page, `/services/{serviceId}/builder` (`ui.client.pages`, layout `workspace`, permission `ViewProductsServices`), drawn from `package/views/builder.json`: a header with the state badges and Publish, then a split of the chat and preview, versions and domain tabs. Block ids in a view must be unique; the views are checked for repeats.
 
 Routes are declared in `plugin.json` under `api.client` and `api.admin` (the SDK endpoint contract), and the manifest
 declares the `endpoints` capability, without which the host serves a Fulfilment plugin no routes and no UI. The host
@@ -109,8 +114,8 @@ Projects: `src/Innovayse.Hostpanel.Plugins.Sites` and `tests/Innovayse.Hostpanel
 
 The plugin references the hostpanel SDK as the NuGet package `Hostpanel.Sdk` (renamed from `Innovayse.SDK` in 3.0.0) from
 nuget.org (`nuget.config` lists no other source apart from a commented local line for an unreleased build), pinned to one
-exact version, `[3.1.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
-SDK). A plugin built on 3.0.0 does not load on a host that ships SDK 2.x. No project or path outside this repository is
+exact version, `[3.2.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
+SDK). A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
 referenced. Dependencies are updated by hand with the code that needs them; no bot opens pull requests here.
 
 Code layout (details in [rules/plugin.md](rules/plugin.md)): `Domain` (owner references, site and credit shapes),
