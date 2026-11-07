@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints;
@@ -16,12 +17,13 @@ public sealed class BuilderRoutesTests
 
     /// <summary>A client world with a ready site, version 3 on stage and version 2 live.</summary>
     /// <param name="deployment">The status of the newest prod deployment, or null for none.</param>
+    /// <param name="liveRelease">The release live on prod; version 2's, unless the test makes the stage version live.</param>
     /// <returns>The world.</returns>
-    private static Calls World(string? deployment = "Succeeded")
+    private static Calls World(string? deployment = "Succeeded", string liveRelease = "r2")
     {
         var world = new Calls();
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r2\"", StringComparison.Ordinal));
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("\"liveProdRelease\":null", $"\"liveProdRelease\":\"{liveRelease}\"", StringComparison.Ordinal));
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.OK, Version(3, "r3"));
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r2", HttpStatusCode.OK, Version(2, "r2"));
         var items = deployment is null ? string.Empty : $$"""{"id":"{{Guid.NewGuid()}}","versionNumber":2,"status":"{{deployment}}"}""";
@@ -94,6 +96,45 @@ public sealed class BuilderRoutesTests
         state.GetProperty("canPublish").GetBoolean().Should().BeTrue();
         state.GetProperty("publishState").GetString().Should().Be("done");
         state.GetProperty("builderPath").GetString().Should().Be("/client/apps/innovayse-sites/services/10/builder");
+    }
+
+    /// <summary>
+    /// The members a result card's conditions read exist on the wire under the names the card writes, and name the stage
+    /// version: a renamed member would leave every card reading a field that is not there, and so never offering its button.
+    /// </summary>
+    [Fact]
+    public async Task The_state_names_the_stage_version_under_the_fields_a_card_reads()
+    {
+        var state = Calls.Json(await World().ClientAsync(Routes.SiteState));
+
+        state.GetProperty(BuilderStateFields.PublishVersion).GetInt32().Should().Be(3);
+        state.GetProperty(BuilderStateFields.PreviewVersion).GetInt32().Should().Be(3);
+        state.GetProperty(BuilderStateFields.PublishState).GetString().Should().Be("done");
+        state.GetProperty(BuilderStateFields.PreviewState).GetString().Should().Be("done");
+    }
+
+    /// <summary>Once the stage version is the live one nothing is left to publish, but it is still the version on the preview.</summary>
+    [Fact]
+    public async Task The_state_has_no_publish_version_once_the_stage_version_is_live()
+    {
+        var world = World(liveRelease: "r3");
+
+        var state = Calls.Json(await world.ClientAsync(Routes.SiteState));
+
+        state.GetProperty(BuilderStateFields.PublishVersion).ValueKind.Should().Be(JsonValueKind.Null);
+        state.GetProperty(BuilderStateFields.PreviewVersion).GetInt32().Should().Be(3);
+    }
+
+    /// <summary>With no version on the preview a card's Undo has nothing to be about.</summary>
+    [Fact]
+    public async Task The_state_has_no_preview_version_when_no_version_is_on_the_preview()
+    {
+        var world = World();
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.NotFound, "{\"type\":\"VERSION_NOT_FOUND\"}");
+
+        var state = Calls.Json(await world.ClientAsync(Routes.SiteState));
+
+        state.GetProperty(BuilderStateFields.PreviewVersion).ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     /// <summary>A failed publish reads as failed, and one under way as running.</summary>

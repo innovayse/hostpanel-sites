@@ -124,7 +124,8 @@ internal sealed class BuilderRoutes
             canPublish ? stage!.Number : null,
             // The release the selection check compares with (site.LiveStageRelease), never the version's own ReleaseId: a version
             // deployed again carries a newer release than the one a deploy or an undo left live, and the two would differ.
-            stage is null ? null : site.LiveStageRelease));
+            stage is null ? null : site.LiveStageRelease,
+            stage?.Number));
     }
 
     /// <summary>Puts the previous version back on the preview; the live site is not touched.</summary>
