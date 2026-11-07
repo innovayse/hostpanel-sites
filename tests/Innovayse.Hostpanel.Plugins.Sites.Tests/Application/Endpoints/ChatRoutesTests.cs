@@ -151,6 +151,35 @@ public sealed class ChatRoutesTests
             .Should().Equal("publishState", "previewState");
     }
 
+    /// <summary>
+    /// A card stays in the conversation after what it offers has changed, so each button is on offer only while the state
+    /// still names the card's own version: Publish while that version is the one to publish, Undo while it is on the preview.
+    /// </summary>
+    [Fact]
+    public async Task A_cards_buttons_are_on_offer_only_while_the_state_still_names_their_version()
+    {
+        var world = WithNewVersion("Built", "r4", "r4", "null", "Done.");
+
+        var card = (await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "x" }))).Last().Json();
+
+        var conditions = card.GetProperty("actions").EnumerateArray().Select(a => a.GetProperty("visibleWhen")).ToList();
+        conditions.Select(c => c.GetProperty("field").GetString()).Should().Equal(BuilderStateFields.PublishVersion, BuilderStateFields.PreviewVersion);
+        conditions.Select(c => c.GetProperty("route").GetProperty("path").GetString()).Should().OnlyContain(path => path == RouteTemplates.SiteState);
+        conditions.Select(c => c.GetProperty("route").GetProperty("method").GetString()).Should().OnlyContain(method => method == "get");
+        conditions.Select(c => c.GetProperty("equalsAny").EnumerateArray().Select(v => v.GetInt32()).ToList()).Should().AllSatisfy(values => values.Should().Equal(4));
+    }
+
+    /// <summary>A failed card's Try again is not about a version, so it stays on offer.</summary>
+    [Fact]
+    public async Task A_failed_cards_retry_has_no_condition()
+    {
+        var world = WithNewVersion("Failed", null, "r3", """{"ok":false,"checks":[{"ok":false,"name":"site-json"}]}""", "All done");
+
+        var card = (await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "x" }))).Single(e => e.Name == "result").Json();
+
+        card.GetProperty("actions")[0].TryGetProperty("visibleWhen", out _).Should().BeFalse();
+    }
+
     /// <summary>A turn that reported no charge says nothing about credits rather than a made-up zero.</summary>
     [Fact]
     public async Task A_card_never_invents_a_charge()

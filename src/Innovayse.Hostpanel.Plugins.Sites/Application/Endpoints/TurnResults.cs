@@ -19,6 +19,9 @@ internal sealed class TurnResults
     /// <summary>The name innovayse-sites gives a version whose check or build failed.</summary>
     private const string VersionFailed = "Failed";
 
+    /// <summary>The route a card's conditions read: the builder's state.</summary>
+    private static readonly ChatRouteView StateRoute = new("get", RouteTemplates.SiteState);
+
     /// <summary>innovayse-sites.</summary>
     private readonly ISitesApi _sites;
 
@@ -101,10 +104,26 @@ internal sealed class TurnResults
         var liveText = live is null
             ? Texts.Get(TextKeys.ResultNoLive, language)
             : Texts.Get(TextKeys.ResultStillLive, language, live.Number);
+        // Each button is on offer only while the state still names this version: once it is published, undone or replaced by
+        // a newer one the server would refuse the call, and the card, which stays in the conversation, must stop offering it.
         IReadOnlyList<ChatResultActionView> actions =
         [
-            new(Texts.Get(TextKeys.StatePublish, language, newest.Number), new ChatRouteView("post", RouteTemplates.SitePublish), Texts.Get(TextKeys.ResultPublishConfirm, language), null, Ended("publishState"), new ChatActionBodyView(newest.Number)),
-            new(Texts.Get(TextKeys.ResultUndo, language), new ChatRouteView("post", RouteTemplates.SiteUndo), Texts.Get(TextKeys.ResultUndoConfirm, language), null, Ended("previewState"), new ChatActionBodyView(newest.Number)),
+            new(
+                Texts.Get(TextKeys.StatePublish, language, newest.Number),
+                new ChatRouteView("post", RouteTemplates.SitePublish),
+                Texts.Get(TextKeys.ResultPublishConfirm, language),
+                null,
+                Ended(BuilderStateFields.PublishState),
+                new ChatActionBodyView(newest.Number),
+                Current(BuilderStateFields.PublishVersion, newest.Number)),
+            new(
+                Texts.Get(TextKeys.ResultUndo, language),
+                new ChatRouteView("post", RouteTemplates.SiteUndo),
+                Texts.Get(TextKeys.ResultUndoConfirm, language),
+                null,
+                Ended(BuilderStateFields.PreviewState),
+                new ChatActionBodyView(newest.Number),
+                Current(BuilderStateFields.PreviewVersion, newest.Number)),
         ];
         return new TurnOutcome(
             new ChatResultView(
@@ -126,8 +145,15 @@ internal sealed class TurnResults
     /// <summary>When a deployment a card's action started has ended, as the builder's state reads it.</summary>
     /// <param name="field">The state's field for that target.</param>
     /// <returns>The condition.</returns>
-    private static ChatUntilView Ended(string field) =>
-        new(new ChatRouteView("get", RouteTemplates.SiteState), field, [SiteStatuses.PublishDone, SiteStatuses.PublishFailed]);
+    private static ChatConditionView<string> Ended(string field) =>
+        new(StateRoute, field, [SiteStatuses.PublishDone, SiteStatuses.PublishFailed]);
+
+    /// <summary>While the builder's state still names a version in a field, which is what makes a card's button current.</summary>
+    /// <param name="field">The state's field naming a version.</param>
+    /// <param name="version">The version the card is about.</param>
+    /// <returns>The condition.</returns>
+    private static ChatConditionView<int> Current(string field, int version) =>
+        new(StateRoute, field, [version]);
 
     /// <summary>The sentence of what a turn charged.</summary>
     /// <param name="charged">The credits, or null.</param>

@@ -12,6 +12,7 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Fixed
 
+- A result card's Publish and Undo are offered only while they still apply: Publish while the card's version is the one to publish, Undo while it is on the preview, so an old card no longer shows "Publish version N" after that version is live or a newer one has replaced it. The state route answers the new `previewVersion`. Needs a host that reads `visibleWhen` on a card's actions (hostpanel #982); a host without it keeps showing the buttons, and the routes still refuse a stale call. Deploy the host first.
 - Publish and undo send the version the customer saw and are refused, with a sentence and a refreshed page, once the preview has moved; a result card's Publish names its version. Needs a host with `bodySource` on action blocks (hostpanel #940) and, for undo, `expectedVersion` on the stage rollback of innovayse-sites: deploy both first.
 - The builder's live and preview versions and Publish find a version by its release instead of among the newest 100, so an older live version is still named and can still be published. Needs the `versions/by-release` route of innovayse-sites: deploy that first.
 
