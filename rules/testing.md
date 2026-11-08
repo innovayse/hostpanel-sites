@@ -28,7 +28,7 @@ Tests come with the code, in the same change.
 - The manifest tests: `plugin.json` parses, its entry point is the plugin class, its routes equal the ones the plugin dispatches, every label exists in the three languages, its icon is a plain SVG that ships in the package, and the plugin is built against SDK 3.
 - The behaviour tests: routes, credit hooks, failure paths, and that a secret never appears in a reply, a store or a log.
 - The architecture test (`Architecture/LayerDependencyTests`): Domain references neither Application nor Infrastructure; Application references no Infrastructure type except in the entry point, which composes the adapters; every type lives in a layer.
-- `scripts/tests/build-package-origins-test.sh` checks that the package script refuses origins the host could never match.
+- `scripts/tests/build-package-origins-test.sh` checks that the package script refuses origins the host could never match, accepts an empty list, and stages the manifest for both cases.
 
 ## Running
 

@@ -12,8 +12,9 @@ name: Release
 #   - Environment "release": required reviewers, and a deployment rule that allows only tags matching v*.
 #   - Environment secrets: PLUGIN_SIGNING_KEY (the base64 private key the PluginSigner keygen command wrote) and
 #     PLUGIN_SIGNING_KEY_ID (the id operators list their trusted key under).
-#   - Repository variable PREVIEW_ORIGINS: comma-separated https origins of the stage and live sites, for example
-#     https://*.sites.example.com. The package job writes them into the manifest and refuses an empty list.
+#   - Repository variable PREVIEW_ORIGINS (optional): comma-separated extra https origins the site links may open, for
+#     example https://*.sites.example.com. Leave it unset for a package that works on every Hostpanel install: the host
+#     opens the reader's own hosting service domains. When set, the package job writes them into the manifest.
 #   - Repository variable HOSTPANEL_SIGNER_REF: the full 40 character commit SHA of innovayse/hostpanel whose
 #     PluginSigner tool signs the package. It is a variable with no default, and the sign job refuses an empty or
 #     non-SHA value before it checks anything out, so a release never signs with a tool nobody pinned.

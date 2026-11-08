@@ -63,13 +63,16 @@ plugin-scoped reference to the client: the same in fulfilment contexts and endpo
 | `creditsProductIds`, `creditsSku` | text | The AI credits product(s); SKU defaults to `isites.credits`. |
 | `orderUrl` | url | The storefront page that sells the products; shown when something is missing. |
 | `nameservers` | textarea | One per line, shown on the Domain tab. |
-| `previewPort` | number | Optional, 1-65535: the port the stage/prod preview links carry. Only for a hosting stand-in that serves the sites on a non-default port; the package's `PREVIEW_ORIGINS` must then carry the same port (`https://*.sites.example.com:8443`). Leave empty when sites answer on 443. |
+| `previewPort` | number | Optional, 1-65535: the port the stage/prod preview links carry. Only for a hosting stand-in that serves the sites on a non-default port; a stand-in that is not one of the customer's hosting services needs its origin in the package's `PREVIEW_ORIGINS` with the same port (`https://*.sites.example.com:8443`). Leave empty when sites answer on 443. |
 | `upstreamTimeoutSeconds` | number | 1-120, default 20. Bounds every call to innovayse-sites and innovayse-ai, the start of a chat turn, and each silence inside a chat stream (a stream quiet for longer is ended). innovayse-ai sends a keepalive every 15 s (its `ChatOptions.KeepAliveSeconds` default), so keep this above that interval. |
 
 **Product binding is the host's, not a plugin setting.** On hostpanel's Plugins page the operator binds the plugin's slot
 widgets (the client service tab `site` and the admin service panel `site`) to the live hosting product(s), and the stage
 product(s) as well, because the host issues SSH access (`IssueSshAccessAsync`) only for a service whose product is bound
-that way. A widget never bound falls back to the manifest's `productIds`, which this manifest leaves empty (every
+that way. Bind them to both so the "Open live site" and "Open stage preview" links and the preview work: both the live
+and the stage site are the customer's own hosting services, and Hostpanel opens links and previews on the reader's own
+service domains, so the package declares no fixed origins. This needs a Hostpanel version that accepts service domains for
+plugin links; an older one shows blank links. A widget never bound falls back to the manifest's `productIds`, which this manifest leaves empty (every
 product). The plugin keeps one check of its own that the host binding cannot replace: `prodProductIds` and
 `stageProductIds` decide which of the caller's services is the live one and which a stage, and a route refuses a service
 that is neither. An older install's `bound_products` value is no longer read.
@@ -126,14 +129,15 @@ inward. The rules every change follows are in [rules/](rules/README.md) and [CON
 ```bash
 scripts/test.sh                            # all tests, in a throwaway SDK container (no host dotnet needed)
 sh scripts/tests/build-package-origins-test.sh
-PREVIEW_ORIGINS="https://*.sites.example.com" scripts/build-package.sh 1.0.0 /path/to/signing.key <key-id>
+scripts/build-package.sh 1.0.0 /path/to/signing.key <key-id>   # PREVIEW_ORIGINS is optional
 ```
 
 `build-package.sh` is the local flow. It publishes the plugin in a throwaway container and stages `out/innovayse-sites` with
 `scripts/package.sh` (the plugin DLL only, no SDK copy, plus `package/` with its `icon.svg` and its `screenshots/` cover image, and `LICENSE`; the editable source of the cover is `design/sites-cover.svg` and is not packaged), which fills in
-the version and the site origins the links may open (`PREVIEW_ORIGINS`, required:
-each `https://host` or `https://*.domain` with an optional port; the host renders an absolute link only on https and only
-on a declared origin, so the script refuses an empty list or an http origin rather than ship blank links), signs it with
+the version and, when `PREVIEW_ORIGINS` is set, extra origins the links may open (optional:
+each `https://host` or `https://*.domain` with an optional port; an http or malformed entry is refused). Leave it empty for a
+package that works on every Hostpanel install: the manifest then keeps an empty `externalOrigins` list and the host opens the
+links on the reader's own hosting service domains. The script signs it with
 `scripts/sign-package.sh` and zips it to `dist/innovayse-sites-<version>.zip` with a `.sha256` beside it.
 
 **Signing.** `sign-package.sh` writes the host's format v1 (hostpanel `PluginSignaturePayload`): Ed25519 over
@@ -146,7 +150,7 @@ repository secret below.
 **CI** (`.github/workflows/`): `ci.yml` restores, builds (warnings are errors), tests and checks the staged package on a push to
 `main` or `develop` and on every pull request, with no secrets. `release.yml` runs on a tag `vX.Y.Z`. Its `package` job
 (no secrets) refuses a tag whose commit is not on `main`, builds, tests and stages the package with `scripts/package.sh`
-(the tag's version, and the repository variable `PREVIEW_ORIGINS`). Its `sign` job runs in the protected `release`
+(the tag's version, and the optional repository variable `PREVIEW_ORIGINS`). Its `sign` job runs in the protected `release`
 environment, refuses a `HOSTPANEL_SIGNER_REF` variable that is not a full 40 character commit SHA, builds the pinned
 PluginSigner tool, and only then writes the key (environment secrets `PLUGIN_SIGNING_KEY` and `PLUGIN_SIGNING_KEY_ID`) for the
 signing step, signs, zips and attaches the signed zip and its checksum to a GitHub release. Without the key it fails
