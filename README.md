@@ -152,7 +152,7 @@ PluginSigner tool, and only then writes the key (environment secrets `PLUGIN_SIG
 signing step, signs, zips and attaches the signed zip and its checksum to a GitHub release. Without the key it fails
 instead of shipping unsigned.
 
-**Marketplace.** After the GitHub release the `sign` job uploads the same signed zip to the plugin marketplace
+**Marketplace.** After the GitHub release the `publish` job uploads the signed zip, downloaded from that release, to the plugin marketplace
 (`POST /v1/plugins/innovayse-sites/versions`). The plugin is published as **Private** under the official publisher: it is
 never listed, and downloading it needs a licence key issued by the owner. Pricing is a marketplace setting and the
 workflow cannot change it; it must never be set to Free. Required configuration, by name only:
@@ -160,13 +160,20 @@ workflow cannot change it; it must never be set to Free. Required configuration,
 | Name | Kind | Where | Meaning |
 |---|---|---|---|
 | `HOSTPANEL_PLUGINS_API_KEY` | secret | `release` environment | Upload-only organization API key (`hpk_...`) of the official publisher. |
-| `HOSTPANEL_PLUGINS_API_URL` | variable | repository | The https origin of the marketplace API, without a path. |
+| `HOSTPANEL_PLUGINS_API_URL` | variable | organization or repository | The https origin of the marketplace API: an `innovayse.com` subdomain (`https://<name>.innovayse.com`), without a path, port or user info. |
 
-The `sign` job refuses to start when either is missing, before anything is signed or released, so publishing is never
-skipped silently. The key is read from the environment only and is never printed. A `409 VERSION_ALREADY_PUBLISHED`
-counts as success, so a re-run is safe. A `201` whose version status is `InReview` is reported as a warning and in the
-job summary: the version is stored but is not offered until a marketplace administrator publishes it. Any other answer
-fails the job with the API's error type and detail. Before the first release the owner reserves the id `innovayse-sites`
+The `sign` job refuses to start when either is missing or the URL is not an `innovayse.com` https origin, before anything
+is signed or released, so publishing is never skipped silently. The key is read from the environment only and is never
+printed. A re-run is safe: when the GitHub release for the tag already exists, the `plan` job skips building, signing and
+creating it, and the `publish` job uploads the signed zip downloaded from that release, so the marketplace always gets the
+same bytes. A `409 VERSION_ALREADY_PUBLISHED` counts as success only when the sha256 the marketplace reports for that
+version equals the release asset's; a different package under the same version fails the job. A `201` whose version
+status is `InReview` is reported as a warning and in the job summary: the version is stored but is not offered until a
+marketplace administrator publishes it. Any other answer fails the job with the API's error type and detail, printed
+inside a stop-commands block so server text cannot start a workflow command.
+
+To retry only the upload for an existing release, run the `Release` workflow by hand (workflow_dispatch) from the tag ref
+itself and enter the same tag as the `tag` input. It runs the `publish` job alone, in the `release` environment. Before the first release the owner reserves the id `innovayse-sites`
 under the official publisher, sets its pricing to Private, accepts the publisher agreement and registers the signing
 public key there.
 
