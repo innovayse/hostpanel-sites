@@ -18,7 +18,7 @@ public sealed class SseReaderTests
     private static async Task<List<SseFrame>> ReadAllAsync(Stream stream, TimeSpan idle)
     {
         var frames = new List<SseFrame>();
-        await foreach (var frame in SseReader.ReadAsync(stream, idle, CancellationToken.None))
+        await foreach (var frame in SseReader.ReadAsync(stream, idle, TimeProvider.System, CancellationToken.None))
         {
             frames.Add(frame);
         }

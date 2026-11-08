@@ -73,5 +73,5 @@ public static class FulfilmentTestData
     /// <param name="http">The fake innovayse-ai it calls.</param>
     /// <returns>The fulfilment.</returns>
     internal static CreditFulfilment Create(FakeHttp http) =>
-        new(Settings(), new AiSitesApi(http, Settings().AiApi), NullLogger.Instance);
+        new(Settings(), new AiSitesApi(http, Settings().AiApi, TimeProvider.System), NullLogger.Instance);
 }
