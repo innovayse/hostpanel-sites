@@ -5,10 +5,12 @@
 # Usage: scripts/package.sh <version> <assembly-dir> <output-dir>
 #        scripts/package.sh --check-origins
 #
-# Env:   PREVIEW_ORIGINS  required: comma-separated origins the "Open stage preview" / "Open live site" links may open,
+# Env:   PREVIEW_ORIGINS  optional: comma-separated extra origins the "Open stage preview" / "Open live site" links may open,
 #                         each https://host or https://*.domain with an optional :port (e.g. "https://*.sites.example.com").
-#                         The host renders an absolute link only on https and only on a declared origin, so an empty
-#                         list or an http origin would leave both links blank on screen: the script refuses it.
+#                         Leave it empty for a package that works on every Hostpanel install: the host lets the links
+#                         open the reader's own hosting service domains, so the manifest then keeps an empty
+#                         externalOrigins list. When set, every entry must be https and is written into the manifest;
+#                         an http or malformed entry could never match a link, so the script refuses it.
 #
 # The folder holds the plugin assembly, plugin.json and its views, icon.svg (the icon plugin.json names) and the licence.
 # Never copy the build output wholesale. That folder also holds Hostpanel.Sdk.dll and the Microsoft.Extensions.* assemblies;
@@ -21,7 +23,7 @@
 # build-package.sh for a local build), the only places a private key exists.
 set -eu
 
-# Checks PREVIEW_ORIGINS and leaves the JSON list of them in $origins.
+# Checks PREVIEW_ORIGINS (when set) and leaves the JSON list of them in $origins, empty when none were given.
 check_origins() {
   origins=""
   for origin in $(printf '%s' "${PREVIEW_ORIGINS:-}" | tr ',' ' '); do
@@ -32,10 +34,6 @@ check_origins() {
     fi
     origins="${origins:+$origins, }\"$origin\""
   done
-  if [ -z "$origins" ]; then
-    echo "package: PREVIEW_ORIGINS is required (the stage and live site links open only on declared origins)" >&2
-    exit 1
-  fi
 }
 
 if [ "${1:-}" = "--check-origins" ]; then
@@ -76,9 +74,14 @@ cp -- "$build/$dll" "$out/"
 cp -R "$root/package/." "$out/"
 cp -- "$root/LICENSE" "$out/"
 
-sed -i "s|\"version\": \"0.0.0\"|\"version\": \"$version\"|; s|\"externalOrigins\": \[\]|\"externalOrigins\": [$origins]|" "$out/plugin.json"
+sed -i "s|\"version\": \"0.0.0\"|\"version\": \"$version\"|" "$out/plugin.json"
 grep -q "\"version\": \"$version\"" "$out/plugin.json" || { echo "package: the manifest holds no version placeholder to fill in" >&2; exit 1; }
-grep -q '"externalOrigins": \[ *"' "$out/plugin.json" || { echo "package: the manifest holds no externalOrigins placeholder to fill in" >&2; exit 1; }
+# The manifest ships an empty externalOrigins list; it is filled in only when origins were given.
+grep -q '"externalOrigins": \[\]' "$out/plugin.json" || { echo "package: the manifest holds no empty externalOrigins list to fill in" >&2; exit 1; }
+if [ -n "$origins" ]; then
+  sed -i "s|\"externalOrigins\": \[\]|\"externalOrigins\": [$origins]|" "$out/plugin.json"
+  grep -q '"externalOrigins": \[ *"' "$out/plugin.json" || { echo "package: the origins were not written into the manifest" >&2; exit 1; }
+fi
 
 # Exactly one assembly, and never one the host provides.
 count="$(find "$out" -name '*.dll' | wc -l)"

@@ -3,10 +3,10 @@
 # Usage: build-package.sh <version> <private-key-file> <key-id>
 #        The key file is an Ed25519 PEM or the base64 raw key hostpanel's PluginSigner writes (see sign-package.sh);
 #        the key id is the one the host trusts it under (PluginSigning:OperatorKeys or MaintainerKeys).
-# Env:   PREVIEW_ORIGINS  required: comma-separated origins the "Open stage preview" / "Open live site" links may open,
+# Env:   PREVIEW_ORIGINS  optional: comma-separated extra origins the "Open stage preview" / "Open live site" links may open,
 #                         each https://host or https://*.domain with an optional :port (e.g. "https://*.sites.example.com").
-#                         The host renders an absolute link only on https and only on a declared origin, so an empty
-#                         list or an http origin leaves both links blank on screen.
+#                         Leave it empty for a package that works on every Hostpanel install (the host lets the links open
+#                         the reader's own hosting service domains). When set, an http or malformed entry is refused.
 # Runs the .NET steps in a throwaway SDK container; the key is mounted read-only and never copied into the package.
 set -eu
 version="$1"

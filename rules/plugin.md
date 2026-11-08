@@ -45,7 +45,7 @@ src/Innovayse.Hostpanel.Plugins.Sites/
 
 ## The package
 
-A package is a folder with the plugin assembly, `plugin.json`, its `views/`, `icon.svg` (the icon `plugin.json` names, a plain SVG with no script, no event handler and no external reference) and `LICENSE`. `scripts/package.sh <version> <assembly-dir> <folder>` stages it from a Release build and refuses a missing icon, a second assembly and an empty or non-https `PREVIEW_ORIGINS`. Never copy the whole build output.
+A package is a folder with the plugin assembly, `plugin.json`, its `views/`, `icon.svg` (the icon `plugin.json` names, a plain SVG with no script, no event handler and no external reference) and `LICENSE`. `scripts/package.sh <version> <assembly-dir> <folder>` stages it from a Release build and refuses a missing icon, a second assembly and a non-https `PREVIEW_ORIGINS` entry (the variable itself is optional). Never copy the whole build output.
 
 ## Signing
 
@@ -59,4 +59,4 @@ A package is a folder with the plugin assembly, `plugin.json`, its `views/`, `ic
 
 1. Merge to `main` with a line in `CHANGELOG.md`.
 2. Push the tag `v<MAJOR.MINOR.PATCH>` on a commit that is on `main`; the workflow refuses any other.
-3. `release.yml` builds, tests, stages the package with the tag's version and the `PREVIEW_ORIGINS` repository variable, signs it in the `release` environment and attaches the signed zip and its checksum to a GitHub release.
+3. `release.yml` builds, tests, stages the package with the tag's version and the optional `PREVIEW_ORIGINS` repository variable, signs it in the `release` environment and attaches the signed zip and its checksum to a GitHub release.

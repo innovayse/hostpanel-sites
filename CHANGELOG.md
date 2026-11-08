@@ -18,6 +18,7 @@ First public release. The plugin is free; site generation uses the Innovayse AI 
 
 ### Changed
 
+- `PREVIEW_ORIGINS` is optional in `scripts/package.sh`, `scripts/build-package.sh` and the release workflow. Left empty, the signed manifest keeps an empty `externalOrigins` list and the package works on every Hostpanel install, because the live and the stage site are the customer's own hosting services and Hostpanel opens links and previews on the reader's own service domains. Bind the slot widgets to the live and stage hosting products; this needs a Hostpanel version that accepts service domains for plugin links. When set, the origins keep the https-only check.
 - A new plugin icon: a white site window with a spark on a teal tile, in the rounded tile style of the Innovayse marks. It is a plain SVG with a 24 by 24 viewBox, well under the icon size limit, and the manifest tests pin the viewBox.
 
 ### Fixed
