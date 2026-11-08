@@ -20,11 +20,12 @@ public sealed class AiSitesApiTests
 
     /// <summary>The innovayse-ai client over a fake upstream.</summary>
     /// <param name="timeout">The upstream timeout, or null for the default.</param>
+    /// <param name="time">The clock the chat stream's idle limit runs on, or null for the real one.</param>
     /// <returns>The client and the upstream it calls.</returns>
-    private static (AiSitesApi Api, FakeHttp Http) Create(TimeSpan? timeout = null)
+    private static (AiSitesApi Api, FakeHttp Http) Create(TimeSpan? timeout = null, TimeProvider? time = null)
     {
         var http = new FakeHttp();
-        return (new AiSitesApi(http, new UpstreamEndpoint(new Uri("http://ai-api:8080"), Key, timeout ?? TimeSpan.FromSeconds(20))), http);
+        return (new AiSitesApi(http, new UpstreamEndpoint(new Uri("http://ai-api:8080"), Key, timeout ?? TimeSpan.FromSeconds(20)), time ?? TimeProvider.System), http);
     }
 
     /// <summary>Credit calls send the service key and normalised owners on the documented routes.</summary>
@@ -88,16 +89,19 @@ public sealed class AiSitesApiTests
 
     /// <summary>
     /// Chat reads frames split across reads, ignores comments, and is held to the time limit per silence only: the whole
-    /// stream takes longer than the limit and still completes.
+    /// stream takes longer than the limit and still completes. The limit runs on a manual clock that each read moves by a
+    /// fixed step, so the outcome is the arithmetic of the steps and never a real delay a loaded machine could stretch.
     /// </summary>
     [Fact]
     public async Task Chat_reads_frames_split_across_reads_ignores_comments_and_has_no_total_limit()
     {
-        var (api, http) = Create(TimeSpan.FromMilliseconds(500));
+        var limit = TimeSpan.FromMilliseconds(500);
+        var time = new ManualTimeProvider();
+        var (api, http) = Create(limit, time);
         var payload = ": keep-alive\n\nevent: conversation.started\ndata: {\"conversationId\":\"c-1\"}\n\nevent: message.delta\ndata: {\"text\":\"Hel\"}\n\nevent: message.delta\ndata: {\"text\":\"lo\"}\n\nevent: done\ndata: {}\n\n";
         http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) =>
         {
-            var content = new StreamContent(new TrickleStream(Encoding.UTF8.GetBytes(payload), 7, TimeSpan.FromMilliseconds(40)));
+            var content = new StreamContent(new TrickleStream(Encoding.UTF8.GetBytes(payload), 7, () => time.Advance(TimeSpan.FromMilliseconds(40))));
             content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
         });
@@ -110,6 +114,7 @@ public sealed class AiSitesApiTests
         }
 
         turn.Failure.Should().BeNull();
+        time.Elapsed.Should().BeGreaterThan(limit, "the whole stream must outlast the limit for the test to prove there is no total limit");
         frames.Select(f => f.Event).Should().Equal("conversation.started", "message.delta", "message.delta", "done");
         frames[1].Data.GetProperty("text").GetString().Should().Be("Hel");
         var body = JsonDocument.Parse(http.Requests.Single().Body).RootElement;
@@ -192,11 +197,11 @@ public sealed class AiSitesApiTests
         JsonDocument.Parse(http.Requests.Single().Body).RootElement.GetProperty("locale").GetString().Should().Be("ru");
     }
 
-    /// <summary>A stream that hands out at most a few bytes per read, optionally after a pause, so frames arrive split.</summary>
+    /// <summary>A stream that hands out at most a few bytes per read, each after a yield and a step, so frames arrive split.</summary>
     /// <param name="data">The whole body the stream hands out.</param>
     /// <param name="chunk">The most bytes one read returns.</param>
-    /// <param name="pause">The wait before each read, or zero.</param>
-    private sealed class TrickleStream(byte[] data, int chunk, TimeSpan pause = default) : MemoryStream(data)
+    /// <param name="beforeRead">Runs before each read answers (a test moves its manual clock here), or null.</param>
+    private sealed class TrickleStream(byte[] data, int chunk, Action? beforeRead = null) : MemoryStream(data)
     {
         /// <inheritdoc />
         public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(count, chunk));
@@ -204,11 +209,10 @@ public sealed class AiSitesApiTests
         /// <inheritdoc />
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            if (pause > TimeSpan.Zero)
-            {
-                await Task.Delay(pause, cancellationToken);
-            }
-
+            // A real asynchronous hop, so the reader sees a read that completes later, as a socket's would.
+            await Task.Yield();
+            beforeRead?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
             return await base.ReadAsync(buffer[..Math.Min(buffer.Length, chunk)], cancellationToken);
         }
     }

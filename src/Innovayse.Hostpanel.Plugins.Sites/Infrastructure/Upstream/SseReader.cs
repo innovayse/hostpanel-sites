@@ -49,10 +49,11 @@ internal static class SseReader
     /// <summary>Reads the frames of a stream.</summary>
     /// <param name="stream">The response stream.</param>
     /// <param name="idleLimit">The longest wait for any byte, comments included, before the stream is ended.</param>
+    /// <param name="time">The clock the idle limit runs on; a test hands in a manual one so no real time decides the outcome.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The frames, as they complete.</returns>
     public static async IAsyncEnumerable<SseFrame> ReadAsync(
-        Stream stream, TimeSpan idleLimit, [EnumeratorCancellation] CancellationToken ct)
+        Stream stream, TimeSpan idleLimit, TimeProvider time, [EnumeratorCancellation] CancellationToken ct)
     {
         var chunk = new byte[UpstreamLimits.ReadChunkBytes];
         using var line = new MemoryStream();
@@ -62,7 +63,7 @@ internal static class SseReader
         string? failure = null;
         while (failure is null)
         {
-            var read = await ReadWithinAsync(stream, chunk, idleLimit, ct);
+            var read = await ReadWithinAsync(stream, chunk, idleLimit, time, ct);
             if (read is null)
             {
                 failure = UpstreamErrorCodes.StreamIdle;
@@ -134,13 +135,15 @@ internal static class SseReader
     /// <param name="stream">The response stream.</param>
     /// <param name="chunk">Where the bytes go.</param>
     /// <param name="idleLimit">The longest wait.</param>
+    /// <param name="time">The clock the limit runs on.</param>
     /// <param name="ct">The caller's cancellation token; its cancellation propagates.</param>
     /// <returns>The bytes read (0 at the end), or null when the limit passed first.</returns>
     private static async Task<int?> ReadWithinAsync(
-        Stream stream, byte[] chunk, TimeSpan idleLimit, CancellationToken ct)
+        Stream stream, byte[] chunk, TimeSpan idleLimit, TimeProvider time, CancellationToken ct)
     {
-        using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        idle.CancelAfter(idleLimit);
+        // The limit is its own source on the given clock (a linked source cannot take one), joined to the caller's token.
+        using var limit = new CancellationTokenSource(idleLimit, time);
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct, limit.Token);
         try
         {
             return await stream.ReadAsync(chunk, idle.Token);

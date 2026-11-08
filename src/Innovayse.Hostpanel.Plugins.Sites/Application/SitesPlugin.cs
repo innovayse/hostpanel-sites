@@ -73,7 +73,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
         }
 
         var sites = new SitesApi(_httpClients, settings.SitesApi);
-        var ai = new AiSitesApi(_httpClients, settings.AiApi);
+        var ai = new AiSitesApi(_httpClients, settings.AiApi, _time);
         var siteRoutes = new SiteRoutes(settings, sites, ai, _logger, _time);
         var adminRoutes = new AdminRoutes(settings, sites, ai, siteRoutes, _logger);
         try
@@ -147,7 +147,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
         return await ProbeAsync(SitesApi.ClientName, () => new SitesApi(_httpClients, settings.SitesApi).WhoAmIAsync(ct), language)
             ?? await ProbeAsync(
                 AiSitesApi.ClientName,
-                () => new AiSitesApi(_httpClients, settings.AiApi).GetCreditsAsync($"{settings.OwnerPrefix}:status", ct),
+                () => new AiSitesApi(_httpClients, settings.AiApi, _time).GetCreditsAsync($"{settings.OwnerPrefix}:status", ct),
                 language)
             ?? new PluginStatusReport(PluginHealth.Healthy, Texts.Get("status.connected", language));
     }
@@ -166,7 +166,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
     private CreditFulfilment Credits()
     {
         var settings = Settings();
-        return new CreditFulfilment(settings, new AiSitesApi(_httpClients, settings.AiApi), _logger);
+        return new CreditFulfilment(settings, new AiSitesApi(_httpClients, settings.AiApi, _time), _logger);
     }
 
     /// <summary>Calls one service and turns a failure into its status line.</summary>

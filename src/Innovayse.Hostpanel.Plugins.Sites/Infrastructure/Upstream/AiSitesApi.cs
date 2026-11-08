@@ -48,12 +48,17 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <summary>The colon, which innovayse-ai routes take unescaped in an owner reference.</summary>
     private const string Colon = ":";
 
+    /// <summary>The clock the chat stream's idle limit is measured on.</summary>
+    private readonly TimeProvider _time;
+
     /// <summary>Initializes a new instance of the <see cref="AiSitesApi"/> class.</summary>
     /// <param name="clients">Creates the named client.</param>
     /// <param name="endpoint">innovayse-ai: its address, the service key and the call time limit.</param>
-    public AiSitesApi(IHttpClientFactory clients, UpstreamEndpoint endpoint)
+    /// <param name="time">The clock the chat stream's idle limit runs on.</param>
+    public AiSitesApi(IHttpClientFactory clients, UpstreamEndpoint endpoint, TimeProvider time)
         : base(clients, endpoint)
     {
+        _time = time;
     }
 
     /// <inheritdoc />
@@ -155,8 +160,9 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     {
         // The start's own token: it bounds the wait for the headers and for a refusal's body, and is disposed before
         // the frames are read, so it can never cut a stream that is still talking.
-        using var start = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        start.CancelAfter(Endpoint.Timeout);
+        // Its limit runs on the same clock as the stream's idle limit, so one clock decides both.
+        using var startLimit = new CancellationTokenSource(Endpoint.Timeout, _time);
+        using var start = CancellationTokenSource.CreateLinkedTokenSource(ct, startLimit.Token);
         HttpResponseMessage? response = null;
         try
         {
@@ -200,7 +206,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
         using (response)
         {
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            await foreach (var frame in SseReader.ReadAsync(stream, Endpoint.Timeout, ct))
+            await foreach (var frame in SseReader.ReadAsync(stream, Endpoint.Timeout, _time, ct))
             {
                 yield return frame;
             }
