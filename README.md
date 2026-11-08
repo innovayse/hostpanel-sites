@@ -130,7 +130,7 @@ PREVIEW_ORIGINS="https://*.sites.example.com" scripts/build-package.sh 1.0.0 /pa
 ```
 
 `build-package.sh` is the local flow. It publishes the plugin in a throwaway container and stages `out/innovayse-sites` with
-`scripts/package.sh` (the plugin DLL only, no SDK copy, plus `package/` with its `icon.svg`, and `LICENSE`), which fills in
+`scripts/package.sh` (the plugin DLL only, no SDK copy, plus `package/` with its `icon.svg` and its `screenshots/` cover image, and `LICENSE`; the editable source of the cover is `design/sites-cover.svg` and is not packaged), which fills in
 the version and the site origins the links may open (`PREVIEW_ORIGINS`, required:
 each `https://host` or `https://*.domain` with an optional port; the host renders an absolute link only on https and only
 on a declared origin, so the script refuses an empty list or an http origin rather than ship blank links), signs it with

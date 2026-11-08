@@ -323,6 +323,10 @@ public sealed partial class PackageManifestTests
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(PackageFolder, "plugin.json")))!;
         var strict = new JsonSerializerOptions(HostOptions) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
+        // "tags" is read by the plugin marketplace from the package, and by the SDK only from 3.3.0 on (PluginManifest.Tags);
+        // the pinned SDK does not map it yet, and a host that does not know it ignores it. PluginListingTests pins its form.
+        json.AsObject().Remove("tags");
+
         var read = () => json.Deserialize<PluginManifest>(strict);
 
         read.Should().NotThrow();
