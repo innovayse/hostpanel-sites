@@ -12,6 +12,10 @@ All notable changes to this plugin are documented here. The format follows
 - The release workflow uploads the signed package to the plugin marketplace after the GitHub release, as a Private plugin under the official publisher. It needs the `HOSTPANEL_PLUGINS_API_KEY` environment secret and the `HOSTPANEL_PLUGINS_API_URL` variable (organization or repository level, an `innovayse.com` https origin with no path, port or user info) and refuses to run without them. A re-run reuses the existing release and uploads its signed zip, treats an already published version as success only when the sha256 matches, and a manual run with a tag input retries just the upload.
 - Select elements on the builder preview and ask the AI to change only those: text and images. Needs a Hostpanel build that includes innovayse/hostpanel#946 (preview selection) and the sites service's edit scope. Deploy in this order: the sites service, then Hostpanel, then this plugin. A plain chat message clears any edit scope left behind; if that call fails it is logged and the message still goes.
 
+### Changed
+
+- A new plugin icon: a white site window with a spark on a teal tile, in the rounded tile style of the Innovayse marks. It is a plain SVG with a 24 by 24 viewBox, well under the icon size limit, and the manifest tests pin the viewBox.
+
 ### Fixed
 
 - A result card's Publish and Undo are offered only while they still apply: Publish while the card's version is the one to publish, Undo while it is on the preview, so an old card no longer shows "Publish version N" after that version is live or a newer one has replaced it. The state route answers the new `previewVersion`. Needs a host that reads `visibleWhen` on a card's actions (hostpanel #982); a host without it keeps showing the buttons, and the routes still refuse a stale call. Deploy the host first.

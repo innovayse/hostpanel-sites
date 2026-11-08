@@ -260,6 +260,9 @@ public sealed partial class PackageManifestTests
         root.Name.LocalName.Should().Be("svg");
         root.Name.NamespaceName.Should().Be("http://www.w3.org/2000/svg");
 
+        // A square viewBox keeps the mark sharp from 16 to 64 px in the admin panel and the marketplace.
+        root.Attribute("viewBox")!.Value.Should().Be("0 0 24 24");
+
         var forbidden = new[] { "script", "foreignObject", "iframe", "object", "embed", "image", "a", "animate", "set", "style" };
         foreach (var element in root.DescendantsAndSelf())
         {
