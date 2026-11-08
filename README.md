@@ -7,7 +7,7 @@ Repository: github.com/innovayse/hostpanel-sites (private). Published by Innovay
 [Writing and publishing plugins](https://hostpanel.innovayse.com/docs/developers/write-a-plugin) |
 [Discord](https://discord.gg/NfqTkyTgD)
 
-Licence: proprietary, all rights reserved by Innovayse. This plugin is not listed on the public plugin marketplace.
+Licence: proprietary, all rights reserved by Innovayse. This plugin is never offered publicly: each release is stored on the plugin marketplace as a Private plugin under the official publisher, and downloading it needs a licence key.
 
 A private, signed hostpanel plugin (`innovayse-sites`, manifest v2, type `Fulfilment`) that sells and runs the AI
 site builder inside a hostpanel client panel: AI credits granted when an invoice is paid, one site per live hosting
@@ -151,6 +151,31 @@ environment, refuses a `HOSTPANEL_SIGNER_REF` variable that is not a full 40 cha
 PluginSigner tool, and only then writes the key (environment secrets `PLUGIN_SIGNING_KEY` and `PLUGIN_SIGNING_KEY_ID`) for the
 signing step, signs, zips and attaches the signed zip and its checksum to a GitHub release. Without the key it fails
 instead of shipping unsigned.
+
+**Marketplace.** After the GitHub release the `publish` job uploads the signed zip, downloaded from that release, to the plugin marketplace
+(`POST /v1/plugins/innovayse-sites/versions`). The plugin is published as **Private** under the official publisher: it is
+never listed, and downloading it needs a licence key issued by the owner. Pricing is a marketplace setting and the
+workflow cannot change it; it must never be set to Free. Required configuration, by name only:
+
+| Name | Kind | Where | Meaning |
+|---|---|---|---|
+| `HOSTPANEL_PLUGINS_API_KEY` | secret | `release` environment | Upload-only organization API key (`hpk_...`) of the official publisher. |
+| `HOSTPANEL_PLUGINS_API_URL` | variable | organization or repository | The https origin of the marketplace API: an `innovayse.com` subdomain (`https://<name>.innovayse.com`), without a path, port or user info. |
+
+The `sign` job refuses to start when either is missing or the URL is not an `innovayse.com` https origin, before anything
+is signed or released, so publishing is never skipped silently. The key is read from the environment only and is never
+printed. A re-run is safe: when the GitHub release for the tag already exists, the `plan` job skips building, signing and
+creating it, and the `publish` job uploads the signed zip downloaded from that release, so the marketplace always gets the
+same bytes. A `409 VERSION_ALREADY_PUBLISHED` counts as success only when the sha256 the marketplace reports for that
+version equals the release asset's; a different package under the same version fails the job. A `201` whose version
+status is `InReview` is reported as a warning and in the job summary: the version is stored but is not offered until a
+marketplace administrator publishes it. Any other answer fails the job with the API's error type and detail, printed
+inside a stop-commands block so server text cannot start a workflow command.
+
+To retry only the upload for an existing release, run the `Release` workflow by hand (workflow_dispatch) from the tag ref
+itself and enter the same tag as the `tag` input. It runs the `publish` job alone, in the `release` environment. Before the first release the owner reserves the id `innovayse-sites`
+under the official publisher, sets its pricing to Private, accepts the publisher agreement and registers the signing
+public key there.
 
 ## Local development against a Hostpanel checkout
 
