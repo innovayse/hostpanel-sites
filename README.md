@@ -1,15 +1,15 @@
 # Innovayse Sites: hostpanel plugin
 
-Repository: github.com/innovayse/hostpanel-sites (private). Published by Innovayse; see [LICENSE](LICENSE).
+Repository: github.com/innovayse/hostpanel-sites. Published by Innovayse; see [LICENSE](LICENSE).
 
 [Hostpanel](https://github.com/innovayse/hostpanel) |
 [Documentation](https://hostpanel.innovayse.com/docs/) |
 [Writing and publishing plugins](https://hostpanel.innovayse.com/docs/developers/write-a-plugin) |
 [Discord](https://discord.gg/NfqTkyTgD)
 
-Licence: proprietary, all rights reserved by Innovayse. This plugin is never offered publicly: each release is stored on the plugin marketplace as a Private plugin under the official publisher, and downloading it needs a licence key.
+Licence: see [LICENSE](LICENSE). The plugin is free: it is listed on the plugin marketplace as a Free plugin under the official publisher, with no licence key. Generating and editing sites uses the Innovayse AI service, which is billed separately by its own plan.
 
-A private, signed hostpanel plugin (`innovayse-sites`, manifest v2, type `Fulfilment`) that sells and runs the AI
+A free, signed hostpanel plugin (`innovayse-sites`, manifest v2, type `Fulfilment`) that sells and runs the AI
 site builder inside a hostpanel client panel: AI credits granted when an invoice is paid, one site per live hosting
 service (stage + prod hosting accounts), a streamed chat with the AI, a stage preview and a Publish button. hostpanel
 stays generic; everything specific to Innovayse lives here.
@@ -153,9 +153,8 @@ signing step, signs, zips and attaches the signed zip and its checksum to a GitH
 instead of shipping unsigned.
 
 **Marketplace.** After the GitHub release the `publish` job uploads the signed zip, downloaded from that release, to the plugin marketplace
-(`POST /v1/plugins/innovayse-sites/versions`). The plugin is published as **Private** under the official publisher: it is
-never listed, and downloading it needs a licence key issued by the owner. Pricing is a marketplace setting and the
-workflow cannot change it; it must never be set to Free. Required configuration, by name only:
+(`POST /v1/plugins/innovayse-sites/versions`). The plugin is published as **Free** under the official publisher and listed publicly. Pricing is a marketplace setting
+and the workflow cannot change it. The plugin costs nothing; the Innovayse AI service it talks to is paid separately. Required configuration, by name only:
 
 | Name | Kind | Where | Meaning |
 |---|---|---|---|
@@ -174,13 +173,13 @@ inside a stop-commands block so server text cannot start a workflow command.
 
 To retry only the upload for an existing release, run the `Release` workflow by hand (workflow_dispatch) from the tag ref
 itself and enter the same tag as the `tag` input. It runs the `publish` job alone, in the `release` environment. Before the first release the owner reserves the id `innovayse-sites`
-under the official publisher, sets its pricing to Private, accepts the publisher agreement and registers the signing
+under the official publisher, sets its pricing to Free, accepts the publisher agreement and registers the signing
 public key there.
 
 ## Local development against a Hostpanel checkout
 
-Local development needs the private Innovayse workspace stack running (the Sites service and innovayse-ai on its Docker
-network); without it the plugin has nothing to talk to. Clone Hostpanel
+Local development needs the Sites service and innovayse-ai running on a Docker network; without them the plugin has
+nothing to talk to. Clone Hostpanel
 (`git clone --recurse-submodules https://github.com/innovayse/hostpanel`) and set up its dev stack as its
 `docker/README.md` says. Then, from this repository:
 
@@ -196,7 +195,7 @@ HP_ADMIN_TOKEN_FILE=... scripts/install-dev.sh dist/innovayse-sites-0.1.0.zip
 The overlay joins the API to the workspace network (`sites-api`, `ai-api`; set `WORKSPACE_NETWORK` if it is not
 `innovayse_network`) and trusts the dev key as an operator key.
 Then enter the settings; the plugin card's status line says "Connected" when both keys are accepted. The Sites service
-(`innovayse-sites/backend`) and innovayse-ai stay in the private workspace; the plugin reaches them only over HTTP.
+(`innovayse-sites/backend`) and innovayse-ai are separate services; the plugin reaches them only over HTTP.
 
 ## Troubleshooting
 

@@ -27,8 +27,7 @@ name: Release
 #     API, an innovayse.com subdomain with no path, port or user info.
 #   - Both must be set: the sign job refuses to start when either is missing or malformed, before anything is
 #     signed or released, and publishing never skips. The plugin id innovayse-sites must already be reserved under
-#     the official publisher with pricing Private; the workflow cannot change pricing, so a Free listing would be a
-#     marketplace-side mistake. The key is read from the environment only and is never printed.
+#     the official publisher with pricing Free; the workflow cannot change pricing. The key is read from the environment only and is never printed.
 #   - The publish job always uploads the signed zip downloaded from the GitHub release, never a freshly signed one,
 #     so a re-run sends the very same bytes. When the release already exists the plan job skips building and signing.
 #   - HTTP 201 passes. 409 VERSION_ALREADY_PUBLISHED passes only when the marketplace's stored sha256 equals the
