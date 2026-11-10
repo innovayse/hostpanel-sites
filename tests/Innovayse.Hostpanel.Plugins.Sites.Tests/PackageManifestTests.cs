@@ -326,9 +326,14 @@ public sealed partial class PackageManifestTests
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(PackageFolder, "plugin.json")))!;
         var strict = new JsonSerializerOptions(HostOptions) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
-        // "tags" is read by the plugin marketplace from the package, and by the SDK only from 3.3.0 on (PluginManifest.Tags);
-        // the pinned SDK does not map it yet, and a host that does not know it ignores it. PluginListingTests pins its form.
-        json.AsObject().Remove("tags");
+        // These members are read by the plugin marketplace from the package. The SDK maps "tags" only from 3.3.0 on and the host range
+        // ("minHostVersion") from 3.4.0 on; the pinned SDK maps none of them, and a host that does not know a member ignores it.
+        // "license", "permissions", "documentationUrl" and "supportUrl" are the marketplace's own members. PluginListingTests and
+        // ReleaseMetadataTests pin their form.
+        foreach (var marketplaceMember in new[] { "tags", "license", "minHostVersion", "permissions", "documentationUrl", "supportUrl" })
+        {
+            json.AsObject().Remove(marketplaceMember);
+        }
 
         var read = () => json.Deserialize<PluginManifest>(strict);
 

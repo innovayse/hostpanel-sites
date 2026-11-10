@@ -133,7 +133,7 @@ scripts/build-package.sh 1.0.0 /path/to/signing.key <key-id>   # PREVIEW_ORIGINS
 ```
 
 `build-package.sh` is the local flow. It publishes the plugin in a throwaway container and stages `out/innovayse-sites` with
-`scripts/package.sh` (the plugin DLL only, no SDK copy, plus `package/` with its `icon.svg` and its `screenshots/` cover image, and `LICENSE`; the editable source of the cover is `design/sites-cover.svg` and is not packaged), which fills in
+`scripts/package.sh` (the plugin DLL only, no SDK copy, plus `package/` with its `icon.svg` and its `screenshots/` images, `LICENSE` and `CHANGELOG.md`; the editable source of the cover is `design/sites-cover.svg` and is not packaged), which fills in
 the version and, when `PREVIEW_ORIGINS` is set, extra origins the links may open (optional:
 each `https://host` or `https://*.domain` with an optional port; an http or malformed entry is refused). Leave it empty for a
 package that works on every Hostpanel install: the manifest then keeps an empty `externalOrigins` list and the host opens the
