@@ -6,6 +6,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Marketplace listing: two screenshots (a branded hero with the plugin icon and a site builder view) in `package/screenshots/`, shipped in the package next to the cover. The editable sources are in `design/`. Only generic example data is shown.
+
 ## [1.0.0] - 2026-11-08
 
 First public release. The plugin is free; site generation uses the Innovayse AI service, which is billed separately by its own plan.
