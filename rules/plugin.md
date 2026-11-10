@@ -57,6 +57,6 @@ A package is a folder with the plugin assembly, `plugin.json`, its `views/`, `ic
 
 ## Release
 
-1. Merge to `main` with a line in `CHANGELOG.md`.
+1. Merge to `main` with a `CHANGELOG.md` section headed `## [X.Y.Z]` for the version, at least 10 characters of notes: the file ships inside the package, the marketplace shows that section as the release notes, and the release stops without it.
 2. Push the tag `v<MAJOR.MINOR.PATCH>` on a commit that is on `main`; the workflow refuses any other.
 3. `release.yml` builds, tests, stages the package with the tag's version and the optional `PREVIEW_ORIGINS` repository variable, signs it in the `release` environment and attaches the signed zip and its checksum to a GitHub release.

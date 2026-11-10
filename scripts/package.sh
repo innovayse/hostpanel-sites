@@ -12,7 +12,8 @@
 #                         externalOrigins list. When set, every entry must be https and is written into the manifest;
 #                         an http or malformed entry could never match a link, so the script refuses it.
 #
-# The folder holds the plugin assembly, plugin.json and its views, icon.svg (the icon plugin.json names) and the licence.
+# The folder holds the plugin assembly, plugin.json and its views, icon.svg (the icon plugin.json names), the licence and
+# CHANGELOG.md (the marketplace reads the release notes of the version from it).
 # Never copy the build output wholesale. That folder also holds Hostpanel.Sdk.dll and the Microsoft.Extensions.* assemblies;
 # the host refuses a package that carries an assembly it already provides (PLUGIN_HOST_ASSEMBLY_REFUSED), and a second
 # copy of the SDK would give the process two distinct plugin contracts after which every cast in the host fails.
@@ -73,6 +74,7 @@ mkdir -p -- "$out"
 cp -- "$build/$dll" "$out/"
 cp -R "$root/package/." "$out/"
 cp -- "$root/LICENSE" "$out/"
+cp -- "$root/CHANGELOG.md" "$out/"
 
 sed -i "s|\"version\": \"0.0.0\"|\"version\": \"$version\"|" "$out/plugin.json"
 grep -q "\"version\": \"$version\"" "$out/plugin.json" || { echo "package: the manifest holds no version placeholder to fill in" >&2; exit 1; }

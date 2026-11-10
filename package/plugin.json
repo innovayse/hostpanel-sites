@@ -12,6 +12,11 @@
   "icon": "icon.svg",
   "entryPoint": "Innovayse.Hostpanel.Plugins.Sites.Application.SitesPlugin",
   "sdkVersion": "1.0",
+  "license": "Proprietary",
+  "minHostVersion": "0.5.0",
+  "permissions": [],
+  "documentationUrl": "https://github.com/innovayse/hostpanel-sites#readme",
+  "supportUrl": "https://github.com/innovayse/hostpanel-sites/issues",
   "locales": {
     "en": {
       "admin.serviceNotice": "Notice",
