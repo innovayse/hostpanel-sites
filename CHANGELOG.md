@@ -14,6 +14,10 @@ All notable changes to this plugin are documented here. The format follows
 - The manifest is complete for the marketplace: `minHostVersion` 0.5.0 (the host range), `permissions` (an empty list: the plugin needs no process, raw socket, reflection emit, native or file system access), `license` (Proprietary), `documentationUrl` and `supportUrl`. `ReleaseMetadataTests` pins these members.
 - `CHANGELOG.md` is shipped inside the signed package, so the marketplace reads the release notes of each version from its `## [x.y.z]` section. The release workflow stops when the tagged version has no such section of at least 10 characters, and `ReleaseMetadataTests` checks the same in the tests.
 
+### Changed
+
+- The plugin icon is now the real Innovayse AI mark from the brand set (the Innovayse AI tile, copied unchanged), and the fallback colour in `plugin.json` is the brand blue `#2563eb`. The cover and both screenshots show that mark and the brand colours, rendered at 1600 by 1000, and `PluginListingTests` pins that size. The manifest test now expects the mark's 32 by 32 viewBox and allows a gradient defined in the same document.
+
 ## [1.0.0] - 2026-11-08
 
 First public release. The plugin is free; site generation uses the Innovayse AI service, which is billed separately by its own plan.

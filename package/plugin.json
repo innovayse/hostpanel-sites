@@ -7,7 +7,7 @@
   "description": "AI site builder for hosting customers: AI credits, one site per hosting service, chat, stage preview and publish.",
   "type": "Fulfilment",
   "category": "Sites",
-  "color": "#0f766e",
+  "color": "#2563eb",
   "tags": ["websites", "hosting", "builder"],
   "icon": "icon.svg",
   "entryPoint": "Innovayse.Hostpanel.Plugins.Sites.Application.SitesPlugin",

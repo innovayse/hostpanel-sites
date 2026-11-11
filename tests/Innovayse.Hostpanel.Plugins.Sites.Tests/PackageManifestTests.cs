@@ -239,7 +239,7 @@ public sealed partial class PackageManifestTests
 
     /// <summary>
     /// The manifest names an icon inside the package, a hex colour for the fallback block, and the icon file ships and
-    /// is a plain SVG: an <c>svg</c> root, no script, no event handler and no reference outside the document.
+    /// is a plain SVG: an <c>svg</c> root, no script, no event handler and no reference outside the document (a gradient in the same document is fine).
     /// </summary>
     [Fact]
     public void Manifest_names_an_icon_that_is_a_plain_svg_inside_the_package()
@@ -261,7 +261,7 @@ public sealed partial class PackageManifestTests
         root.Name.NamespaceName.Should().Be("http://www.w3.org/2000/svg");
 
         // A square viewBox keeps the mark sharp from 16 to 64 px in the admin panel and the marketplace.
-        root.Attribute("viewBox")!.Value.Should().Be("0 0 24 24");
+        root.Attribute("viewBox")!.Value.Should().Be("0 0 32 32");
 
         var forbidden = new[] { "script", "foreignObject", "iframe", "object", "embed", "image", "a", "animate", "set", "style" };
         foreach (var element in root.DescendantsAndSelf())
@@ -280,7 +280,9 @@ public sealed partial class PackageManifestTests
                     value.Should().NotContain("http:");
                     value.Should().NotContain("https:");
                     value.Should().NotContain("data:");
-                    value.Should().NotContain("url(");
+                    // The brand mark paints its tile with a gradient defined in the same document, so a url() that points at a
+                    // fragment of it is allowed; one that points anywhere else is not.
+                    value.Should().NotMatchRegex(@"url\((?!#)");
                 }
             }
         }
