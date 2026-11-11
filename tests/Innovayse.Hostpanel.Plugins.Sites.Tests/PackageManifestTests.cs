@@ -237,9 +237,37 @@ public sealed partial class PackageManifestTests
         sdk.Version!.Major.Should().Be(3);
     }
 
+    /// <summary>A <c>url(</c> reference that does not start with a fragment mark, so it points outside the document.</summary>
+    /// <returns>The pattern, applied to a lower case attribute value.</returns>
+    [GeneratedRegex(@"url\((?!#)", RegexOptions.CultureInvariant)]
+    private static partial Regex ExternalUrlReference();
+
+    /// <summary>Tells whether an icon attribute value reaches outside its own document through <c>url()</c>, in any letter case.</summary>
+    /// <param name="value">The attribute value.</param>
+    /// <returns><see langword="true"/> when the value holds a <c>url()</c> that is not a fragment of the same document.</returns>
+    private static bool ReachesOutsideTheDocument(string value)
+    {
+        return ExternalUrlReference().IsMatch(value.ToLowerInvariant());
+    }
+
+    /// <summary>The icon check refuses a <c>url()</c> that leaves the document, in any letter case, and accepts a fragment of the same document.</summary>
+    /// <param name="value">The attribute value.</param>
+    /// <param name="refused">Whether the check must refuse it.</param>
+    [Theory]
+    [InlineData("url(#g)", false)]
+    [InlineData("url(https://example.com/a.svg#g)", true)]
+    [InlineData("URL(https://example.com/a.svg#g)", true)]
+    [InlineData("url(other.svg#g)", true)]
+    [InlineData("url( #g)", true)]
+    [InlineData("#fff", false)]
+    public void Icon_check_refuses_a_url_reference_that_leaves_the_document(string value, bool refused)
+    {
+        ReachesOutsideTheDocument(value).Should().Be(refused);
+    }
+
     /// <summary>
     /// The manifest names an icon inside the package, a hex colour for the fallback block, and the icon file ships and
-    /// is a plain SVG: an <c>svg</c> root, no script, no event handler and no reference outside the document.
+    /// is a plain SVG: an <c>svg</c> root, no script, no event handler and no reference outside the document (a gradient in the same document is fine).
     /// </summary>
     [Fact]
     public void Manifest_names_an_icon_that_is_a_plain_svg_inside_the_package()
@@ -261,7 +289,7 @@ public sealed partial class PackageManifestTests
         root.Name.NamespaceName.Should().Be("http://www.w3.org/2000/svg");
 
         // A square viewBox keeps the mark sharp from 16 to 64 px in the admin panel and the marketplace.
-        root.Attribute("viewBox")!.Value.Should().Be("0 0 24 24");
+        root.Attribute("viewBox")!.Value.Should().Be("0 0 32 32");
 
         var forbidden = new[] { "script", "foreignObject", "iframe", "object", "embed", "image", "a", "animate", "set", "style" };
         foreach (var element in root.DescendantsAndSelf())
@@ -280,7 +308,9 @@ public sealed partial class PackageManifestTests
                     value.Should().NotContain("http:");
                     value.Should().NotContain("https:");
                     value.Should().NotContain("data:");
-                    value.Should().NotContain("url(");
+                    // The brand mark paints its tile with a gradient defined in the same document, so a url() that points at a
+                    // fragment of it is allowed; one that points anywhere else is not.
+                    ReachesOutsideTheDocument(value).Should().BeFalse("{0} must not reach outside the icon", value);
                 }
             }
         }

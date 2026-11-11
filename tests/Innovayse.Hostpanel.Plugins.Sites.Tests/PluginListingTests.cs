@@ -17,8 +17,11 @@ public sealed partial class PluginListingTests
     /// <summary>The largest screenshot the marketplace accepts, in bytes (2 MiB).</summary>
     private const int MaxImageBytes = 2 * 1024 * 1024;
 
-    /// <summary>The largest side of a screenshot the marketplace accepts, in pixels.</summary>
-    private const int MaxSidePixels = 8000;
+    /// <summary>The width every marketplace image is rendered at, in pixels.</summary>
+    private const int ImageWidth = 1600;
+
+    /// <summary>The height every marketplace image is rendered at, in pixels.</summary>
+    private const int ImageHeight = 1000;
 
     /// <summary>The cover file name.</summary>
     private const string CoverFile = "sites-cover.webp";
@@ -95,7 +98,7 @@ public sealed partial class PluginListingTests
         tags.Should().OnlyContain(tag => TagPattern().IsMatch(tag), "a tag is 2 to 30 lowercase letters, digits or hyphens");
     }
 
-    /// <summary>The cover is a real WebP image inside the marketplace limits, in the folder that ships in the package.</summary>
+    /// <summary>The cover is a real WebP image inside the marketplace size limit, rendered at 1600 by 1000, in the folder that ships in the package.</summary>
     [Fact]
     public void Cover_IsARealWebpImageWithinTheMarketplaceLimits()
     {
@@ -105,11 +108,11 @@ public sealed partial class PluginListingTests
 
         bytes.Length.Should().BeInRange(1, MaxImageBytes);
         size.Should().NotBeNull("the cover must be a WebP image");
-        size!.Value.Width.Should().BeInRange(1, MaxSidePixels);
-        size.Value.Height.Should().BeInRange(1, MaxSidePixels);
+        size!.Value.Width.Should().Be(ImageWidth);
+        size.Value.Height.Should().Be(ImageHeight);
     }
 
-    /// <summary>Every image in the screenshots folder is a real WebP inside the marketplace limits, there are at most ten, and each has its editable SVG source in the design folder.</summary>
+    /// <summary>Every image in the screenshots folder is a real WebP inside the marketplace size limit and rendered at 1600 by 1000, there are at most ten, and each has its editable SVG source in the design folder.</summary>
     [Fact]
     public void Screenshots_AreWithinTheMarketplaceLimitsAndHaveSources()
     {
@@ -124,8 +127,8 @@ public sealed partial class PluginListingTests
 
             bytes.Length.Should().BeInRange(1, MaxImageBytes, "{0} must stay under the marketplace size limit", file);
             size.Should().NotBeNull("{0} must be a WebP image", file);
-            size!.Value.Width.Should().BeInRange(1, MaxSidePixels);
-            size.Value.Height.Should().BeInRange(1, MaxSidePixels);
+            size!.Value.Width.Should().Be(ImageWidth, "{0} must be rendered at 1600 by 1000", file);
+            size.Value.Height.Should().Be(ImageHeight, "{0} must be rendered at 1600 by 1000", file);
             File.Exists(Path.Combine(RepositoryRoot(), "design", Path.GetFileNameWithoutExtension(file) + ".svg")).Should().BeTrue("{0} needs its SVG source", file);
         }
     }

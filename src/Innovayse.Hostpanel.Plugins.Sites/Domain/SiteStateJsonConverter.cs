@@ -5,10 +5,10 @@ using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
 namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 
 /// <summary>
-/// Writes a <see cref="SiteState"/> by name and reads it by name or by number. A number is a record written before
-/// the states were numbered from 1, when <c>0</c> meant <see cref="SiteState.Creating"/> and <c>1</c>
-/// <see cref="SiteState.Ready"/>; it is read with that numbering. Anything else does not read, so the record is
-/// treated as missing.
+/// Writes a <see cref="SiteState"/> by name and reads it by exact member name or by number.
+/// A number is a record written before the states were numbered from 1, when <c>0</c> meant
+/// <see cref="SiteState.Creating"/> and <c>1</c> <see cref="SiteState.Ready"/>; it is read with that numbering.
+/// Anything else does not read, so the record is treated as missing.
 /// </summary>
 internal sealed class SiteStateJsonConverter : JsonConverter<SiteState>
 {
@@ -21,10 +21,13 @@ internal sealed class SiteStateJsonConverter : JsonConverter<SiteState>
     /// <inheritdoc />
     public override SiteState Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        // Letters only, then exactly one member name: Enum.TryParse also reads a number, a comma separated list or
+        // surrounding spaces as a combination of members, so a malformed word could read as another state.
         if (reader.TokenType == JsonTokenType.String
-            && Enum.TryParse<SiteState>(reader.GetString(), ignoreCase: false, out var named)
-            && Enum.IsDefined(named)
-            && !int.TryParse(reader.GetString(), out _))
+            && reader.GetString() is { Length: > 0 } word
+            && word.All(char.IsAsciiLetter)
+            && Enum.TryParse<SiteState>(word, ignoreCase: false, out var named)
+            && Enum.IsDefined(named))
         {
             return named;
         }
