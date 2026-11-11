@@ -15,16 +15,18 @@ public sealed class SiteStateJsonConverterTests
 
     /// <summary>A member name reads as that member and writes back as its name.</summary>
     /// <param name="json">The stored JSON.</param>
-    /// <param name="expected">The state it reads as.</param>
+    /// <param name="expected">The name of the state it reads as.</param>
     [Theory]
-    [InlineData("\"Creating\"", SiteState.Creating)]
-    [InlineData("\"Ready\"", SiteState.Ready)]
-    [InlineData("0", SiteState.Creating)]
-    [InlineData("1", SiteState.Ready)]
-    public void Reads_a_member_name_and_the_legacy_numbers(string json, SiteState expected)
+    [InlineData("\"Creating\"", "Creating")]
+    [InlineData("\"Ready\"", "Ready")]
+    [InlineData("0", "Creating")]
+    [InlineData("1", "Ready")]
+    public void Reads_a_member_name_and_the_legacy_numbers(string json, string expected)
     {
-        JsonSerializer.Deserialize<SiteState>(json, Options).Should().Be(expected);
-        JsonSerializer.Serialize(expected, Options).Should().Be($"\"{expected}\"");
+        var state = JsonSerializer.Deserialize<SiteState>(json, Options);
+
+        state.ToString().Should().Be(expected);
+        JsonSerializer.Serialize(state, Options).Should().Be($"\"{expected}\"");
     }
 
     /// <summary>A comma list, a number in a string, surrounding spaces, another letter case and an unknown word do not read.</summary>
