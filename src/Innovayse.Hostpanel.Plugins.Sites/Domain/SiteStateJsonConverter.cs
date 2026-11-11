@@ -5,10 +5,10 @@ using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
 namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 
 /// <summary>
-/// Writes a <see cref="SiteState"/> by name and reads it by exact member name or by number. A number is a record written before
-/// the states were numbered from 1, when <c>0</c> meant <see cref="SiteState.Creating"/> and <c>1</c>
-/// <see cref="SiteState.Ready"/>; it is read with that numbering. Anything else does not read, so the record is
-/// treated as missing.
+/// Writes a <see cref="SiteState"/> by name and reads it by exact member name or by number.
+/// A number is a record written before the states were numbered from 1, when <c>0</c> meant
+/// <see cref="SiteState.Creating"/> and <c>1</c> <see cref="SiteState.Ready"/>; it is read with that numbering.
+/// Anything else does not read, so the record is treated as missing.
 /// </summary>
 internal sealed class SiteStateJsonConverter : JsonConverter<SiteState>
 {
