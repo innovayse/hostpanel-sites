@@ -50,6 +50,10 @@ SSH access (innovayse/hostpanel#843 and later) and accepts manifest `sdkVersion`
 The owner of a hostpanel client is `{ownerPrefix}:{first 40 hex of SHA-256(ClientRef)}`, where `ClientRef` is the host's
 plugin-scoped reference to the client: the same in fulfilment contexts and endpoint calls.
 
+## Brand assets
+
+The plugin icon (`package/icon.svg`), the cover and the screenshots use the Innovayse AI mark from the Innovayse brand set, copied unchanged, in the brand colours. The cover and screenshot sources are in `design/` and the images in `package/screenshots/` are rendered from them at 1600 by 1000.
+
 ## Settings (admin → Apps & Integrations → Innovayse Sites)
 
 | Key | Type | Meaning |
