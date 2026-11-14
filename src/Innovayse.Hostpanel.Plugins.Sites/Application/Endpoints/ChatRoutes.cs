@@ -16,7 +16,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 
 /// <summary>
 /// The chat of a site: a message goes to innovayse-ai as the client's owner and the answer streams back event by event
-/// (nothing is buffered, and the caller's disconnect, which the host signals on the stream's enumerator, cancels the turn); the history and a new conversation.
+/// (nothing is buffered; the caller's disconnect, which the host signals on the stream's enumerator, ends the stream, while
+/// innovayse-ai runs the turn to its end and the history reads its answer from there); the history, its status and a new conversation.
 /// </summary>
 internal sealed class ChatRoutes
 {
@@ -207,13 +208,107 @@ internal sealed class ChatRoutes
         }
     }
 
-    /// <summary>The kept chat history.</summary>
+    /// <summary>
+    /// The kept chat history. While innovayse-ai still runs a turn whose stream was cut off, it ends with a sentence saying
+    /// so, which is not kept; once that turn has ended, its answer is added to the history first (see <see cref="SettleAsync"/>).
+    /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The messages, oldest first.</returns>
     public async Task<PluginReply> HistoryAsync(RouteContext route, CancellationToken ct)
     {
-        return RouteContext.Ok(await route.Links.ChatAsync(route.ServiceId, ct));
+        var (chat, running) = await SettleAsync(route, ct);
+        return RouteContext.Ok(running
+            ? [.. chat, new ChatEntry(ChatRoles.Assistant, Texts.Get(TextKeys.ChatStillWorking, route.Language))]
+            : chat);
+    }
+
+    /// <summary>Whether innovayse-ai still runs the chat's last turn; a turn that has ended is settled into the history first.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><c>{ running }</c>.</returns>
+    public async Task<PluginReply> StatusAsync(RouteContext route, CancellationToken ct)
+    {
+        var (_, running) = await SettleAsync(route, ct);
+        return RouteContext.Ok(new ChatStatusView(running));
+    }
+
+    /// <summary>
+    /// Settles a turn whose stream may have been cut off. Without a pending turn the kept chat is the answer and innovayse-ai
+    /// is not asked. With one, the conversation is read: while a turn runs nothing changes; once it has ended, its last
+    /// answer (with the failure sentence when it was cut short, and the result card) is added when the kept chat still ends
+    /// with the user's message, and the pending turn is forgotten. An innovayse-ai that does not know the route or the
+    /// conversation (404, 405) leaves the history as it is, as before the route existed; one that fails keeps the pending
+    /// turn for the next read.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The kept chat and whether a turn still runs.</returns>
+    private async Task<(IReadOnlyList<ChatEntry> Chat, bool Running)> SettleAsync(RouteContext route, CancellationToken ct)
+    {
+        var chat = await route.Links.ChatAsync(route.ServiceId, ct);
+        if (await route.Links.PendingTurnAsync(route.ServiceId, ct) is not { } pending
+            || await route.Links.ConversationAsync(route.ServiceId, ct) is not { } conversationId)
+        {
+            return (chat, false);
+        }
+
+        var (site, _) = await _sites.SiteAsync(route, ct);
+        if (site is null)
+        {
+            return (chat, false);
+        }
+
+        ConversationInfo? conversation;
+        try
+        {
+            conversation = await _ai.GetConversationAsync(route.Owner, site.Id, conversationId, ct);
+        }
+        catch (UpstreamException ex)
+        {
+            _logger.LogWarning("The conversation of service {ServiceId} could not be read: {Code} {Status}", route.ServiceId, ex.Code, ex.Status);
+            return (chat, false);
+        }
+
+        if (conversation is { Running: true })
+        {
+            return (chat, true);
+        }
+
+        if (conversation?.Messages.LastOrDefault() is { Role: ChatRoles.Assistant } last && chat.Count > 0 && chat[^1].Role == ChatRoles.User)
+        {
+            var answer = await AnswerAsync(route, site with { LastVersionNumber = pending.LastVersionNumber }, last, ct);
+            if (answer.Length > 0 && await route.Links.AppendAnswerAsync(route.ServiceId, answer, ct))
+            {
+                chat = await route.Links.ChatAsync(route.ServiceId, ct);
+            }
+        }
+
+        await route.Links.ForgetPendingTurnAsync(route.ServiceId, ct);
+        return (chat, false);
+    }
+
+    /// <summary>The answer of a turn read back from innovayse-ai, as the stream would have kept it.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="before">The site as it was when the turn started.</param>
+    /// <param name="message">The AI's last answer.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The text to keep; empty when there is nothing.</returns>
+    private async Task<string> AnswerAsync(RouteContext route, SiteInfo before, ConversationMessageInfo message, CancellationToken ct)
+    {
+        var answer = new StringBuilder(message.Content?.Trim() ?? string.Empty);
+        if (message.Partial)
+        {
+            var sentence = Texts.Get(TextKeys.ChatFailed, route.Language);
+            answer.Append(answer.Length == 0 ? sentence : PartSeparator + sentence);
+        }
+
+        if ((await _results.ReadAsync(before, route.Language, null, ct)).Card is { } card)
+        {
+            answer.Append(answer.Length == 0 ? string.Empty : PartSeparator).Append(card.Title).Append(PartSeparator).Append(card.Text);
+        }
+
+        return answer.ToString();
     }
 
     /// <summary>Starts a new conversation: the AI forgets this one and the history is cleared.</summary>
@@ -341,6 +436,10 @@ internal sealed class ChatRoutes
 
         // Kept only now that the AI holds the turn: a message kept before a refusal would sit unanswered in the history.
         await route.Links.AppendChatAsync(route.ServiceId, ChatRoles.User, message, ct);
+
+        // Until the stream keeps the answer, the history knows a turn is under way: innovayse-ai finishes it when the
+        // reader leaves, and the history then reads the answer from there.
+        await route.Links.SavePendingTurnAsync(route.ServiceId, new PendingTurn(site.LastVersionNumber), ct);
         var answer = new StringBuilder();
         decimal? charged = null;
         await foreach (var frame in WithKeepAliveAsync(turn.Frames!, KeepAliveInterval, ct).WithCancellation(ct))
@@ -392,10 +491,13 @@ internal sealed class ChatRoutes
                 yield return PluginEvent.FromJson(card, PluginChatEvents.Result);
             }
 
+            // Once: a history read that settled this turn first has already kept its answer.
             if (answer.Length > 0)
             {
-                await route.Links.AppendChatAsync(route.ServiceId, ChatRoles.Assistant, answer.ToString(), ct);
+                await route.Links.AppendAnswerAsync(route.ServiceId, answer.ToString(), ct);
             }
+
+            await route.Links.ForgetPendingTurnAsync(route.ServiceId, ct);
 
             // The turn is over; a done the AI may still send after its error would keep the answer twice.
             yield break;

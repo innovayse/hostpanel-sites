@@ -9,7 +9,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 /// <summary>
 /// The plugin's records in the host's store, which keys them by plugin and client, so another client never reads them:
 /// <c>site:{serviceId}</c> the site of a live service, <c>stage-used:{stageServiceId}</c> the live service a stage
-/// account is bound to, <c>conv:{serviceId}</c> the conversation, <c>chat:{serviceId}</c> the last 40 messages.
+/// account is bound to, <c>conv:{serviceId}</c> the conversation, <c>chat:{serviceId}</c> the last 40 messages,
+/// <c>turn:{serviceId}</c> the turn whose answer the history does not hold yet.
 /// Each record is stored as JSON text, written and read only by <c>WriteAsync</c> and <c>ReadAsync</c>; a record that
 /// does not read is treated as missing, and logged.
 /// </summary>
@@ -91,6 +92,25 @@ internal sealed class SiteLinks
     /// <returns>A task.</returns>
     public Task ForgetConversationAsync(int serviceId, CancellationToken ct) => _store.RemoveAsync(Key("conv", serviceId), ct);
 
+    /// <summary>The turn whose answer the history does not hold yet, or null.</summary>
+    /// <param name="serviceId">The live service.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The record, or null.</returns>
+    public Task<PendingTurn?> PendingTurnAsync(int serviceId, CancellationToken ct) => ReadAsync<PendingTurn>(Key("turn", serviceId), ct);
+
+    /// <summary>Remembers that a turn runs whose answer the history does not hold yet.</summary>
+    /// <param name="serviceId">The live service.</param>
+    /// <param name="turn">The turn.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task SavePendingTurnAsync(int serviceId, PendingTurn turn, CancellationToken ct) => WriteAsync(Key("turn", serviceId), turn, ct);
+
+    /// <summary>Forgets the pending turn: its answer is in the history, or there is none to wait for.</summary>
+    /// <param name="serviceId">The live service.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task ForgetPendingTurnAsync(int serviceId, CancellationToken ct) => _store.RemoveAsync(Key("turn", serviceId), ct);
+
     /// <summary>
     /// The kept chat messages, oldest first. A message the client sent again after its turn failed (the host gives a
     /// failed message back to the field) is one message: a run of the same user message is kept once.
@@ -132,6 +152,26 @@ internal sealed class SiteLinks
         await WriteAsync(Key("chat", serviceId), chat.TakeLast(MaxChatMessages).ToList(), ct);
     }
 
+    /// <summary>
+    /// Adds the answer of the turn the kept chat ends with: only when it ends with the user's message, so the stream and the
+    /// history, which both close a turn, keep its answer once.
+    /// </summary>
+    /// <param name="serviceId">The live service.</param>
+    /// <param name="text">The answer.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>True when it was added.</returns>
+    public async Task<bool> AppendAnswerAsync(int serviceId, string text, CancellationToken ct)
+    {
+        var chat = await ChatAsync(serviceId, ct);
+        if (chat.Count == 0 || chat[^1].Role != ChatRoles.User)
+        {
+            return false;
+        }
+
+        await AppendChatAsync(serviceId, ChatRoles.Assistant, text, ct);
+        return true;
+    }
+
     /// <summary>Whether a message repeats the user message the chat ends with: the same message sent again.</summary>
     /// <param name="chat">The chat so far.</param>
     /// <param name="entry">The message.</param>
@@ -139,7 +179,7 @@ internal sealed class SiteLinks
     private static bool IsRetry(List<ChatEntry> chat, ChatEntry entry) =>
         entry.Role == ChatRoles.User && chat.Count > 0 && chat[^1] == entry;
 
-    /// <summary>Forgets the conversation and the kept chat.</summary>
+    /// <summary>Forgets the conversation, the kept chat and the pending turn.</summary>
     /// <param name="serviceId">The live service.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
@@ -147,6 +187,7 @@ internal sealed class SiteLinks
     {
         await _store.RemoveAsync(Key("conv", serviceId), ct);
         await _store.RemoveAsync(Key("chat", serviceId), ct);
+        await _store.RemoveAsync(Key("turn", serviceId), ct);
     }
 
     /// <summary>A record key.</summary>

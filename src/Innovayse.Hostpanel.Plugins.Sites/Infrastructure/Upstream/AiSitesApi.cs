@@ -10,7 +10,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream;
 
 /// <summary>
 /// The innovayse-ai <c>/internal/sites</c> calls the plugin makes with its service key (<c>X-Service-Key</c>, Sites
-/// scope): owners' credits, grants, partial revokes, pause and resume, and the streamed chat turn. The chat's start is
+/// scope): owners' credits, grants, partial revokes, pause and resume, the streamed chat turn and the read of a conversation. The chat's start is
 /// held to the call timeout and its stream to the same limit per silence, never to a total, so a long turn survives.
 /// </summary>
 internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
@@ -38,6 +38,9 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
 
     /// <summary>The streamed chat turn.</summary>
     private const string ChatRoute = "internal/sites/chat";
+
+    /// <summary>The conversations of sites; one is below it.</summary>
+    private const string ConversationsRoute = "internal/sites/conversations";
 
     /// <summary>The media type of a chat stream; any other answer to a turn is not the contract.</summary>
     private const string EventStreamMediaType = "text/event-stream";
@@ -146,6 +149,31 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     public Task ResumeAsync(string ownerRef, string externalRef, CancellationToken ct) =>
         SendAsync<object>(
             HttpMethod.Post, ResumeRoute, new OwnerInvoiceBody(OwnerRef.Normalize(ownerRef), externalRef), ct);
+
+    /// <summary>
+    /// A conversation of an owner's site; null for 404 (unknown to that owner and site) and 405 (an innovayse-ai older
+    /// than the route), so the caller keeps its own history as it is.
+    /// </summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
+    /// <param name="siteId">The site.</param>
+    /// <param name="conversationId">The conversation.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The conversation, or null.</returns>
+    /// <exception cref="UpstreamException">innovayse-ai refused otherwise, failed or did not answer in time.</exception>
+    public async Task<ConversationInfo?> GetConversationAsync(string ownerRef, Guid siteId, Guid conversationId, CancellationToken ct)
+    {
+        var path = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{ConversationsRoute}/{conversationId}?ownerRef={Uri.EscapeDataString(OwnerRef.Normalize(ownerRef))}&siteId={siteId}");
+        try
+        {
+            return await SendForAsync<ConversationInfo>(HttpMethod.Get, path, null, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status is (int)HttpStatusCode.NotFound or (int)HttpStatusCode.MethodNotAllowed)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// Starts a chat turn: the frames as they arrive, or the refusal that came before any. Call it from where the frames

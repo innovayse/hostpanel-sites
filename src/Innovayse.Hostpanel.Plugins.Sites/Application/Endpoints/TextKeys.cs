@@ -33,6 +33,9 @@ internal static class TextKeys
     /// <summary>The conversation was reset.</summary>
     public const string ChatReset = "chat.reset";
 
+    /// <summary>The AI still works on the last message, which the chat was cut off from.</summary>
+    public const string ChatStillWorking = "chat.stillWorking";
+
 
     /// <summary>The AI is reading the site.</summary>
     public const string ToolReading = "tool.reading";

@@ -6,6 +6,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- An AI answer no longer goes missing when the builder page is reloaded during a turn (innovayse/innovayse-workspace#384). The plugin now remembers a turn the AI took until its stream keeps the answer (`turn:{serviceId}` in the plugin store). While such a turn is pending, the chat history (`GET …/site/chat`) and the new `GET …/site/chat/status` read the conversation from innovayse-ai (`GET /internal/sites/conversations/{id}`, innovayse-ai MR !1151): while it still runs, the history ends with a "still working" line that is not kept and the builder shows a notice with a "Check again" button that re-reads the chat every few seconds until the turn has ended; once it has ended, its last answer (with the failure sentence when it was cut short, and the result card of a new version) is kept once. A stream that finished normally keeps the answer as before and the history does not ask innovayse-ai. An innovayse-ai without the route (404 or 405) leaves the history as it was.
+
 ## [1.1.0] - 2026-11-14
 
 ### Fixed
