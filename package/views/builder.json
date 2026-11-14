@@ -151,7 +151,7 @@
           "method": "get",
           "path": "/services/{serviceId}/site"
         },
-        "field": "hasSite",
+        "field": "setupPending",
         "equals": false
       },
       "fields": [
@@ -177,6 +177,8 @@
         "label": "create.submit",
         "refresh": [
           "createForm",
+          "setupPending",
+          "finishSetup",
           "workspace",
           "top",
           "liveState",
@@ -190,6 +192,54 @@
           "nameservers"
         ]
       }
+    },
+    {
+      "kind": "alert",
+      "id": "setupPending",
+      "tone": "info",
+      "text": "create.pending",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}/site"
+        },
+        "field": "setupPending",
+        "equals": true
+      }
+    },
+    {
+      "kind": "action",
+      "id": "finishSetup",
+      "label": "create.finish",
+      "route": {
+        "method": "post",
+        "path": "/services/{serviceId}/site"
+      },
+      "style": "primary",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}/site"
+        },
+        "field": "setupPending",
+        "equals": true
+      },
+      "refresh": [
+        "createForm",
+        "setupPending",
+        "finishSetup",
+        "workspace",
+        "top",
+        "liveState",
+        "credits",
+        "addCredits",
+        "publish",
+        "publishFailed",
+        "sitePreview",
+        "versions",
+        "domain",
+        "nameservers"
+      ]
     },
     {
       "kind": "split",

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
@@ -7,7 +8,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints;
 
 /// <summary>
 /// <c>site.create</c>: binds the live service and a free stage account to a new site, gives each a deploy key the host
-/// issues, and resumes after a failure without a second site or a dangling key.
+/// issues, one target per call (stage, then live), and resumes after a failure without a second site or a dangling key.
 /// </summary>
 public sealed class SiteCreateTests
 {
@@ -27,13 +28,30 @@ public sealed class SiteCreateTests
         return world;
     }
 
-    /// <summary>The happy path makes exactly these calls in order and stores ready.</summary>
+    /// <summary>Creates the site the way the builder does: the form's call, then the finish call without a body.</summary>
+    /// <param name="world">The world.</param>
+    /// <returns>The reply of the finish call.</returns>
+    private static async Task<PluginReply> CreateBothAsync(Calls world)
+    {
+        Calls.Json(await world.ClientAsync(Routes.SiteCreate, Body)).GetProperty("setupPending").GetBoolean().Should().BeTrue();
+        return await world.ClientAsync(Routes.SiteCreate);
+    }
+
+    /// <summary>The happy path makes exactly these calls in order, one target per call, and stores ready.</summary>
     [Fact]
     public async Task The_happy_path_makes_exactly_these_calls_in_order_and_stores_ready()
     {
         var world = World();
 
-        var reply = await world.ClientAsync(Routes.SiteCreate, Body);
+        var first = await world.ClientAsync(Routes.SiteCreate, Body);
+
+        first.Status.Should().Be((int)HttpStatusCode.Accepted);
+        Calls.Json(first).GetProperty("hasSite").GetBoolean().Should().BeFalse();
+        Calls.Json(first).GetProperty("message").GetString().Should().Contain("Finish setup");
+        world.Host.Calls.Should().Equal($"issue:{Calls.Stage}");
+        world.Store.Json("site:10").GetProperty("state").GetString().Should().Be("StageBound");
+
+        var reply = await world.ClientAsync(Routes.SiteCreate);
 
         Calls.Json(reply).GetProperty("hasSite").GetBoolean().Should().BeTrue();
         Calls.Json(reply).GetProperty("message").GetString().Should().Contain("created");
@@ -58,7 +76,7 @@ public sealed class SiteCreateTests
     public async Task A_second_create_is_refused_without_upstream_calls()
     {
         var world = World();
-        await world.ClientAsync(Routes.SiteCreate, Body);
+        await CreateBothAsync(world);
         world.Http.Requests.Clear();
         world.Host.Calls.Clear();
 
@@ -98,7 +116,7 @@ public sealed class SiteCreateTests
         world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/stage", HttpStatusCode.OK, world.SiteJson());
         world.Http.Requests.Clear();
 
-        var retried = await world.ClientAsync(Routes.SiteCreate, Body);
+        var retried = await CreateBothAsync(world);
 
         Calls.Json(retried).GetProperty("hasSite").GetBoolean().Should().BeTrue();
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
@@ -120,6 +138,106 @@ public sealed class SiteCreateTests
 
         Calls.Problem(failed, HttpStatusCode.BadGateway);
         world.Host.Calls.Should().Contain("revoke:13");
+    }
+
+    /// <summary>
+    /// Between the two calls the service reads as being set up, the builder offers the finish call, and that call needs no
+    /// body: the name and the slug were taken by the first one.
+    /// </summary>
+    [Fact]
+    public async Task Between_the_two_calls_the_service_reads_as_being_set_up()
+    {
+        var world = World();
+        await world.ClientAsync(Routes.SiteCreate, Body);
+
+        var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
+
+        site.GetProperty("hasSite").GetBoolean().Should().BeFalse();
+        site.GetProperty("setupPending").GetBoolean().Should().BeTrue();
+        site.GetProperty("status").GetString().Should().Be("settingUp");
+        site.GetProperty("statusText").GetString().Should().Be("Being set up");
+        site.TryGetProperty("message", out _).Should().BeFalse();
+        Calls.Json(await world.ClientAsync(Routes.SiteCreate, "not json")).GetProperty("hasSite").GetBoolean().Should().BeTrue();
+    }
+
+    /// <summary>A failed live binding keeps the stage target: the retry binds the live target only and issues no stage key.</summary>
+    [Fact]
+    public async Task A_failed_live_binding_keeps_the_stage_target_and_the_retry_binds_only_the_live_one()
+    {
+        var world = World();
+        await world.ClientAsync(Routes.SiteCreate, Body);
+        world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/prod", HttpStatusCode.InternalServerError);
+
+        Calls.Problem(await world.ClientAsync(Routes.SiteCreate), HttpStatusCode.BadGateway);
+
+        world.Store.Json("site:10").GetProperty("state").GetString().Should().Be("StageBound");
+        world.Host.LiveKeys.Values.Should().Equal(Calls.Stage);
+
+        world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/prod", HttpStatusCode.OK, world.SiteJson());
+        world.Host.Calls.Clear();
+
+        Calls.Json(await world.ClientAsync(Routes.SiteCreate)).GetProperty("hasSite").GetBoolean().Should().BeTrue();
+        world.Host.Calls.Should().Equal($"revoke:{Calls.Prod}", $"issue:{Calls.Prod}");
+        world.Host.LiveKeys.Values.Should().BeEquivalentTo([Calls.Stage, Calls.Prod]);
+    }
+
+    /// <summary>
+    /// A key whose binding failed and whose revoke failed too is recorded before it was used, so the next attempt revokes
+    /// it first: no issued key is left that the plugin does not know of.
+    /// </summary>
+    /// <param name="target">The target whose binding fails: stage on the first call, prod on the second.</param>
+    [Theory]
+    [InlineData("stage")]
+    [InlineData("prod")]
+    public async Task A_key_whose_binding_and_revoke_failed_is_revoked_by_the_next_attempt(string target)
+    {
+        var world = World();
+        if (target == "prod")
+        {
+            await world.ClientAsync(Routes.SiteCreate, Body);
+        }
+
+        var service = target == "prod" ? Calls.Prod : Calls.Stage;
+        world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/{target}", HttpStatusCode.InternalServerError);
+        world.Host.RevokeFailure = PluginHostAccessFailure.ServerUnavailable;
+
+        Calls.Problem(await world.ClientAsync(Routes.SiteCreate, Body), HttpStatusCode.BadGateway);
+
+        var orphan = world.Host.LiveKeys.Single(pair => pair.Value == service).Key;
+        world.Store.Json("site:10").GetProperty($"{target}KeyId").GetGuid().Should().Be(orphan);
+
+        world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/{target}", HttpStatusCode.OK, world.SiteJson());
+        world.Host.RevokeFailure = null;
+
+        (await world.ClientAsync(Routes.SiteCreate, Body)).Kind.Should().NotBe(PluginReplyKind.Problem);
+
+        world.Host.LiveKeys.Should().NotContainKey(orphan);
+        world.Host.LiveKeys.Values.Should().ContainSingle(id => id == service);
+        world.Store.Json("site:10").GetProperty($"{target}KeyId").GetGuid().Should().Be(world.Host.LiveKeys.Single(pair => pair.Value == service).Key);
+    }
+
+    /// <summary>
+    /// A call the host cancels (its time limit for a plugin route) after the key was issued still revokes that key, on a
+    /// token of its own, and the key stays recorded for the next attempt.
+    /// </summary>
+    [Fact]
+    public async Task A_call_cancelled_after_the_key_was_issued_revokes_it_and_keeps_it_recorded()
+    {
+        var world = World();
+        using var cancel = new CancellationTokenSource();
+        world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/stage", (_, _) =>
+        {
+            cancel.Cancel();
+            throw new OperationCanceledException(cancel.Token);
+        });
+
+        var call = () => world.Plugin().HandleAsync(world.Call(Routes.SiteCreate, Body, "10"), cancel.Token);
+
+        await call.Should().ThrowAsync<OperationCanceledException>();
+        world.Host.Calls.Should().Equal($"issue:{Calls.Stage}", $"revoke:{Calls.Stage}");
+        world.Host.LiveKeys.Should().BeEmpty();
+        world.Store.Json("site:10").GetProperty("stageKeyId").ValueKind.Should().Be(JsonValueKind.String);
+        world.Store.Json("site:10").GetProperty("state").GetString().Should().Be("Creating");
     }
 
     /// <summary>Upstream conflicts are sentences.</summary>
@@ -195,7 +313,7 @@ public sealed class SiteCreateTests
     {
         var world = World();
 
-        var reply = await world.ClientAsync(Routes.SiteCreate, Body);
+        var reply = await CreateBothAsync(world);
 
         Calls.Json(reply).GetRawText().Should().NotContain("PRIVATE KEY").And.NotContain("FAKEKEY");
         world.Store.Dump().Should().NotContain("PRIVATE KEY").And.NotContain("FAKEKEY");

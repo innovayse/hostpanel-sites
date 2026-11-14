@@ -646,6 +646,26 @@ public sealed partial class PackageManifestTests
         split.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
     }
 
+    /// <summary>
+    /// Creating takes two calls, one target each: while the stage target is set and the live one is not, the form gives way
+    /// to a finish action that calls create again and reads the form, itself and every reader of the site again.
+    /// </summary>
+    [Fact]
+    public void A_pending_setup_hides_the_form_and_offers_the_finish_call()
+    {
+        var view = View("views/builder.json");
+        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form");
+        var finish = Blocks(view).Single(block => block.TryGetProperty("id", out var id) && id.GetString() == "finishSetup");
+
+        form.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("setupPending");
+        finish.GetProperty("kind").GetString().Should().Be("action");
+        Reads(RouteOf(finish.GetProperty("route")), Routes.SiteCreate).Should().BeTrue();
+        finish.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("setupPending");
+        finish.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
+        StringsOf(finish, "refresh").Should().Contain(["createForm", "finishSetup", "workspace", "sitePreview", "liveState"])
+            .And.Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
+    }
+
     /// <summary>The builder is a workspace page whose preview shows the stage site first, then the live one.</summary>
     [Fact]
     public void The_builder_is_a_workspace_page_with_the_stage_and_the_live_site()
