@@ -51,6 +51,7 @@ public sealed class SiteLinksTests
     [Theory]
     [InlineData("\"Creating\"", nameof(SiteState.Creating))]
     [InlineData("\"Ready\"", nameof(SiteState.Ready))]
+    [InlineData("\"StageBound\"", nameof(SiteState.StageBound))]
     [InlineData("0", nameof(SiteState.Creating))]
     [InlineData("1", nameof(SiteState.Ready))]
     [InlineData("2", null)]

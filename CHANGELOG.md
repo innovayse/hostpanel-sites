@@ -6,6 +6,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Creating a site no longer leaves SSH keys on the hosting servers that nothing revokes, and no longer times out on a slow SSH agent (#391). Each issued deploy key is recorded in the plugin store before it is used, so a key whose binding and revoke both failed (a slow agent, a call the host cancelled at its 30 second limit) is revoked by the next attempt; before, only a key whose binding had succeeded was remembered. Creating now takes two client calls, one target each: the form's call creates the site and binds the stage account and answers 202 with `setupPending: true` (site status `settingUp`), and a "Finish setup" action in the builder binds the live account. A failed live binding keeps the stage binding; the retry binds the live account only. The plugin SDK has no background mechanism, and the host API that issues keys works only inside a client call, so the binding cannot run in the background.
+
 ## [1.0.1] - unreleased
 
 ### Added

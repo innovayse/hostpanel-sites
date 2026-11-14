@@ -9,6 +9,9 @@ internal static class SiteStatuses
     /// <summary>The status the plugin answers for a service without a site.</summary>
     public const string None = "none";
 
+    /// <summary>The status the plugin answers while a site's stage target is set and its live target is not yet.</summary>
+    public const string SettingUp = "settingUp";
+
     /// <summary>The admin panel's status when the host bound no client to the admin call.</summary>
     public const string Unbound = "unbound";
 

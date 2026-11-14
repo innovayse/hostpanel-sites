@@ -74,29 +74,21 @@ internal sealed partial class SiteRoutes
     }
 
     /// <summary>
-    /// Creates the site of the service, resumably: each step is skipped when the record says it is done, an existing
-    /// site of the owner with the slug is taken up instead of a second one, and a key issued before a failure is revoked.
+    /// Creates the site of the service, resumably and in two calls, each binding one target: the first creates the site (or
+    /// takes up an existing site of the owner with the slug) and sets its stage target, answering 202 with
+    /// <c>setupPending: true</c>; the next sets the live target and answers the site. A key issue goes to the hosting
+    /// server's SSH agent, which can be slow, so one call never waits for two of them inside the host's time limit. Each
+    /// issued key is recorded before it is used and revoked when its binding fails, so no key is left unknown.
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The site, as <see cref="GetAsync"/> shows it, or a problem.</returns>
+    /// <returns>The site, as <see cref="GetAsync"/> shows it, the pending setup, or a problem.</returns>
     public async Task<PluginReply> CreateAsync(RouteContext route, CancellationToken ct)
     {
-        if (route.Body() is not { } body)
+        var record = await route.Links.SiteAsync(route.ServiceId, ct);
+        if (record is { State: SiteState.Ready })
         {
-            return route.Problem(HttpStatusCode.BadRequest, "create.badBody");
-        }
-
-        var name = Text(body, "name")?.Trim();
-        var slug = Text(body, "slug")?.Trim();
-        if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength)
-        {
-            return route.Problem(HttpStatusCode.BadRequest, "create.badName", MaxNameLength);
-        }
-
-        if (slug is null || !SlugPattern().IsMatch(slug))
-        {
-            return route.Problem(HttpStatusCode.BadRequest, "create.badSlug");
+            return route.Problem(HttpStatusCode.Conflict, "create.exists");
         }
 
         if (!route.Services.ProdIsActive)
@@ -104,39 +96,20 @@ internal sealed partial class SiteRoutes
             return route.Problem(HttpStatusCode.Conflict, "site.suspended");
         }
 
-        var record = await route.Links.SiteAsync(route.ServiceId, ct);
-        if (record is { State: SiteState.Ready })
-        {
-            return route.Problem(HttpStatusCode.Conflict, "create.exists");
-        }
-
-        var stage = record is null
-            ? await route.Services.FreeStageAsync(route.Links, ct)
-            : route.Services.Stages.FirstOrDefault(candidate => candidate.Id == record.StageServiceId && candidate.Status == PluginServiceStatus.Active);
-        if (stage is null)
-        {
-            return route.Problem(HttpStatusCode.Conflict, "create.noStage", _settings.OrderUrl?.ToString() ?? string.Empty);
-        }
-
-        await route.Links.ClaimStageAsync(stage.Id, route.ServiceId, ct);
-        record ??= new SiteRecord(Guid.Empty, stage.Id, null, null, SiteState.Creating, _time.GetUtcNow());
-        await route.Links.SaveSiteAsync(route.ServiceId, record, ct);
-
         try
         {
-            if (record.SiteId == Guid.Empty)
+            if (record is { State: SiteState.StageBound } bound)
             {
-                var existing = (await _sites.ListSitesAsync(route.Owner, ct)).FirstOrDefault(site => site.Slug == slug);
-                var site = existing ?? await _sites.CreateSiteAsync(slug, name, route.Owner, ct);
-                record = record with { SiteId = site.Id };
-                await route.Links.SaveSiteAsync(route.ServiceId, record, ct);
+                // The second call: the site and its stage target exist, the name and slug were taken by the first one.
+                var key = await BindAsync(
+                    route, bound.SiteId, SiteTarget.Prod, route.ServiceId, bound.ProdKeyId, issued => bound = bound with { ProdKeyId = issued }, () => bound, ct);
+                bound = bound with { ProdKeyId = key, State = SiteState.Ready };
+                await route.Links.SaveSiteAsync(route.ServiceId, bound, ct);
+                _logger.LogInformation("The site of service {ServiceId} is ready.", route.ServiceId);
+                return await ReadAsync(route, ct, Texts.Get("create.done", route.Language));
             }
 
-            record = record with { StageKeyId = await BindAsync(route, record.SiteId, SiteTarget.Stage, stage.Id, record.StageKeyId, ct) };
-            await route.Links.SaveSiteAsync(route.ServiceId, record, ct);
-            record = record with { ProdKeyId = await BindAsync(route, record.SiteId, SiteTarget.Prod, route.ServiceId, record.ProdKeyId, ct) };
-            record = record with { State = SiteState.Ready };
-            await route.Links.SaveSiteAsync(route.ServiceId, record, ct);
+            return await CreateWithStageAsync(route, record, ct);
         }
         catch (UpstreamException ex)
         {
@@ -164,10 +137,69 @@ internal sealed partial class SiteRoutes
                 _ => route.Problem(HttpStatusCode.Conflict, "create.noSsh"),
             };
         }
-
-        _logger.LogInformation("The site of service {ServiceId} is ready.", route.ServiceId);
-        return await ReadAsync(route, ct, Texts.Get("create.done", route.Language));
     }
+
+    /// <summary>
+    /// The first create call: checks the name and slug, takes a free stage account, creates the site unless the record
+    /// already names one, and sets the stage target. Each step is skipped when the record says it is done.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="record">The record of an earlier attempt, or null.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>202 with the pending setup, or a problem.</returns>
+    private async Task<PluginReply> CreateWithStageAsync(RouteContext route, SiteRecord? record, CancellationToken ct)
+    {
+        if (route.Body() is not { } body)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, "create.badBody");
+        }
+
+        var name = Text(body, "name")?.Trim();
+        var slug = Text(body, "slug")?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, "create.badName", MaxNameLength);
+        }
+
+        if (slug is null || !SlugPattern().IsMatch(slug))
+        {
+            return route.Problem(HttpStatusCode.BadRequest, "create.badSlug");
+        }
+
+        var stage = record is null
+            ? await route.Services.FreeStageAsync(route.Links, ct)
+            : route.Services.Stages.FirstOrDefault(candidate => candidate.Id == record.StageServiceId && candidate.Status == PluginServiceStatus.Active);
+        if (stage is null)
+        {
+            return route.Problem(HttpStatusCode.Conflict, "create.noStage", _settings.OrderUrl?.ToString() ?? string.Empty);
+        }
+
+        await route.Links.ClaimStageAsync(stage.Id, route.ServiceId, ct);
+        var current = record ?? new SiteRecord(Guid.Empty, stage.Id, null, null, SiteState.Creating, _time.GetUtcNow());
+        await route.Links.SaveSiteAsync(route.ServiceId, current, ct);
+
+        if (current.SiteId == Guid.Empty)
+        {
+            var existing = (await _sites.ListSitesAsync(route.Owner, ct)).FirstOrDefault(site => site.Slug == slug);
+            var site = existing ?? await _sites.CreateSiteAsync(slug, name, route.Owner, ct);
+            current = current with { SiteId = site.Id };
+            await route.Links.SaveSiteAsync(route.ServiceId, current, ct);
+        }
+
+        var key = await BindAsync(
+            route, current.SiteId, SiteTarget.Stage, stage.Id, current.StageKeyId, issued => current = current with { StageKeyId = issued }, () => current, ct);
+        current = current with { StageKeyId = key, State = SiteState.StageBound };
+        await route.Links.SaveSiteAsync(route.ServiceId, current, ct);
+        _logger.LogInformation("The stage target of the site of service {ServiceId} is set; the live target is next.", route.ServiceId);
+        return PluginReply.Json(Pending(route, Texts.Get("create.stageReady", route.Language)), (int)HttpStatusCode.Accepted);
+    }
+
+    /// <summary>A service whose site has its stage target and waits for the next create call to set the live one.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="message">The sentence a form shows, or null for a plain read.</param>
+    /// <returns>The view.</returns>
+    private NoSiteView Pending(RouteContext route, string? message) =>
+        new(false, SiteStatuses.SettingUp, Texts.Get("site.state.settingUp", route.Language), _settings.Nameservers.ToViews(), true, message);
 
     /// <summary>The site of the service, as the client sees it: no host, user, key, site id or owner.</summary>
     /// <param name="route">The route context.</param>
@@ -191,7 +223,9 @@ internal sealed partial class SiteRoutes
 
         if (site is null)
         {
-            return RouteContext.Ok(new NoSiteView(false, SiteStatuses.None, Texts.Get("site.state.none", route.Language), nameservers));
+            return await route.Links.SiteAsync(route.ServiceId, ct) is { State: SiteState.StageBound }
+                ? RouteContext.Ok(Pending(route, message))
+                : RouteContext.Ok(new NoSiteView(false, SiteStatuses.None, Texts.Get("site.state.none", route.Language), nameservers, false));
         }
 
         return RouteContext.Ok(site.ToView(StatusText(site.Status, route.Language), Url(site.Stage), Url(site.Prod), nameservers, message));
@@ -362,16 +396,21 @@ internal sealed partial class SiteRoutes
 
     /// <summary>
     /// Gives a site target a deploy key: a key from an earlier attempt is revoked (its private half is gone), a new one
-    /// is issued and handed to innovayse-sites, and revoked again when that fails.
+    /// is issued, recorded in the plugin store and handed to innovayse-sites, and revoked again when anything after the
+    /// issue fails. Because it is recorded before it is used, a key whose revoke fails as well (a slow or gone SSH agent,
+    /// a cancelled call) is still known, and the next attempt revokes it first.
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="siteId">The site.</param>
     /// <param name="target">Stage or prod.</param>
     /// <param name="serviceId">The hosting service of the target.</param>
     /// <param name="previousKey">The key of an earlier attempt, or null.</param>
+    /// <param name="remember">Puts the newly issued key into the caller's record.</param>
+    /// <param name="record">The caller's record, with the key, as it is saved.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The key id.</returns>
-    private async Task<Guid> BindAsync(RouteContext route, Guid siteId, SiteTarget target, int serviceId, Guid? previousKey, CancellationToken ct)
+    private async Task<Guid> BindAsync(
+        RouteContext route, Guid siteId, SiteTarget target, int serviceId, Guid? previousKey, Action<Guid> remember, Func<SiteRecord> record, CancellationToken ct)
     {
         var host = route.Call.Host;
         if (previousKey is { } stale)
@@ -389,6 +428,8 @@ internal sealed partial class SiteRoutes
         var access = await host.IssueSshAccessAsync(serviceId, KeyLabel, ct);
         try
         {
+            remember(access.KeyId);
+            await route.Links.SaveSiteAsync(route.ServiceId, record(), ct);
             await _sites.SetTargetAsync(
                 siteId, target, new TargetBody(access.Host, access.Port, access.Username, access.Domain ?? string.Empty, access.PrivateKey), ct);
             return access.KeyId;
