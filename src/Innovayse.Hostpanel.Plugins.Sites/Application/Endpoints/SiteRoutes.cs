@@ -26,6 +26,9 @@ internal sealed partial class SiteRoutes
     /// <summary>The longest site name.</summary>
     public const int MaxNameLength = 60;
 
+    /// <summary>The query parameter a preview address names its live release in.</summary>
+    public const string ReleaseQuery = "release";
+
     /// <summary>The label the host shows next to a deploy key.</summary>
     public const string KeyLabel = "AI site deploy";
 
@@ -228,7 +231,7 @@ internal sealed partial class SiteRoutes
                 : RouteContext.Ok(new NoSiteView(false, SiteStatuses.None, Texts.Get("site.state.none", route.Language), nameservers, false));
         }
 
-        return RouteContext.Ok(site.ToView(StatusText(site.Status, route.Language), Url(site.Stage), Url(site.Prod), nameservers, message));
+        return RouteContext.Ok(site.ToView(StatusText(site.Status, route.Language), Url(site.Stage, site.LiveStageRelease), Url(site.Prod, site.LiveProdRelease), nameservers, message));
     }
 
     /// <summary>The site's status in the reader's language; a status the plugin has no words for is shown as it is.</summary>
@@ -369,10 +372,15 @@ internal sealed partial class SiteRoutes
             : SiteLookup.Refused(route.Problem(HttpStatusCode.NotFound, "site.notFound"));
     }
 
-    /// <summary>The address of a target's domain: plain http on a reserved test, local or localhost domain, https otherwise.</summary>
+    /// <summary>
+    /// The address of a target's domain: plain http on a reserved test, local or localhost domain, https otherwise. With a
+    /// release live on the target the address names it as <c>?release=</c>, so a new deploy is a new address: the builder's
+    /// preview frame loads it afresh instead of showing the page the browser cached for the same address before.
+    /// </summary>
     /// <param name="target">The target.</param>
+    /// <param name="release">The release live on the target, or null.</param>
     /// <returns>The address, or null.</returns>
-    internal string? Url(TargetInfo? target)
+    internal string? Url(TargetInfo? target, string? release)
     {
         if (target is null)
         {
@@ -384,7 +392,8 @@ internal sealed partial class SiteRoutes
             ? "http"
             : "https";
         var port = _settings.PreviewPort is { } number ? $":{number.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
-        return $"{scheme}://{target.Domain}{port}/";
+        var query = string.IsNullOrEmpty(release) ? string.Empty : $"?{ReleaseQuery}={Uri.EscapeDataString(release)}";
+        return $"{scheme}://{target.Domain}{port}/{query}";
     }
 
     /// <summary>A string property of the body.</summary>
