@@ -5,7 +5,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 
 /// <summary>
 /// The innovayse-ai calls the plugin makes with its service key: owners' credits, grants, partial revokes, pause and
-/// resume, and the streamed chat turn. Every call to that service goes through this port; a failure is an
+/// resume, the streamed chat turn and the read of a conversation. Every call to that service goes through this port; a failure is an
 /// <see cref="UpstreamException"/>.
 /// </summary>
 internal interface IAiSitesApi
@@ -63,4 +63,16 @@ internal interface IAiSitesApi
     /// <returns>The turn.</returns>
     /// <exception cref="UpstreamException">The service could not be reached.</exception>
     public Task<ChatTurn> StartChatAsync(ChatInstruction request, CancellationToken ct);
+
+    /// <summary>
+    /// A conversation of an owner's site: whether a turn still runs and its messages. Null when innovayse-ai does not know
+    /// it for that owner and site, or is older than the route (404 or 405).
+    /// </summary>
+    /// <param name="ownerRef">The owner.</param>
+    /// <param name="siteId">The site.</param>
+    /// <param name="conversationId">The conversation.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The conversation, or null.</returns>
+    /// <exception cref="UpstreamException">innovayse-ai refused otherwise, failed or did not answer in time.</exception>
+    public Task<ConversationInfo?> GetConversationAsync(string ownerRef, Guid siteId, Guid conversationId, CancellationToken ct);
 }

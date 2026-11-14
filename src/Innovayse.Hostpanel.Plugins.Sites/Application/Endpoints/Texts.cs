@@ -68,6 +68,7 @@ internal static class Texts
         ["chat.failed"] = new("The AI could not finish this request. Please try again.", "ИИ не смог выполнить запрос. Попробуйте ещё раз.", "ԱԲ-ն չկարողացավ ավարտել հարցումը։ Խնդրում ենք կրկին փորձել։"),
         ["chat.newConversationNext"] = new("The AI got stuck; your next message starts a new conversation.", "ИИ зашёл в тупик; следующее сообщение начнёт новый разговор.", "ԱԲ-ն խճճվեց. ձեր հաջորդ հաղորդագրությունը կսկսի նոր զրույց։"),
         ["chat.creditsLeft"] = new("AI credits left: {0}", "Осталось кредитов ИИ: {0}", "Մնացած ԱԲ կրեդիտներ՝ {0}"),
+        ["chat.stillWorking"] = new("Still working on your last message. The answer shows here when it is ready.", "ИИ ещё работает над вашим последним сообщением. Ответ появится здесь, когда будет готов.", "ԱԲ-ն դեռ աշխատում է ձեր վերջին հաղորդագրության վրա։ Պատասխանը կհայտնվի այստեղ, երբ պատրաստ լինի։"),
         ["chat.reset"] = new("A new conversation starts with your next message.", "Новый разговор начнётся со следующего сообщения.", "Նոր զրույցը կսկսվի ձեր հաջորդ հաղորդագրությամբ։"),
         ["tool.reading"] = new("Reading your site…", "Читаю сайт…", "Կարդում եմ կայքը…"),
         ["tool.writing"] = new("Editing your site…", "Редактирую сайт…", "Խմբագրում եմ կայքը…"),

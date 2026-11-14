@@ -111,6 +111,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat) => await chatRoutes.SendAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Chat) => await chatRoutes.HistoryAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.ChatReset) => await chatRoutes.ResetAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.ChatStatus) => await chatRoutes.StatusAsync(route, ct),
                 (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService) => await adminRoutes.ServiceAsync(route, ct),
                 _ => RouteContext.Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"),
             };

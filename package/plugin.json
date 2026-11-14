@@ -31,6 +31,8 @@
       "admin.sitesApi": "Sites service",
       "admin.version": "Plugin version",
       "chat.placeholder": "Tell the AI what to change on your site",
+      "chat.working": "The AI is still working on your last message.",
+      "chat.checkAgain": "Check again",
       "chat.assistant": "Site assistant",
       "chat.introText": "Describe it in your own words. Changes appear on the preview address first; Publish makes them live.",
       "chat.introTitle": "What would you like to change on your site?",
@@ -102,6 +104,8 @@
       "admin.sitesApi": "Сервис сайтов",
       "admin.version": "Версия плагина",
       "chat.placeholder": "Опишите ИИ, что изменить на сайте",
+      "chat.working": "ИИ ещё работает над вашим последним сообщением.",
+      "chat.checkAgain": "Проверить снова",
       "chat.assistant": "Помощник сайта",
       "chat.introText": "Опишите своими словами. Изменения сначала появляются на адресе предпросмотра, а кнопка «Опубликовать» выкладывает их на сайт.",
       "chat.introTitle": "Что изменить на вашем сайте?",
@@ -173,6 +177,8 @@
       "admin.sitesApi": "Կայքերի ծառայություն",
       "admin.version": "Պլագինի տարբերակ",
       "chat.placeholder": "Գրեք ԱԲ-ին, թե ինչ փոխել կայքում",
+      "chat.working": "ԱԲ-ն դեռ աշխատում է ձեր վերջին հաղորդագրության վրա։",
+      "chat.checkAgain": "Կրկին ստուգել",
       "chat.assistant": "Կայքի օգնական",
       "chat.introText": "Նկարագրեք ձեր բառերով։ Փոփոխություններն սկզբում երևում են նախադիտման հասցեում, իսկ «Հրապարակել»-ը դրանք դարձնում է հասանելի բոլորին։",
       "chat.introTitle": "Ի՞նչ փոխենք ձեր կայքում։",
@@ -375,6 +381,11 @@
         "method": "post",
         "path": "/services/{serviceId}/site/chat/reset",
         "permission": "PlaceNewOrders"
+      },
+      {
+        "method": "get",
+        "path": "/services/{serviceId}/site/chat/status",
+        "permission": "ViewProductsServices"
       },
       {
         "method": "get",

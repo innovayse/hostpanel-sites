@@ -28,6 +28,9 @@ internal static class RouteTemplates
     /// <summary>Starts a new conversation (POST).</summary>
     public const string ChatReset = "/services/{serviceId}/site/chat/reset";
 
+    /// <summary>Whether the AI still works on the chat's last message.</summary>
+    public const string ChatStatus = "/services/{serviceId}/site/chat/status";
+
     /// <summary>What the top of the builder reads (GET).</summary>
     public const string SiteState = "/services/{serviceId}/site/state";
 

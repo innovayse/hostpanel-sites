@@ -641,4 +641,158 @@ public sealed class ChatRoutesTests
 
         world.Store.Values.Should().NotContainKey("conv:10").And.NotContainKey("chat:10");
     }
+
+    /// <summary>The path of innovayse-ai's conversation read.</summary>
+    private const string ConversationPath = "/internal/sites/conversations/";
+
+    /// <summary>A world whose last turn was cut off: the user's message is kept, its answer is not, and the turn is pending.</summary>
+    /// <param name="world">The world.</param>
+    /// <returns>The conversation.</returns>
+    private static Guid CutOff(Calls world)
+    {
+        var conversation = Guid.NewGuid();
+        world.Store.Values["conv:10"] = JsonSerializer.Serialize(new { conversationId = conversation });
+        world.Store.Values["chat:10"] = JsonSerializer.Serialize(new[] { new { role = "user", text = "Add a gallery" } });
+        world.Store.Values["turn:10"] = JsonSerializer.Serialize(new { lastVersionNumber = 3 });
+        return conversation;
+    }
+
+    /// <summary>innovayse-ai's answer to the conversation read.</summary>
+    /// <param name="conversation">The conversation.</param>
+    /// <param name="running">Whether a turn still runs.</param>
+    /// <param name="answer">The last assistant message, or null for none.</param>
+    /// <param name="partial">Whether that answer was cut short.</param>
+    /// <returns>The JSON.</returns>
+    private static string ConversationJson(Guid conversation, bool running, string? answer, bool partial = false)
+    {
+        var messages = new List<object> { new { id = Guid.NewGuid(), role = "user", content = "Add a gallery", partial = false, createdAt = DateTimeOffset.UnixEpoch } };
+        if (answer is not null)
+        {
+            messages.Add(new { id = Guid.NewGuid(), role = "assistant", content = answer, partial, createdAt = DateTimeOffset.UnixEpoch.AddMinutes(1) });
+        }
+
+        return JsonSerializer.Serialize(new { id = conversation, running, turnStartedAt = running ? DateTimeOffset.UnixEpoch : (DateTimeOffset?)null, messages });
+    }
+
+    /// <summary>The history as <c>role:text</c> lines.</summary>
+    /// <param name="world">The world.</param>
+    /// <returns>The lines.</returns>
+    private static async Task<List<string>> HistoryLinesAsync(Calls world) =>
+        Calls.Json(await world.ClientAsync(Routes.ChatHistory)).EnumerateArray()
+            .Select(m => $"{m.GetProperty("role").GetString()}:{m.GetProperty("text").GetString()}").ToList();
+
+    /// <summary>While innovayse-ai still runs a cut-off turn, the history ends with a status that is not kept, and the status route says so.</summary>
+    [Fact]
+    public async Task A_turn_still_running_after_a_reload_shows_a_status_and_keeps_nothing()
+    {
+        var world = WithSite();
+        var conversation = CutOff(world);
+        world.Http.On(HttpMethod.Get, ConversationPath, HttpStatusCode.OK, ConversationJson(conversation, true, null));
+
+        var lines = await HistoryLinesAsync(world);
+
+        lines.Should().Equal("user:Add a gallery", "assistant:Still working on your last message. The answer shows here when it is ready.");
+        Calls.Json(await world.ClientAsync(Routes.ChatStatus)).GetProperty("running").GetBoolean().Should().BeTrue();
+        world.Store.Values.Should().ContainKey("turn:10");
+        world.Store.Json("chat:10").GetArrayLength().Should().Be(1);
+        var read = world.Http.Requests.First(r => r.Url.AbsolutePath.StartsWith(ConversationPath, StringComparison.Ordinal));
+        read.Url.AbsolutePath.Should().Be(ConversationPath + conversation);
+        read.Url.Query.Should().Contain($"siteId={Calls.SiteId}").And.Contain("ownerRef=");
+    }
+
+    /// <summary>A stream cut off by a reload leaves the turn pending; once innovayse-ai ended it, its answer is kept once.</summary>
+    [Fact]
+    public async Task A_turn_finished_after_a_reload_adds_its_answer_once()
+    {
+        var world = WithSite();
+        var conversation = Guid.NewGuid();
+        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+            $"event: conversation.started\ndata: {{\"conversationId\":\"{conversation}\"}}\n\nevent: message.delta\ndata: {{\"text\":\"Adding\"}}\n\nevent: done\ndata: {{}}\n\n")));
+
+        // The reader leaves after the first word: the host disposes the stream.
+        await using (var reader = StreamOf(await world.ClientAsync(Routes.ChatSend, new { message = "Add a gallery" })).GetAsyncEnumerator())
+        {
+            (await reader.MoveNextAsync()).Should().BeTrue();
+        }
+
+        world.Store.Values.Should().ContainKey("turn:10");
+        world.Http.On(HttpMethod.Get, ConversationPath, HttpStatusCode.OK, ConversationJson(conversation, false, "The gallery is on the preview."));
+
+        Calls.Json(await world.ClientAsync(Routes.ChatStatus)).GetProperty("running").GetBoolean().Should().BeFalse();
+        var lines = await HistoryLinesAsync(world);
+        var again = await HistoryLinesAsync(world);
+
+        lines.Should().Equal("user:Add a gallery", "assistant:The gallery is on the preview.");
+        again.Should().Equal(lines);
+        world.Store.Values.Should().NotContainKey("turn:10");
+        world.Http.Requests.Count(r => r.Url.AbsolutePath.StartsWith(ConversationPath, StringComparison.Ordinal)).Should().Be(1);
+    }
+
+    /// <summary>An answer read back carries the result card of the version the turn made, and a cut-short one its failure sentence.</summary>
+    [Fact]
+    public async Task An_answer_read_back_carries_the_result_card_and_the_failure_sentence()
+    {
+        var world = WithNewVersion("Built", "r4", "r4", "null", "unused");
+        var conversation = CutOff(world);
+        world.Http.On(HttpMethod.Get, ConversationPath, HttpStatusCode.OK, ConversationJson(conversation, false, "Added the gallery", partial: true));
+
+        var lines = await HistoryLinesAsync(world);
+
+        lines.Should().HaveCount(2);
+        lines[1].Should().StartWith("assistant:Added the gallery\n\nThe AI could not finish this request.")
+            .And.Contain("Version 4 is ready to review");
+    }
+
+    /// <summary>A stream that ended normally kept the answer and the history neither asks innovayse-ai nor keeps it twice.</summary>
+    [Fact]
+    public async Task A_turn_whose_stream_completed_is_not_kept_twice()
+    {
+        var world = WithSite();
+        var conversation = Guid.NewGuid();
+        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+            $"event: conversation.started\ndata: {{\"conversationId\":\"{conversation}\"}}\n\nevent: message.delta\ndata: {{\"text\":\"Done.\"}}\n\nevent: done\ndata: {{}}\n\n")));
+        world.Http.On(HttpMethod.Get, ConversationPath, HttpStatusCode.OK, ConversationJson(conversation, false, "Done."));
+
+        await EventsAsync(await world.ClientAsync(Routes.ChatSend, new { message = "Add a gallery" }));
+        var lines = await HistoryLinesAsync(world);
+
+        lines.Should().Equal("user:Add a gallery", "assistant:Done.");
+        world.Store.Values.Should().NotContainKey("turn:10");
+        world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath.StartsWith(ConversationPath, StringComparison.Ordinal));
+    }
+
+    /// <summary>A stream that ends after a history read already settled its turn does not keep the answer again.</summary>
+    [Fact]
+    public async Task A_stream_ending_after_the_history_settled_its_turn_keeps_no_second_answer()
+    {
+        var world = WithSite();
+        var conversation = CutOff(world);
+        world.Http.On(HttpMethod.Get, ConversationPath, HttpStatusCode.OK, ConversationJson(conversation, false, "Done."));
+        await HistoryLinesAsync(world);
+
+        var added = await new SiteLinks(world.Store, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance)
+            .AppendAnswerAsync(Calls.Prod, "Done.", CancellationToken.None);
+
+        added.Should().BeFalse();
+
+        (await HistoryLinesAsync(world)).Should().Equal("user:Add a gallery", "assistant:Done.");
+    }
+
+    /// <summary>An innovayse-ai without the conversation route (404 or 405) leaves the history exactly as before.</summary>
+    /// <param name="status">What the older service answers.</param>
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.MethodNotAllowed)]
+    public async Task An_older_ai_service_leaves_the_history_as_it_was(HttpStatusCode status)
+    {
+        var world = WithSite();
+        CutOff(world);
+        world.Http.On(HttpMethod.Get, ConversationPath, status, "{\"type\":\"NOT_FOUND\"}");
+
+        var lines = await HistoryLinesAsync(world);
+
+        lines.Should().Equal("user:Add a gallery");
+        Calls.Json(await world.ClientAsync(Routes.ChatStatus)).GetProperty("running").GetBoolean().Should().BeFalse();
+        world.Store.Values.Should().NotContainKey("turn:10");
+    }
 }

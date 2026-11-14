@@ -263,6 +263,78 @@
                   "title": "tabs.chat",
                   "blocks": [
                     {
+                      "kind": "alert",
+                      "id": "chatWorking",
+                      "tone": "info",
+                      "text": "chat.working",
+                      "visibleWhen": {
+                        "route": {
+                          "method": "get",
+                          "path": "/services/{serviceId}/site/chat/status"
+                        },
+                        "field": "running",
+                        "equals": true
+                      }
+                    },
+                    {
+                      "kind": "action",
+                      "id": "chatCheck",
+                      "label": "chat.checkAgain",
+                      "route": {
+                        "method": "get",
+                        "path": "/services/{serviceId}/site/chat/status"
+                      },
+                      "style": "neutral",
+                      "visibleWhen": {
+                        "route": {
+                          "method": "get",
+                          "path": "/services/{serviceId}/site/chat/status"
+                        },
+                        "field": "running",
+                        "equals": true
+                      },
+                      "refresh": [
+                        "conversation",
+                        "chatWorking",
+                        "chatCheck",
+                        "top",
+                        "liveState",
+                        "credits",
+                        "addCredits",
+                        "publish",
+                        "publishFailed",
+                        "sitePreview",
+                        "versions",
+                        "domain",
+                        "nameservers"
+                      ],
+                      "followUp": {
+                        "refresh": [
+                          "conversation",
+                          "chatWorking",
+                          "chatCheck",
+                          "top",
+                          "liveState",
+                          "credits",
+                          "addCredits",
+                          "publish",
+                          "publishFailed",
+                          "sitePreview",
+                          "versions",
+                          "domain",
+                          "nameservers"
+                        ],
+                        "until": {
+                          "route": {
+                            "method": "get",
+                            "path": "/services/{serviceId}/site/chat/status"
+                          },
+                          "field": "running",
+                          "equals": false
+                        }
+                      }
+                    },
+                    {
                       "kind": "chat",
                       "id": "conversation",
                       "send": {

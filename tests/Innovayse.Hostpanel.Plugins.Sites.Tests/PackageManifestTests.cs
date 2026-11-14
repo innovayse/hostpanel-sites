@@ -442,6 +442,7 @@ public sealed partial class PackageManifestTests
         routes[Routes.ChatSend].Permission.Should().Be("PlaceNewOrders");
         routes[Routes.ChatReset].Permission.Should().Be("PlaceNewOrders");
         routes[Routes.ChatHistory].Permission.Should().Be("ViewProductsServices");
+        routes[Routes.ChatStatus].Permission.Should().Be("ViewProductsServices");
         routes[Routes.ChatSend].Streaming.Should().BeTrue();
         routes[Routes.ChatSend].RateLimit.Should().Be(PluginRateLimitPolicy.Heavy);
         routes.Where(pair => pair.Key != Routes.ChatSend).Should().OnlyContain(pair => !pair.Value.Streaming);
