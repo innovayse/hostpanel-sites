@@ -6,6 +6,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The builder preview shows a new version as soon as it is on the preview, and the live site right after a publish, without a manual reload (#390). The `stageUrl` and `prodUrl` of the site route now name the release live on each target as `?release=<id>`, so a new deploy is a new address: the preview frame loads it afresh instead of showing the page the browser cached for the same address. A target with no release live keeps its plain address.
+
 ## [1.0.1] - unreleased
 
 ### Added

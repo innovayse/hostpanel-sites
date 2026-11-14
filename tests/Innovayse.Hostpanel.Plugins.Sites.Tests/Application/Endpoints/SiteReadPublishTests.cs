@@ -51,7 +51,7 @@ public sealed class SiteReadPublishTests
         site.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
             "hasSite", "status", "statusText", "name", "stageUrl", "prodUrl", "domain", "nameservers", "lastVersion", "liveStage", "liveProd");
         site.GetProperty("statusText").GetString().Should().Be("Active");
-        site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test/");
+        site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test/?release=r3");
         site.GetProperty("nameservers").EnumerateArray().Select(n => n.GetProperty("name").GetString()).Should().Equal("ns1.example.test", "ns2.example.test");
         site.GetRawText().Should().NotContain("u10").And.NotContain("sites-host").And.NotContain(Calls.SiteId.ToString()).And.NotContain(world.Owner).And.NotContain("SHA256");
     }
@@ -65,7 +65,7 @@ public sealed class SiteReadPublishTests
 
         var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
 
-        site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test:8088/");
+        site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test:8088/?release=r3");
         site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test:8088/");
     }
 
@@ -78,7 +78,36 @@ public sealed class SiteReadPublishTests
 
         var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
 
-        site.GetProperty("stageUrl").GetString().Should().Be("http://bakery-stage.localhost/");
+        site.GetProperty("stageUrl").GetString().Should().Be("http://bakery-stage.localhost/?release=r3");
+    }
+
+    /// <summary>
+    /// Each preview address names the release live on its target, so a new deploy or a publish gives the frame a new address
+    /// and the browser cannot show the page it cached for the old one.
+    /// </summary>
+    [Fact]
+    public async Task Each_preview_address_names_the_release_live_on_its_target()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson("r 4/5").Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r3\"", StringComparison.Ordinal));
+
+        var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
+
+        site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test/?release=r%204%2F5");
+        site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test/?release=r3");
+    }
+
+    /// <summary>A target with no release live yet has its plain address.</summary>
+    [Fact]
+    public async Task A_target_with_no_release_live_has_its_plain_address()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(liveStage: null));
+
+        var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
+
+        site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test/");
+        site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test/");
     }
 
     /// <summary>Without a site the service has none.</summary>
