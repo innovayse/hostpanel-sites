@@ -6,6 +6,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Optional setting `startCredits`: one-time AI credits per product, `productId:credits` pairs, comma-separated (e.g. `41:500`). A paid invoice (a $0 one included) with a line of such a product grants that many credits to the client's owner under the purchase key `{owner}-start-p{productId}`, recorded as package `isites.start-credits`. The key is the same on every invoice of that client and product and innovayse-ai grants a key once, so renewals and replays add nothing; a client gets a product's start credits once. The admin summary shows the setting.
+
 ## [2.0.0] - 2026-11-20
 
 The new sites design: the preview and the live site both run in the client's own hosting account, and the preview opens in a new tab. This release breaks the 1.x set-up (see "Upgrading").

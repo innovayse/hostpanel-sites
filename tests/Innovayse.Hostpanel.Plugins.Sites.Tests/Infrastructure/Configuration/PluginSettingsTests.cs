@@ -83,6 +83,7 @@ public sealed class PluginSettingsTests
 
         settings.CreditsSku.Should().Be("isites.credits");
         settings.CreditsProductIds.Should().BeEmpty();
+        settings.StartCredits.Should().BeEmpty();
         settings.OrderUrl.Should().BeNull();
         settings.Nameservers.Should().BeEmpty();
         settings.SitesApi.Timeout.Should().Be(TimeSpan.FromSeconds(20));
@@ -103,6 +104,14 @@ public sealed class PluginSettingsTests
     [InlineData("prodProductIds", "4, x")]
     [InlineData("prodProductIds", "")]
     [InlineData("creditsProductIds", "1;2")]
+    [InlineData("startCredits", "41")]
+    [InlineData("startCredits", "41:")]
+    [InlineData("startCredits", "41:0")]
+    [InlineData("startCredits", "0:500")]
+    [InlineData("startCredits", "41:-5")]
+    [InlineData("startCredits", "41:500:1")]
+    [InlineData("startCredits", "41:500, 41:600")]
+    [InlineData("startCredits", "x:500")]
     [InlineData("orderUrl", "javascript:alert(1)")]
     [InlineData("previewPort", "0")]
     [InlineData("previewPort", "70000")]
@@ -123,6 +132,28 @@ public sealed class PluginSettingsTests
         {
             read.ToString().Should().NotContain(value);
         }
+    }
+
+    /// <summary>Start credits are productId:credits pairs, comma-separated, spaces allowed.</summary>
+    [Fact]
+    public void Start_credits_are_product_credit_pairs()
+    {
+        var values = Valid();
+        values["integration:innovayse-sites:startCredits"] = " 41:500 , 42 : 100,";
+
+        var settings = PluginSettingsReader.Read(Config(values)).Settings!;
+
+        settings.StartCredits.Should().BeEquivalentTo(new Dictionary<int, long> { [41] = 500, [42] = 100 });
+    }
+
+    /// <summary>An empty start credits value is none.</summary>
+    [Fact]
+    public void An_empty_start_credits_value_is_none()
+    {
+        var values = Valid();
+        values["integration:innovayse-sites:startCredits"] = "  ";
+
+        PluginSettingsReader.Read(Config(values)).Settings!.StartCredits.Should().BeEmpty();
     }
 
     /// <summary>Https anywhere and plain HTTP to container names and local hosts are accepted.</summary>

@@ -32,6 +32,9 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Fulfilment;
 /// </remarks>
 internal sealed class CreditFulfilment
 {
+    /// <summary>The package the start credits are recorded as in innovayse-ai's ledger.</summary>
+    public const string StartCreditsPackage = "isites.start-credits";
+
     /// <summary>The settings.</summary>
     private readonly PluginSettings _settings;
 
@@ -59,15 +62,46 @@ internal sealed class CreditFulfilment
     public async Task PaidAsync(InvoicePaidContext context, CancellationToken ct)
     {
         var lines = CreditLines.From(context.InvoiceId, context.Lines, _settings);
-        if (lines.IsEmpty)
+        if (!lines.IsEmpty)
         {
-            return;
+            var (owner, purchase) = Keys(context.InvoiceId, context.ClientRef);
+            await _ai.GrantAsync(owner, lines.Credits, purchase, lines.PackageCode, ct);
+            await _ai.ResumeAsync(owner, purchase, ct);
+            _logger.LogInformation("AI credits of invoice {InvoiceId} granted: {Credits}.", context.InvoiceId, lines.Credits);
         }
 
-        var (owner, purchase) = Keys(context.InvoiceId, context.ClientRef);
-        await _ai.GrantAsync(owner, lines.Credits, purchase, lines.PackageCode, ct);
-        await _ai.ResumeAsync(owner, purchase, ct);
-        _logger.LogInformation("AI credits of invoice {InvoiceId} granted: {Credits}.", context.InvoiceId, lines.Credits);
+        await StartCreditsAsync(context, ct);
+    }
+
+    /// <summary>
+    /// Grants the one-time start credits of every <c>startCredits</c> product on the invoice. The host tells the plugin
+    /// neither the service nor whether an invoice is a renewal, so "first invoice only" is kept by the purchase key
+    /// instead: <c>{owner}-start-p{productId}</c> is the same for every invoice of that client and product, and
+    /// innovayse-ai grants a purchase key once, so the first paid invoice grants and every renewal (a $0 invoice of a free
+    /// product included) or replay is a no-op. A client therefore gets a product's start credits once, however many
+    /// services of it they order.
+    /// </summary>
+    /// <param name="context">The paid invoice.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task StartCreditsAsync(InvoicePaidContext context, CancellationToken ct)
+    {
+        var (owner, _) = Keys(context.InvoiceId, context.ClientRef);
+        foreach (var productId in context.Lines.Select(line => line.ProductId).Distinct())
+        {
+            if (!_settings.StartCredits.TryGetValue(productId, out var credits))
+            {
+                continue;
+            }
+
+            var purchase = string.Create(CultureInfo.InvariantCulture, $"{owner}-start-p{productId}");
+            await _ai.GrantAsync(owner, credits, purchase, StartCreditsPackage, ct);
+            _logger.LogInformation(
+                "AI start credits of product {ProductId} granted on invoice {InvoiceId}: {Credits} (once per client).",
+                productId,
+                context.InvoiceId,
+                credits);
+        }
     }
 
     /// <summary>Caps a refund by the credits still unused.</summary>

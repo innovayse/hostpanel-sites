@@ -99,6 +99,7 @@ The plugin icon (`package/icon.svg`), the cover and the screenshots use the Inno
 | `ownerPrefix` | text, required | 1-16 lowercase letters or digits, e.g. `hp1`; never change it once credits were sold. |
 | `prodProductIds` | text, required | Comma-separated hostpanel product ids of the hosting products a site is built on. |
 | `creditsProductIds`, `creditsSku` | text | The AI credits product(s); SKU defaults to `isites.credits`. |
+| `startCredits` | text | Optional one-time AI credits per product, `productId:credits` comma-separated (e.g. `41:500`): granted on the client's first paid invoice of that product (a $0 one included), never on renewals; once per client and product. |
 | `orderUrl` | url | The storefront page that sells the products; shown when something is missing. |
 | `nameservers` | textarea | One per line, shown on the Domain tab. |
 | `previewPort` | number | Optional, 1-65535: the port the live site's address carries. Only for a hosting stand-in that serves the sites on a non-default port; a stand-in that is not one of the customer's hosting services needs its origin in the package's `PREVIEW_ORIGINS` with the same port (`https://*.sites.example.com:8443`). The private preview's own link comes from innovayse-sites with its port. Leave empty when sites answer on 443. |

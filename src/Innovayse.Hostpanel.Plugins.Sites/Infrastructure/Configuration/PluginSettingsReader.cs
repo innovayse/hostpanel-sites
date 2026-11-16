@@ -56,6 +56,11 @@ internal static class PluginSettingsReader
             return Invalid("creditsProductIds");
         }
 
+        if (StartCredits(Value("startCredits")) is not { } startCredits)
+        {
+            return Invalid("startCredits");
+        }
+
         Uri? orderUrl = null;
         if (Value("orderUrl") is { Length: > 0 } order
             && (!Uri.TryCreate(order, UriKind.Absolute, out orderUrl) || orderUrl.Scheme is not ("https" or "http")))
@@ -97,6 +102,7 @@ internal static class PluginSettingsReader
                 sku,
                 orderUrl,
                 nameservers,
+                startCredits,
                 previewPort),
             null);
     }
@@ -119,6 +125,27 @@ internal static class PluginSettingsReader
             || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
             || host.EndsWith(".test", StringComparison.OrdinalIgnoreCase);
         return url.Scheme == Uri.UriSchemeHttps || (url.Scheme == Uri.UriSchemeHttp && local) ? url : null;
+    }
+
+    /// <summary>A comma-separated list of <c>productId:credits</c> pairs, both positive whole numbers, each product once.</summary>
+    /// <param name="value">The setting.</param>
+    /// <returns>The credits by product (empty when unset), or null when an item is not such a pair.</returns>
+    private static Dictionary<int, long>? StartCredits(string? value)
+    {
+        var credits = new Dictionary<int, long>();
+        foreach (var item in (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = item.Split(':', StringSplitOptions.TrimEntries);
+            if (parts.Length != 2
+                || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0
+                || !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var amount) || amount <= 0
+                || !credits.TryAdd(id, amount))
+            {
+                return null;
+            }
+        }
+
+        return credits;
     }
 
     /// <summary>A comma-separated list of positive product ids.</summary>
