@@ -22,7 +22,7 @@ public sealed class SiteLinksTests
     public async Task A_site_record_round_trips_and_an_unknown_one_is_null()
     {
         var (links, _) = Create();
-        var record = new SiteRecord(Guid.NewGuid(), 13, Guid.NewGuid(), Guid.NewGuid(), SiteState.Ready, DateTimeOffset.UnixEpoch);
+        var record = new SiteRecord(Guid.NewGuid(), Guid.NewGuid(), SiteState.Ready, DateTimeOffset.UnixEpoch);
 
         await links.SaveSiteAsync(10, record, CancellationToken.None);
 
