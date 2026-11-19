@@ -18,12 +18,19 @@ public sealed class BuilderRoutesTests
     /// <summary>A client world with a ready site, version 3 on the preview and version 2 live.</summary>
     /// <param name="deployment">The status of the newest prod deployment, or null for none.</param>
     /// <param name="liveRelease">The release live on prod; version 2's, unless the test makes the preview version live.</param>
+    /// <param name="withPreviewDomain">Whether the site has a preview address.</param>
     /// <returns>The world.</returns>
-    private static Calls World(string? deployment = "Succeeded", string liveRelease = "r2")
+    private static Calls World(string? deployment = "Succeeded", string liveRelease = "r2", bool withPreviewDomain = true)
     {
         var world = new Calls();
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("\"liveProdRelease\":null", $"\"liveProdRelease\":\"{liveRelease}\"", StringComparison.Ordinal));
+        var site = world.SiteJson().Replace("\"liveProdRelease\":null", $"\"liveProdRelease\":\"{liveRelease}\"", StringComparison.Ordinal);
+        if (!withPreviewDomain)
+        {
+            site = site.Replace(",\"previewDomain\":\"preview.bakery.example.test\"", string.Empty, StringComparison.Ordinal);
+        }
+
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, site);
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.OK, Version(3, "r3"));
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r2", HttpStatusCode.OK, Version(2, "r2"));
         var items = deployment is null ? string.Empty : $$"""{"id":"{{Guid.NewGuid()}}","versionNumber":2,"status":"{{deployment}}"}""";
@@ -63,18 +70,10 @@ public sealed class BuilderRoutesTests
     [InlineData(false)]
     public async Task The_preview_cannot_be_opened_without_a_version_or_a_preview_address(bool withoutVersion)
     {
-        var world = World();
+        var world = World(withPreviewDomain: withoutVersion);
         if (withoutVersion)
         {
             world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.NotFound, "{\"type\":\"VERSION_NOT_FOUND\"}");
-        }
-        else
-        {
-            world.Http.On(
-                HttpMethod.Get,
-                $"/api/v1/sites/{Calls.SiteId}",
-                HttpStatusCode.OK,
-                world.SiteJson().Replace(",\"previewDomain\":\"preview.bakery.example.test\"", string.Empty, StringComparison.Ordinal).Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r2\"", StringComparison.Ordinal));
         }
 
         var state = Calls.Json(await world.ClientAsync(Routes.SiteState));

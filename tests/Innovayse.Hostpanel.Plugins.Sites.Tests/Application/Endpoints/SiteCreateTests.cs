@@ -377,7 +377,7 @@ public sealed class SiteCreateTests
         Calls.Problem(await world.ClientAsync(Routes.SiteCreate, Body), HttpStatusCode.BadGateway);
 
         world.Host.Databases.Should().BeEmpty();
-        world.Host.Calls.Should().EndWith($"database:{LiveLabel}", $"removeDatabase:{LiveLabel}");
+        world.Host.Calls.Should().EndWith(new[] { $"database:{LiveLabel}", $"removeDatabase:{LiveLabel}" });
         State(world).Should().Be("WebsitesReady");
 
         world.Http.On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/prod/prepare", HttpStatusCode.NoContent);
