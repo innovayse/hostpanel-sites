@@ -6,7 +6,7 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
-## [2.0.0] - unreleased
+## [2.0.0] - 2026-11-20
 
 The new sites design: the preview and the live site both run in the client's own hosting account, and the preview opens in a new tab. This release breaks the 1.x set-up (see "Upgrading").
 
