@@ -7,7 +7,7 @@ internal static class TextKeys
     public const string AdminKeysConfigured = "admin.keysConfigured";
 
     /// <summary>
-    /// The admin overview's products line: <c>{0}</c> live, <c>{1}</c> stage and <c>{2}</c> credits product ids, <c>{3}</c> the
+    /// The admin overview's products line: <c>{0}</c> live hosting and <c>{1}</c> credits product ids, <c>{2}</c> the
     /// credits SKU.
     /// </summary>
     public const string AdminProducts = "admin.products";
@@ -23,6 +23,63 @@ internal static class TextKeys
 
     /// <summary>The hosting is suspended, so the site builder is unavailable.</summary>
     public const string SiteSuspended = "site.suspended";
+
+    /// <summary>The site builder cannot be reached right now.</summary>
+    public const string SiteUnavailable = "site.unavailable";
+
+    /// <summary>The service already has its site.</summary>
+    public const string CreateExists = "create.exists";
+
+    /// <summary>The create call carries no usable site name and address name.</summary>
+    public const string CreateBadBody = "create.badBody";
+
+    /// <summary>The site name is empty or too long; takes the limit as <c>{0}</c>.</summary>
+    public const string CreateBadName = "create.badName";
+
+    /// <summary>The address name is not a valid slug.</summary>
+    public const string CreateBadSlug = "create.badSlug";
+
+    /// <summary>The address name is taken.</summary>
+    public const string CreateSlugTaken = "create.slugTaken";
+
+    /// <summary>The hosting account already serves another site.</summary>
+    public const string CreateTargetShared = "create.targetShared";
+
+    /// <summary>The site was created.</summary>
+    public const string CreateDone = "create.done";
+
+    /// <summary>The hosting service has no domain to serve the site on.</summary>
+    public const string CreateNoDomain = "create.noDomain";
+
+    /// <summary>The hosting cannot take the site: the host offers no hosting access, or the service lacks SSH, websites or databases.</summary>
+    public const string CreateNoHosting = "create.noHosting";
+
+    /// <summary>The hosting offers no PHP version the sites run on; takes the oldest one as <c>{0}</c>.</summary>
+    public const string CreateNoPhp = "create.noPhp";
+
+    /// <summary>The host refused: the service is not set up for AI sites.</summary>
+    public const string CreateHostNotAllowed = "create.hostNotAllowed";
+
+    /// <summary>The host refused: the service is not the caller's.</summary>
+    public const string CreateHostNotFound = "create.hostNotFound";
+
+    /// <summary>The host refused: the service cannot take the change now.</summary>
+    public const string CreateHostUnavailable = "create.hostUnavailable";
+
+    /// <summary>The host refused: the service holds as many SSH keys or databases as allowed.</summary>
+    public const string CreateHostLimitReached = "create.hostLimitReached";
+
+    /// <summary>The host did not answer; try again later.</summary>
+    public const string CreateHostServerUnavailable = "create.hostServerUnavailable";
+
+    /// <summary>The host refused: it cannot accept the website as asked.</summary>
+    public const string CreateHostInvalid = "create.hostInvalid";
+
+    /// <summary>The host refused: the address already belongs to another website of the account.</summary>
+    public const string CreateHostConflict = "create.hostConflict";
+
+    /// <summary>The preview cannot be opened yet: the site has no preview address.</summary>
+    public const string PreviewNotReady = "preview.notReady";
 
     /// <summary>A chat message for a service that has no site yet.</summary>
     public const string ChatNoSite = "chat.noSite";
@@ -49,7 +106,7 @@ internal static class TextKeys
     /// <summary>The AI is checking a version.</summary>
     public const string ToolChecking = "tool.checking";
 
-    /// <summary>The AI is putting a version on the stage address.</summary>
+    /// <summary>The AI is putting a version on the preview address.</summary>
     public const string ToolDeploying = "tool.deploying";
 
     /// <summary>The AI is working on the site, for a tool with no friendly name.</summary>
@@ -105,12 +162,6 @@ internal static class TextKeys
 
     /// <summary>The publish button with the version it publishes.</summary>
     public const string StatePublish = "state.publish";
-
-    /// <summary>The note over the preview when its version is not live.</summary>
-    public const string NoteStagePending = "note.stagePending";
-
-    /// <summary>The note over the preview when its version is the live one.</summary>
-    public const string NoteStageLive = "note.stageLive";
 
     /// <summary>The note over the live site.</summary>
     public const string NoteLive = "note.live";
@@ -207,22 +258,4 @@ internal static class TextKeys
 
     /// <summary>The sentence <c>tool.workingDone</c>.</summary>
     public const string ToolWorkingDone = "tool.workingDone";
-
-    /// <summary>The sentence <c>selection.invalid</c>.</summary>
-    public const string SelectionInvalid = "selection.invalid";
-
-    /// <summary>The sentence <c>selection.stale</c>.</summary>
-    public const string SelectionStale = "selection.stale";
-
-    /// <summary>The sentence <c>selection.baseMoved</c>.</summary>
-    public const string SelectionBaseMoved = "selection.baseMoved";
-
-    /// <summary>The word <c>selection.text</c>.</summary>
-    public const string SelectionText = "selection.text";
-
-    /// <summary>The word <c>selection.image</c>.</summary>
-    public const string SelectionImage = "selection.image";
-
-    /// <summary>The sentence <c>result.reason.scope</c>.</summary>
-    public const string ReasonScope = "result.reason.scope";
 }

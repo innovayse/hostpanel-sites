@@ -51,11 +51,6 @@ internal static class PluginSettingsReader
             return Invalid("prodProductIds");
         }
 
-        if (Ids(Value("stageProductIds"), required: true) is not { } stage)
-        {
-            return Invalid("stageProductIds");
-        }
-
         if (Ids(Value("creditsProductIds"), required: false) is not { } credits)
         {
             return Invalid("creditsProductIds");
@@ -98,7 +93,6 @@ internal static class PluginSettingsReader
                 new UpstreamEndpoint(aiUrl, aiKey, limit),
                 prefix!,
                 prod,
-                stage,
                 credits,
                 sku,
                 orderUrl,

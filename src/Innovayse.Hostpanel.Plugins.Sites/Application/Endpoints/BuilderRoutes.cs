@@ -26,9 +26,6 @@ internal sealed class BuilderRoutes
     /// <summary>The names innovayse-sites gives a deployment that put its release live.</summary>
     private const string DeploymentSucceeded = "Succeeded";
 
-    /// <summary>The id of the preview block's stage source in <c>views/builder.json</c>.</summary>
-    private const string PreviewSourceStage = "preview";
-
     /// <summary>The id of the preview block's live source in <c>views/builder.json</c>.</summary>
     private const string PreviewSourceLive = "live";
 
@@ -83,6 +80,7 @@ internal sealed class BuilderRoutes
             return RouteContext.Ok(new BuilderStateView(
                 none,
                 false,
+                false,
                 SiteStatuses.PublishNone,
                 path,
                 order,
@@ -98,19 +96,21 @@ internal sealed class BuilderRoutes
 
         // By release, never from a page of versions: a site past the newest page would show nothing live and offer no publish.
         var live = await VersionOfAsync(site.Id, site.LiveProdRelease, ct);
-        var stage = site.LiveStageRelease == site.LiveProdRelease ? live : await VersionOfAsync(site.Id, site.LiveStageRelease, ct);
-        var canPublish = stage is not null && stage.ReleaseId != site.LiveProdRelease;
-        var latest = await _sites.LatestDeploymentAsync(site.Id, SiteTarget.Prod, ct);
+        var onPreview = site.LiveStageRelease == site.LiveProdRelease ? live : await VersionOfAsync(site.Id, site.LiveStageRelease, ct);
+        var canPublish = onPreview is not null && onPreview.ReleaseId != site.LiveProdRelease;
+        var canPreview = onPreview is not null && !string.IsNullOrEmpty(site.Prod?.PreviewDomain);
+        var latest = await _sites.LatestDeploymentAsync(site.Id, SiteEnvironment.Prod, ct);
         var liveText = live is null ? Texts.Get(TextKeys.StateNoLive, route.Language) : Texts.Get(TextKeys.StateLive, route.Language, live.Number);
         var headline = Join(
             site.DisplayName,
             site.Prod?.Domain,
             liveText,
-            canPublish ? Texts.Get(TextKeys.StateReady, route.Language, stage!.Number) : null,
+            canPublish ? Texts.Get(TextKeys.StateReady, route.Language, onPreview!.Number) : null,
             credits);
         return RouteContext.Ok(new BuilderStateView(
             headline,
             canPublish,
+            canPreview,
             PublishState(latest),
             path,
             order,
@@ -118,14 +118,11 @@ internal sealed class BuilderRoutes
             site.Prod?.Domain,
             liveText,
             credits,
-            canPublish ? Texts.Get(TextKeys.StatePublish, route.Language, stage!.Number) : null,
-            PreviewNotes(stage, live, route.Language),
-            PublishState(await _sites.LatestDeploymentAsync(site.Id, SiteTarget.Stage, ct)),
-            canPublish ? stage!.Number : null,
-            // The release the selection check compares with (site.LiveStageRelease), never the version's own ReleaseId: a version
-            // deployed again carries a newer release than the one a deploy or an undo left live, and the two would differ.
-            stage is null ? null : site.LiveStageRelease,
-            stage?.Number));
+            canPublish ? Texts.Get(TextKeys.StatePublish, route.Language, onPreview!.Number) : null,
+            LiveNotes(live, route.Language),
+            PublishState(await _sites.LatestDeploymentAsync(site.Id, SiteEnvironment.Stage, ct)),
+            canPublish ? onPreview!.Number : null,
+            onPreview?.Number));
     }
 
     /// <summary>Puts the previous version back on the preview; the live site is not touched.</summary>
@@ -169,19 +166,13 @@ internal sealed class BuilderRoutes
         return RouteContext.Ok(new MessageView(Texts.Get(TextKeys.UndoStarted, route.Language)));
     }
 
-    /// <summary>The sentence over each preview source; a source with no version on it has none.</summary>
-    /// <param name="stage">The version on the preview, or null.</param>
+    /// <summary>The sentence over the live site's frame; a site with no version live has none.</summary>
     /// <param name="live">The version live, or null.</param>
     /// <param name="language">The reader's language.</param>
     /// <returns>The sentences by source id.</returns>
-    private static Dictionary<string, string> PreviewNotes(VersionInfo? stage, VersionInfo? live, string? language)
+    private static Dictionary<string, string> LiveNotes(VersionInfo? live, string? language)
     {
         var notes = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (stage is not null)
-        {
-            notes[PreviewSourceStage] = Texts.Get(stage.Number == live?.Number ? TextKeys.NoteStageLive : TextKeys.NoteStagePending, language, stage.Number);
-        }
-
         if (live is not null)
         {
             notes[PreviewSourceLive] = Texts.Get(TextKeys.NoteLive, language, live.Number);

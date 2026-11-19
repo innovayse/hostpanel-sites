@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Host;
 using Innovayse.Hostpanel.Plugins.Sites.Application;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Fulfilment;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
@@ -10,22 +11,24 @@ using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 /// <summary>
-/// One client's world for route tests: its services (live 10 on product 4, stage 13 on product 5, credits 12 on
-/// product 6), its store, the fake upstreams, a capturing logger, and calls of the plugin as the host makes them.
+/// One client's world for route tests: its services (live 10 on product 4, credits 12 on product 6), its store, the fake upstreams, a capturing logger, and calls of the plugin as the host makes them.
 /// </summary>
 public sealed class Calls
 {
     /// <summary>The live hosting service.</summary>
     public const int Prod = 10;
 
-    /// <summary>The stage service.</summary>
-    public const int Stage = 13;
-
     /// <summary>The site innovayse-sites creates.</summary>
     public static readonly Guid SiteId = Guid.Parse("0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d");
 
-    /// <summary>The host API of a client call: the live, stage and credits services of this client.</summary>
-    public FakeHostApi Host { get; } = new FakeHostApi().With(Prod, 4, domain: "bakery.example.test").With(Stage, 5, domain: "stage-bakery.example.test").With(12, 6);
+    /// <summary>The preview domain of the site: a subdomain of the live service's domain.</summary>
+    public const string PreviewDomain = "preview.bakery.example.test";
+
+    /// <summary>The host API of a client call: the live and credits services of this client.</summary>
+    public FakeHostApi Host { get; } = new FakeHostApi().With(Prod, 4, domain: "bakery.example.test").With(12, 6);
+
+    /// <summary>Whether the host of a client call offers the hosting capability; false makes it an older host with the base API only.</summary>
+    public bool HostOffersHosting { get; set; } = true;
 
     /// <summary>The client-scoped store a client call gets.</summary>
     public FakeStore Store { get; } = new();
@@ -37,7 +40,7 @@ public sealed class Calls
     public FakeHostApi AdminHost { get; } = new();
 
     /// <summary>The fake upstreams, innovayse-sites and innovayse-ai.</summary>
-    public FakeHttp Http { get; } = new FakeHttp().On(HttpMethod.Delete, "/api/v1/sites/", HttpStatusCode.NoContent);
+    public FakeHttp Http { get; } = new();
 
     /// <summary>Every line the plugin logged, for leak checks.</summary>
     public CapturingLogger Logs { get; } = new();
@@ -52,13 +55,12 @@ public sealed class Calls
     public string Owner => FulfilmentTestData.Owner;
 
     /// <summary>The site as innovayse-sites answers it.</summary>
-    /// <param name="liveStage">The release live on stage, or null.</param>
+    /// <param name="liveStage">The release live on the preview, or null.</param>
     /// <param name="owner">The owner, or this client's.</param>
     /// <returns>The JSON.</returns>
     public string SiteJson(string? liveStage = "r3", string? owner = null) => $$"""
         {"id":"{{SiteId}}","slug":"bakery","displayName":"Bakery","ownerRef":"{{owner ?? Owner}}","status":"Active",
-         "stage":{"host":"sites-host","port":22,"user":"u13","domain":"stage-bakery.example.test","hasKey":true,"keyFingerprint":"SHA256:x"},
-         "prod":{"host":"sites-host","port":22,"user":"u10","domain":"bakery.example.test","hasKey":true,"keyFingerprint":"SHA256:y"},
+         "prod":{"host":"sites-host","port":22,"user":"u10","domain":"bakery.example.test","hasKey":true,"keyFingerprint":"SHA256:y","previewDomain":"preview.bakery.example.test"},
          "lastVersionNumber":3,"liveStageRelease":{{(liveStage is null ? "null" : $"\"{liveStage}\"")}},"liveProdRelease":null,
          "createdAt":"2026-10-31T10:00:00Z","updatedAt":"2026-10-31T10:00:00Z"}
         """;
@@ -112,13 +114,25 @@ public sealed class Calls
             Route = route.Template,
             Language = language,
             Caller = new PluginCaller { ClientRef = admin ? null : ClientRef, UserRef = "user-ref" },
-            Host = admin ? AdminHost : Host,
+            Host = admin ? AdminHost : ClientHost(),
             Store = admin ? AdminStore : Store,
             RouteValues = values,
             Query = query ?? [],
             Body = bytes,
             ContentType = body is null ? null : contentType,
         };
+    }
+
+    /// <summary>The host API a client call gets: the fake itself, or a host that offers the base API only.</summary>
+    /// <returns>The host API.</returns>
+    private IPluginHostApi ClientHost()
+    {
+        if (HostOffersHosting)
+        {
+            return Host;
+        }
+
+        return new PlainHostApi(Host);
     }
 
     /// <summary>The JSON of a reply, serialised as the host serialises it.</summary>

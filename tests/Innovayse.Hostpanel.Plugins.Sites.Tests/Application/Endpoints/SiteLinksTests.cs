@@ -22,7 +22,7 @@ public sealed class SiteLinksTests
     public async Task A_site_record_round_trips_and_an_unknown_one_is_null()
     {
         var (links, _) = Create();
-        var record = new SiteRecord(Guid.NewGuid(), 13, Guid.NewGuid(), Guid.NewGuid(), SiteState.Ready, DateTimeOffset.UnixEpoch);
+        var record = new SiteRecord(Guid.NewGuid(), Guid.NewGuid(), SiteState.Ready, DateTimeOffset.UnixEpoch);
 
         await links.SaveSiteAsync(10, record, CancellationToken.None);
 
@@ -51,7 +51,10 @@ public sealed class SiteLinksTests
     [Theory]
     [InlineData("\"Creating\"", nameof(SiteState.Creating))]
     [InlineData("\"Ready\"", nameof(SiteState.Ready))]
-    [InlineData("\"StageBound\"", nameof(SiteState.StageBound))]
+    [InlineData("\"StageBound\"", nameof(SiteState.Creating))]
+    [InlineData("\"Targeted\"", nameof(SiteState.Targeted))]
+    [InlineData("\"WebsitesReady\"", nameof(SiteState.WebsitesReady))]
+    [InlineData("\"LivePrepared\"", nameof(SiteState.LivePrepared))]
     [InlineData("0", nameof(SiteState.Creating))]
     [InlineData("1", nameof(SiteState.Ready))]
     [InlineData("2", null)]
@@ -60,7 +63,7 @@ public sealed class SiteLinksTests
     public async Task A_stored_state_reads_by_name_or_by_the_old_numbering(string stored, string? expected)
     {
         var (links, store) = Create();
-        store.Values["site:10"] = $$"""{"siteId":"{{Guid.NewGuid()}}","stageServiceId":13,"state":{{stored}},"createdAt":"1970-01-01T00:00:00+00:00"}""";
+        store.Values["site:10"] = $$"""{"siteId":"{{Guid.NewGuid()}}","state":{{stored}},"createdAt":"1970-01-01T00:00:00+00:00"}""";
 
         var record = await links.SiteAsync(10, CancellationToken.None);
 
@@ -76,23 +79,21 @@ public sealed class SiteLinksTests
         ((int)SiteState.Creating).Should().Be(1);
         ((int)SiteState.Ready).Should().Be(2);
 
-        await links.SaveSiteAsync(10, new SiteRecord(Guid.NewGuid(), 13, null, null, SiteState.Creating, DateTimeOffset.UnixEpoch), CancellationToken.None);
+        await links.SaveSiteAsync(10, new SiteRecord(Guid.NewGuid(), null, SiteState.Creating, DateTimeOffset.UnixEpoch), CancellationToken.None);
 
         store.Json("site:10").GetProperty("state").GetString().Should().Be("Creating");
     }
 
-    /// <summary>Stage claims conversations and their reset round trip.</summary>
+    /// <summary>The conversation and the chat of a service round trip and are cleared together by a reset.</summary>
     [Fact]
-    public async Task Stage_claims_conversations_and_their_reset_round_trip()
+    public async Task Conversations_and_their_reset_round_trip()
     {
         var (links, _) = Create();
         var conversation = Guid.NewGuid();
 
-        await links.ClaimStageAsync(13, 10, CancellationToken.None);
         await links.SaveConversationAsync(10, conversation, CancellationToken.None);
         await links.AppendChatAsync(10, "user", "Hi", CancellationToken.None);
 
-        (await links.StageOwnerAsync(13, CancellationToken.None)).Should().Be(10);
         (await links.ConversationAsync(10, CancellationToken.None)).Should().Be(conversation);
         await links.ResetChatAsync(10, CancellationToken.None);
         (await links.ConversationAsync(10, CancellationToken.None)).Should().BeNull();

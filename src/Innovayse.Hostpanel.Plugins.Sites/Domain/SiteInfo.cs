@@ -6,10 +6,9 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 /// <param name="DisplayName">The name the owner gave it.</param>
 /// <param name="OwnerRef">The normalised owner reference (<c>prefix:clientRef</c>).</param>
 /// <param name="Status">The lifecycle status name, as innovayse-sites writes it.</param>
-/// <param name="Stage">The stage target, or null until one is set.</param>
-/// <param name="Prod">The prod target, or null until one is set.</param>
+/// <param name="Prod">The hosting account, or null until one is set.</param>
 /// <param name="LastVersionNumber">The number of the latest version; 0 before the first.</param>
-/// <param name="LiveStageRelease">The release live on stage, or null.</param>
+/// <param name="LiveStageRelease">The release live on the preview, or null.</param>
 /// <param name="LiveProdRelease">The release live on prod, or null.</param>
 internal sealed record SiteInfo(
     Guid Id,
@@ -17,7 +16,6 @@ internal sealed record SiteInfo(
     string DisplayName,
     string OwnerRef,
     string Status,
-    TargetInfo? Stage,
     TargetInfo? Prod,
     int LastVersionNumber,
     string? LiveStageRelease,

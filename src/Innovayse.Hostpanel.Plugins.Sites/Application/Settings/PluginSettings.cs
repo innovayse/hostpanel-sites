@@ -11,18 +11,16 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 /// <param name="AiApi">innovayse-ai, with the Sites service key.</param>
 /// <param name="OwnerPrefix">The owner reference prefix.</param>
 /// <param name="ProdProductIds">The live hosting products.</param>
-/// <param name="StageProductIds">The stage hosting products.</param>
 /// <param name="CreditsProductIds">The AI credits products (besides the SKU).</param>
 /// <param name="CreditsSku">The AI credits SKU, lowercased.</param>
-/// <param name="OrderUrl">The storefront page that sells the three products, or null.</param>
+/// <param name="OrderUrl">The storefront page that sells the hosting and credits products, or null.</param>
 /// <param name="Nameservers">The name servers shown for the domain.</param>
-/// <param name="PreviewPort">The port the preview links carry (a dev hosting stand-in that does not serve on 80/443), or null for none.</param>
+/// <param name="PreviewPort">The port the live address carries (a dev hosting stand-in that does not serve on 80/443), or null for none.</param>
 internal sealed record PluginSettings(
     UpstreamEndpoint SitesApi,
     UpstreamEndpoint AiApi,
     string OwnerPrefix,
     IReadOnlySet<int> ProdProductIds,
-    IReadOnlySet<int> StageProductIds,
     IReadOnlySet<int> CreditsProductIds,
     string CreditsSku,
     Uri? OrderUrl,
@@ -44,5 +42,5 @@ internal sealed record PluginSettings(
     /// <summary>Describes the settings without either key.</summary>
     /// <returns>The addresses, prefix and product ids.</returns>
     public override string ToString() =>
-        $"sites {SitesApi}, ai {AiApi}, prefix {OwnerPrefix}, prod [{string.Join(',', ProdProductIds)}], stage [{string.Join(',', StageProductIds)}]";
+        $"sites {SitesApi}, ai {AiApi}, prefix {OwnerPrefix}, prod [{string.Join(',', ProdProductIds)}]";
 }

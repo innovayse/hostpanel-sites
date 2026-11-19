@@ -26,7 +26,6 @@ internal static class VersionChecks
         ["composer-unchanged"] = TextKeys.ReasonPolicy,
         ["forbidden-calls"] = TextKeys.ReasonPolicy,
         ["migration-lint"] = TextKeys.ReasonPolicy,
-        ["scoped-edit"] = TextKeys.ReasonScope,
     };
 
     /// <summary>How many of a version's checks passed, in the reader's language.</summary>

@@ -19,6 +19,9 @@ public sealed class SiteStateJsonConverterTests
     [Theory]
     [InlineData("\"Creating\"", "Creating")]
     [InlineData("\"Ready\"", "Ready")]
+    [InlineData("\"Targeted\"", "Targeted")]
+    [InlineData("\"WebsitesReady\"", "WebsitesReady")]
+    [InlineData("\"LivePrepared\"", "LivePrepared")]
     [InlineData("0", "Creating")]
     [InlineData("1", "Ready")]
     public void Reads_a_member_name_and_the_legacy_numbers(string json, string expected)
@@ -27,6 +30,24 @@ public sealed class SiteStateJsonConverterTests
 
         state.ToString().Should().Be(expected);
         JsonSerializer.Serialize(state, Options).Should().Be($"\"{expected}\"");
+    }
+
+    /// <summary>The retired name of a site whose stage account was bound reads as creating, and is never written again.</summary>
+    [Fact]
+    public void The_retired_stage_bound_name_reads_as_creating()
+    {
+        var state = JsonSerializer.Deserialize<SiteState>("\"StageBound\"", Options);
+
+        state.Should().Be(SiteState.Creating);
+        JsonSerializer.Serialize(state, Options).Should().Be("\"Creating\"");
+    }
+
+    /// <summary>The numbers of the states are fixed: 3 belonged to the retired state and is not reused.</summary>
+    [Fact]
+    public void The_state_numbers_keep_the_retired_value_free()
+    {
+        new[] { SiteState.Creating, SiteState.Ready, SiteState.Targeted, SiteState.WebsitesReady, SiteState.LivePrepared }
+            .Select(state => (int)state).Should().Equal(1, 2, 4, 5, 6);
     }
 
     /// <summary>A comma list, a number in a string, surrounding spaces, another letter case and an unknown word do not read.</summary>

@@ -8,8 +8,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 
 /// <summary>
 /// The plugin's records in the host's store, which keys them by plugin and client, so another client never reads them:
-/// <c>site:{serviceId}</c> the site of a live service, <c>stage-used:{stageServiceId}</c> the live service a stage
-/// account is bound to, <c>conv:{serviceId}</c> the conversation, <c>chat:{serviceId}</c> the last 40 messages,
+/// <c>site:{serviceId}</c> the site of a live service, <c>conv:{serviceId}</c> the conversation, <c>chat:{serviceId}</c> the last 40 messages,
 /// <c>turn:{serviceId}</c> the turn whose answer the history does not hold yet.
 /// Each record is stored as JSON text, written and read only by <c>WriteAsync</c> and <c>ReadAsync</c>; a record that
 /// does not read is treated as missing, and logged.
@@ -55,21 +54,6 @@ internal sealed class SiteLinks
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
     public Task SaveSiteAsync(int serviceId, SiteRecord record, CancellationToken ct) => WriteAsync(Key("site", serviceId), record, ct);
-
-    /// <summary>The live service a stage account is bound to, or null.</summary>
-    /// <param name="stageServiceId">The stage service.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The live service id, or null.</returns>
-    public async Task<int?> StageOwnerAsync(int stageServiceId, CancellationToken ct) =>
-        (await ReadAsync<StageClaim>(Key("stage-used", stageServiceId), ct))?.ProdServiceId;
-
-    /// <summary>Binds a stage account to a live service.</summary>
-    /// <param name="stageServiceId">The stage service.</param>
-    /// <param name="prodServiceId">The live service.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>A task.</returns>
-    public Task ClaimStageAsync(int stageServiceId, int prodServiceId, CancellationToken ct) =>
-        WriteAsync(Key("stage-used", stageServiceId), new StageClaim(prodServiceId), ct);
 
     /// <summary>The conversation of a live service, or null.</summary>
     /// <param name="serviceId">The live service.</param>
@@ -227,10 +211,6 @@ internal sealed class SiteLinks
     /// <returns>A task.</returns>
     private Task WriteAsync(string key, object value, CancellationToken ct) =>
         _store.SetAsync(key, JsonSerializer.Serialize(value, value.GetType(), Json), ct);
-
-    /// <summary>The live service a stage account is bound to.</summary>
-    /// <param name="ProdServiceId">The live service.</param>
-    private sealed record StageClaim(int ProdServiceId);
 
     /// <summary>The conversation of a live service.</summary>
     /// <param name="ConversationId">The conversation.</param>

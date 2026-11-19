@@ -16,7 +16,7 @@ public sealed class SiteReadPublishTests
         """;
 
     /// <summary>A client world whose live service has a site, which innovayse-sites answers.</summary>
-    /// <param name="liveStage">The release live on stage, or null when nothing is on stage.</param>
+    /// <param name="liveStage">The release live on the preview, or null when nothing is on it.</param>
     /// <param name="owner">The owner the site names, or null for this client's own.</param>
     /// <returns>The prepared world.</returns>
     private static Calls WithSite(string? liveStage = "r3", string? owner = null)
@@ -25,8 +25,6 @@ public sealed class SiteReadPublishTests
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new
         {
             siteId = Calls.SiteId,
-            stageServiceId = 13,
-            stageKeyId = Guid.NewGuid(),
             prodKeyId = Guid.NewGuid(),
             state = "Ready",
             createdAt = DateTimeOffset.UnixEpoch,
@@ -49,64 +47,60 @@ public sealed class SiteReadPublishTests
         var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
 
         site.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
-            "hasSite", "status", "statusText", "name", "stageUrl", "prodUrl", "domain", "nameservers", "lastVersion", "liveStage", "liveProd");
+            "hasSite", "status", "statusText", "name", "prodUrl", "domain", "nameservers", "lastVersion", "livePreview", "liveProd");
         site.GetProperty("statusText").GetString().Should().Be("Active");
-        site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test/?release=r3");
         site.GetProperty("nameservers").EnumerateArray().Select(n => n.GetProperty("name").GetString()).Should().Equal("ns1.example.test", "ns2.example.test");
-        site.GetRawText().Should().NotContain("u10").And.NotContain("sites-host").And.NotContain(Calls.SiteId.ToString()).And.NotContain(world.Owner).And.NotContain("SHA256");
+        site.GetRawText().Should().NotContain("preview.bakery").And.NotContain("u10").And.NotContain("sites-host").And.NotContain(Calls.SiteId.ToString()).And.NotContain(world.Owner).And.NotContain("SHA256");
     }
 
-    /// <summary>Preview links carry the configured port and keep HTTPS outside dev domains.</summary>
+    /// <summary>The live address carries the configured port and stays on http only on a dev domain.</summary>
     [Fact]
-    public async Task Preview_links_carry_the_configured_port_and_keep_https_outside_dev_domains()
+    public async Task The_live_address_carries_the_configured_port_on_a_dev_domain()
     {
         var world = WithSite();
         world.Settings["integration:innovayse-sites:previewPort"] = "8088";
 
         var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
 
-        site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test:8088/?release=r3");
         site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test:8088/");
     }
 
-    /// <summary>A localhost domain, the one name a local preview may frame, stays on plain http.</summary>
+    /// <summary>A localhost domain, the one name a local frame may show, stays on plain http.</summary>
     [Fact]
     public async Task A_localhost_domain_stays_on_plain_http()
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("stage-bakery.example.test", "bakery-stage.localhost", StringComparison.Ordinal));
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("\"domain\":\"bakery.example.test\"", "\"domain\":\"bakery.localhost\"", StringComparison.Ordinal));
 
         var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
 
-        site.GetProperty("stageUrl").GetString().Should().Be("http://bakery-stage.localhost/?release=r3");
+        site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.localhost/");
     }
 
     /// <summary>
-    /// Each preview address names the release live on its target, so a new deploy or a publish gives the frame a new address
-    /// and the browser cannot show the page it cached for the old one.
+    /// The live address names the release live, so a publish gives the frame a new address and the browser cannot show the page
+    /// it cached for the old one; the release is escaped.
     /// </summary>
     [Fact]
-    public async Task Each_preview_address_names_the_release_live_on_its_target()
+    public async Task The_live_address_names_the_release_live()
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson("r 4/5").Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r3\"", StringComparison.Ordinal));
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r 4/5\"", StringComparison.Ordinal));
 
         var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
 
-        site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test/?release=r%204%2F5");
-        site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test/?release=r3");
+        site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test/?release=r%204%2F5");
     }
 
-    /// <summary>A target with no release live yet has its plain address.</summary>
+    /// <summary>A site with no release live yet has its plain live address.</summary>
     [Fact]
-    public async Task A_target_with_no_release_live_has_its_plain_address()
+    public async Task A_site_with_no_release_live_has_its_plain_address()
     {
         var world = WithSite();
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(liveStage: null));
 
         var site = Calls.Json(await world.ClientAsync(Routes.SiteGet));
 
-        site.GetProperty("stageUrl").GetString().Should().Be("http://stage-bakery.example.test/");
         site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test/");
     }
 
@@ -163,15 +157,15 @@ public sealed class SiteReadPublishTests
         world.Http.Requests.Last().PathAndQuery.Should().EndWith("versions?pageNumber=1&pageSize=20");
     }
 
-    /// <summary>A version on stage or live shows where it is instead of built.</summary>
+    /// <summary>A version on the preview or live shows where it is instead of built.</summary>
     [Fact]
-    public async Task A_version_on_stage_or_live_shows_where_it_is_instead_of_built()
+    public async Task A_version_on_the_preview_or_live_shows_where_it_is_instead_of_built()
     {
         var world = WithSite(liveStage: "r3");
 
         var versions = Calls.Json(await world.ClientAsync(Routes.SiteVersions));
 
-        versions[0].GetProperty("status").GetString().Should().Be("On stage");
+        versions[0].GetProperty("status").GetString().Should().Be("On preview");
         versions[1].GetProperty("status").GetString().Should().Be("Built");
     }
 
@@ -202,7 +196,7 @@ public sealed class SiteReadPublishTests
         world.Http.Requests.Last().PathAndQuery.Should().Be($"/api/v1/sites/{Calls.SiteId}/versions/3/publish");
     }
 
-    /// <summary>A button still showing a version stage moved past is refused in the service's own check, with the sentence and in the reader's language.</summary>
+    /// <summary>A button still showing a version the preview moved past is refused in the service's own check, with the sentence and in the reader's language.</summary>
     /// <param name="status">The upstream's status.</param>
     /// <param name="code">The upstream's code.</param>
     [Theory]
@@ -232,13 +226,13 @@ public sealed class SiteReadPublishTests
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
     }
 
-    /// <summary>Publish without anything on stage is a sentence.</summary>
+    /// <summary>Publish without anything on the preview is a sentence.</summary>
     [Fact]
-    public async Task Publish_without_anything_on_stage_is_a_sentence()
+    public async Task Publish_without_anything_on_the_preview_is_a_sentence()
     {
         var world = WithSite(liveStage: null);
 
-        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { expectedVersion = 3 }), HttpStatusCode.Conflict).Should().Contain("stage");
+        Calls.Problem(await world.ClientAsync(Routes.SitePublish, new { expectedVersion = 3 }), HttpStatusCode.Conflict).Should().Contain("preview");
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
     }
 

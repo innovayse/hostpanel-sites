@@ -5,7 +5,7 @@
 # Usage: scripts/package.sh <version> <assembly-dir> <output-dir>
 #        scripts/package.sh --check-origins
 #
-# Env:   PREVIEW_ORIGINS  optional: comma-separated extra origins the "Open stage preview" / "Open live site" links may open,
+# Env:   PREVIEW_ORIGINS  optional: comma-separated extra origins the "Open live site" links may open,
 #                         each https://host or https://*.domain with an optional :port (e.g. "https://*.sites.example.com").
 #                         Leave it empty for a package that works on every Hostpanel install: the host lets the links
 #                         open the reader's own hosting service domains, so the manifest then keeps an empty

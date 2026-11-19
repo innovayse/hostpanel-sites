@@ -15,7 +15,7 @@ public static class Routes
     /// <summary>Reads a page of the site's versions.</summary>
     public static readonly HostRoute SiteVersions = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteVersions);
 
-    /// <summary>Publishes the version live on stage to prod.</summary>
+    /// <summary>Publishes the version live on the preview to the live site.</summary>
     public static readonly HostRoute SitePublish = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePublish);
 
     /// <summary>Reads the caller's AI credits on the service tab.</summary>
@@ -27,8 +27,8 @@ public static class Routes
     /// <summary>Puts the previous version back on the preview.</summary>
     public static readonly HostRoute SiteUndo = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteUndo);
 
-    /// <summary>Looks a claimed selection up against the version on the preview.</summary>
-    public static readonly HostRoute SiteSelection = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteSelection);
+    /// <summary>Issues the link that opens the private preview.</summary>
+    public static readonly HostRoute SitePreviewLink = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePreviewLink);
 
     /// <summary>Sends a chat message; answers a stream.</summary>
     public static readonly HostRoute ChatSend = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat);

@@ -74,7 +74,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
 
         var sites = new SitesApi(_httpClients, settings.SitesApi);
         var ai = new AiSitesApi(_httpClients, settings.AiApi, _time);
-        var siteRoutes = new SiteRoutes(settings, sites, ai, _logger, _time);
+        var siteRoutes = new SiteRoutes(settings, sites, ai, _logger);
         var adminRoutes = new AdminRoutes(settings, sites, ai, siteRoutes, _logger);
         try
         {
@@ -96,18 +96,18 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                 return problem!;
             }
 
-            var chatRoutes = new ChatRoutes(settings, ai, sites, siteRoutes, new SelectionRoutes(sites, siteRoutes), new TurnResults(sites, _logger), _logger);
+            var chatRoutes = new ChatRoutes(settings, ai, siteRoutes, new TurnResults(sites, _logger), _logger);
             var builderRoutes = new BuilderRoutes(settings, sites, ai, siteRoutes, _logger);
             return (call.Area, call.Method, call.Route) switch
             {
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Site) => await siteRoutes.GetAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Site) => await siteRoutes.CreateAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Site) => await new SiteCreation(sites, siteRoutes, _logger, _time).CreateAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePreviewLink) => await new PreviewRoutes(sites, siteRoutes, _logger).LinkAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteVersions) => await siteRoutes.VersionsAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePublish) => await siteRoutes.PublishAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteCredits) => await siteRoutes.CreditsAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteState) => await builderRoutes.StateAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteUndo) => await builderRoutes.UndoAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteSelection) => await new SelectionRoutes(sites, siteRoutes).ResolveAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat) => await chatRoutes.SendAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Chat) => await chatRoutes.HistoryAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.ChatReset) => await chatRoutes.ResetAsync(route, ct),

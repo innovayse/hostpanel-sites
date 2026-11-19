@@ -92,7 +92,6 @@ internal sealed class AdminRoutes
                 TextKeys.AdminProducts,
                 call.Language,
                 string.Join(ProductSeparator, _settings.ProdProductIds),
-                string.Join(ProductSeparator, _settings.StageProductIds),
                 string.Join(ProductSeparator, _settings.CreditsProductIds),
                 _settings.CreditsSku),
             Version: version));

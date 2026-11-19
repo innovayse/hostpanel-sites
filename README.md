@@ -11,8 +11,10 @@ Licence: see [LICENSE](LICENSE). The plugin is free: it is listed on the plugin 
 
 A free, signed hostpanel plugin (`innovayse-sites`, manifest v2, type `Fulfilment`) that sells and runs the AI
 site builder inside a hostpanel client panel: AI credits granted when an invoice is paid, one site per live hosting
-service (stage + prod hosting accounts), a streamed chat with the AI, a stage preview and a Publish button. hostpanel
-stays generic; everything specific to Innovayse lives here.
+service, a streamed chat with the AI, a private preview and a Publish button. The live site and its private preview are
+two websites of the customer's own hosting account: the plugin asks the host to create them, with a database each, and
+the preview opens in a new tab through a short-lived link. hostpanel stays generic; everything specific to Innovayse
+lives here.
 
 ## What it does
 
@@ -22,17 +24,17 @@ stays generic; everything specific to Innovayse lives here.
 | Refund advice | Caps a refund at the other product lines plus the credits lines' amount × unused share. |
 | Invoice refunded | Takes back `floor(granted × min(1, refunded / credits lines' amount))` credits, as a cumulative target. |
 | Renewal lapsed | Pauses the owner's AI until a newer payment resumes it. |
-| `POST /services/{serviceId}/site` | Binds the live hosting service and a free stage hosting service to a new site; the host issues an SSH deploy key on each account and the plugin hands it straight to innovayse-sites. |
+| `POST /services/{serviceId}/site` | Creates the site in the customer's own hosting account, in recorded steps (see "How a site is created"). The first call carries the site name and address name; a failed or cut-off call is finished by the next one, which needs no body. |
 | `GET /services/{serviceId}/site`, `…/site/versions` (`?page=`), `…/site/credits` | The site (no host, user, key, site id or owner), its versions, the client's credits. |
-| `GET /services/{serviceId}/site/state` | What the builder page's top line reads: site name and domain, live and credits badges, the add-credits link, the Publish button's visibility, label and `publishVersion`, the publish state and the sentence over each preview source. Every value is read from the services; none is remembered. |
-| `POST /services/{serviceId}/site/undo` | Puts the previous version back on the stage preview; the live site is not touched (`strict` rate limit, `PlaceNewOrders`). |
-| `POST /services/{serviceId}/site/selection` | Looks the elements a browser claims are selected on the preview up against the version held there and answers their labels; a stale release or an unknown id goes no further (`strict` rate limit, `ViewProductsServices`). The chat send repeats the same check before the AI hears of the turn. |
-| `POST /services/{serviceId}/site/publish` | Publishes the version live on stage to prod (client button only; `strict` rate limit, `PlaceNewOrders`; the builder sends the `expectedVersion` it showed, from `publishVersion`). |
-| `POST` / `GET /services/{serviceId}/site/chat`, `GET …/site/chat/status`, `POST …/site/chat/reset` | Streams an AI turn (a message of at most 8000 characters, optionally with a preview selection; `heavy` rate limit) into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; after a turn whose stream was cut off (a reload), the history and the status read the conversation from innovayse-ai, show that it still runs and keep its answer once it has ended; starts a new conversation. |
+| `GET /services/{serviceId}/site/state` | What the builder page's top line reads: site name and domain, live and credits badges, the add-credits link, the Publish button's visibility, label and `publishVersion`, `canPreview` (a version is on the private preview and the site has a preview address), the publish state and the sentence over the live site's frame. Every value is read from the services; none is remembered. |
+| `POST /services/{serviceId}/site/undo` | Puts the previous version back on the private preview; the live site is not touched (`strict` rate limit, `PlaceNewOrders`). |
+| `POST /services/{serviceId}/site/preview-link` | Asks innovayse-sites for a short-lived, single-use link to the private preview and answers `{ "url", "expiresAt" }`; the builder's Preview action opens it in a new tab (`openUrlFrom: "url"`). The address is handed on only when its host is the site's own preview domain, its scheme is https (or the http of a dev domain) and it carries no user info. The link is a credential and is never logged (`strict` rate limit, `ViewProductsServices`). |
+| `POST /services/{serviceId}/site/publish` | Publishes the version live on the preview to the live site (client button only; `strict` rate limit, `PlaceNewOrders`; the builder sends the `expectedVersion` it showed, from `publishVersion`). |
+| `POST` / `GET /services/{serviceId}/site/chat`, `GET …/site/chat/status`, `POST …/site/chat/reset` | Streams an AI turn (a message of at most 8000 characters; `heavy` rate limit) into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; after a turn whose stream was cut off (a reload), the history and the status read the conversation from innovayse-ai, show that it still runs and keep its answer once it has ended; starts a new conversation. |
 | `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}` | Dashboard card, admin overview (keys only as "configured"; its connection line is the status check in the admin's language), admin service panel. |
 | Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. |
 
-The client area also gets a full-width builder page, `/services/{serviceId}/builder` (`ui.client.pages`, layout `workspace`, permission `ViewProductsServices`), drawn from `package/views/builder.json`: a header with the state badges and Publish, then a split of the chat and preview, versions and domain tabs.
+The client area also gets a full-width builder page, `/services/{serviceId}/builder` (`ui.client.pages`, layout `workspace`, permission `ViewProductsServices`), drawn from `package/views/builder.json`: a header with the state badges, Preview (opens the private preview in a new tab) and Publish, then a split of the chat, versions and domain tabs beside a frame of the live site.
 
 Routes are declared in `plugin.json` under `api.client` and `api.admin` (the SDK endpoint contract), and the manifest
 declares the `endpoints` capability, without which the host serves a Fulfilment plugin no routes and no UI. The host
@@ -44,8 +46,40 @@ caller's language as its detail. Routes have no ids, so the views in `package/vi
 the area is that of the page or slot showing the view, and each `{serviceId}` is filled from the slot context key the
 widget asks for (`contextKeys`).
 
-**Host requirements.** A Hostpanel build that serves the `endpoints` capability, client plugin pages and slots and plugin
-SSH access (innovayse/hostpanel#843 and later) and accepts manifest `sdkVersion` `1.0`. Element selection on the builder preview also needs a build that includes innovayse/hostpanel#946, the first one after v0.4.0 that refuses a resend whose page changed and has a frame send `ready` again after a release change.
+**Host requirements.** A Hostpanel build that serves the `endpoints` capability, client plugin pages and slots, plugin
+hosting access (SSH access, and websites and databases of a client's hosting account through `IPluginHostHostingApi`,
+manifest `hostAccess` `ssh`, `websites` and `databases`), and the action member `openUrlFrom` (innovayse/hostpanel#1333)
+that opens an address from a route's reply in a new tab, and accepts manifest `sdkVersion` `1.0`. A host without the
+hosting capability makes creating a site answer one sentence and issues nothing.
+
+### Host version
+
+The plugin needs Hostpanel 0.7.0 or later: that release carries hosting access for websites and databases and the
+`openUrlFrom` view member. `minHostVersion` in `package/plugin.json` is `0.7.0`. When the required host release changes,
+change `minHostVersion` and the constant `RequiredHostVersion` in
+`tests/Innovayse.Hostpanel.Plugins.Sites.Tests/ReleaseMetadataTests.cs` together, and this paragraph with them.
+
+### How a site is created
+
+Before anything is issued or created, the plugin reads what the service's hosting can do
+(`GetHostingCapabilitiesAsync`): SSH, websites and databases must all be offered and a PHP version of 8.3 or newer must
+exist (the highest offered is used). A host without the hosting capability, or an account that lacks one of them,
+answers one sentence and leaves nothing behind. Then, each step recorded in the plugin store so a failed or cut-off call
+is finished by the next one from where it stopped:
+
+| Recorded state | Reached when |
+|---|---|
+| `Creating` | The call began; the site may exist in innovayse-sites. |
+| `Targeted` | The host issued one SSH deploy key for the account, innovayse-sites holds it, and the site's target is set with the preview domain `preview.<domain>`. |
+| `WebsitesReady` | The live website (`<domain>`, document root `sites/live/current/public`) and the preview website (`preview.<domain>`, `sites/preview/current/public`) exist; both document roots may be links the deployer switches. |
+| `LivePrepared` | The live environment has its database and innovayse-sites prepared it. |
+| `Ready` | The preview environment has its database and is prepared. |
+
+A database's password is returned by the host once, when it creates the database. The plugin hands it to
+innovayse-sites in the same call and keeps it nowhere. A database an earlier attempt left behind answers no password, so
+it is removed and made again; when preparing fails, the fresh database is removed. A key whose binding failed is revoked,
+and one whose revoke failed too is recorded first and revoked by the next attempt. A record stored by 1.x as
+`StageBound` reads as `Creating`: such a creation starts over without a second site.
 
 The owner of a hostpanel client is `{ownerPrefix}:{first 40 hex of SHA-256(ClientRef)}`, where `ClientRef` is the host's
 plugin-scoped reference to the client: the same in fulfilment contexts and endpoint calls.
@@ -63,45 +97,48 @@ The plugin icon (`package/icon.svg`), the cover and the screenshots use the Inno
 | `aiApiBaseUrl` | url, required | innovayse-ai API. |
 | `aiServiceKey` | secret, required | innovayse-ai Sites service key (`AI_SITES_SERVICE_KEY`). |
 | `ownerPrefix` | text, required | 1-16 lowercase letters or digits, e.g. `hp1`; never change it once credits were sold. |
-| `prodProductIds`, `stageProductIds` | text, required | Comma-separated hostpanel product ids of the live and stage hosting products. |
+| `prodProductIds` | text, required | Comma-separated hostpanel product ids of the hosting products a site is built on. |
 | `creditsProductIds`, `creditsSku` | text | The AI credits product(s); SKU defaults to `isites.credits`. |
 | `orderUrl` | url | The storefront page that sells the products; shown when something is missing. |
 | `nameservers` | textarea | One per line, shown on the Domain tab. |
-| `previewPort` | number | Optional, 1-65535: the port the stage/prod preview links carry. Only for a hosting stand-in that serves the sites on a non-default port; a stand-in that is not one of the customer's hosting services needs its origin in the package's `PREVIEW_ORIGINS` with the same port (`https://*.sites.example.com:8443`). Leave empty when sites answer on 443. |
+| `previewPort` | number | Optional, 1-65535: the port the live site's address carries. Only for a hosting stand-in that serves the sites on a non-default port; a stand-in that is not one of the customer's hosting services needs its origin in the package's `PREVIEW_ORIGINS` with the same port (`https://*.sites.example.com:8443`). The private preview's own link comes from innovayse-sites with its port. Leave empty when sites answer on 443. |
 | `upstreamTimeoutSeconds` | number | 1-120, default 20. Bounds every call to innovayse-sites and innovayse-ai, the start of a chat turn, and each silence inside a chat stream (a stream quiet for longer is ended). innovayse-ai sends a keepalive every 15 s (its `ChatOptions.KeepAliveSeconds` default), so keep this above that interval. |
 
 **Product binding is the host's, not a plugin setting.** On hostpanel's Plugins page the operator binds the plugin's slot
-widgets (the client service tab `site` and the admin service panel `site`) to the live hosting product(s), and the stage
-product(s) as well, because the host issues SSH access (`IssueSshAccessAsync`) only for a service whose product is bound
-that way. Bind them to both so the "Open live site" and "Open stage preview" links and the preview work: both the live
-and the stage site are the customer's own hosting services, and Hostpanel opens links and previews on the reader's own
+widgets (the client service tab `site` and the admin service panel `site`) to the hosting product(s) a site is built on,
+because the host issues SSH access and creates websites and databases (`IssueSshAccessAsync`,
+`EnsureWebsiteAsync`, `EnsureDatabaseAsync`) only for a service whose product is bound that way. The live site and the
+private preview are both on the customer's own hosting service, and Hostpanel opens links and the frame on the reader's own
 service domains, so the package declares no fixed origins. This needs a Hostpanel version that accepts service domains for
 plugin links; an older one shows blank links. A widget never bound falls back to the manifest's `productIds`, which this manifest leaves empty (every
-product). The plugin keeps one check of its own that the host binding cannot replace: `prodProductIds` and
-`stageProductIds` decide which of the caller's services is the live one and which a stage, and a route refuses a service
-that is neither. An older install's `bound_products` value is no longer read.
+product). The plugin keeps one check of its own that the host binding cannot replace: `prodProductIds` decides which of
+the caller's services a site can be built on, and a route refuses a service that is none. An older install's
+`bound_products` value is no longer read.
 
-When the host refuses SSH access, creating a site answers one sentence per reason: not bound for AI sites (409, contact
-support), service not found (404), service not active or without SSH (409), SSH key limit reached (409), hosting server
-not answering (503, try again later).
+**There is no stage product any more.** The 1.x setting `stageProductIds` and the AI Hosting stage product are gone: remove
+the stage product from the storefront group, and the setting is ignored where it is still stored.
+
+When the host refuses hosting access, creating a site answers one sentence per reason: not bound for AI sites (409, contact
+support), service not found (404), service not active (409), SSH key or database limit reached (409), hosting server
+not answering (503, try again later), a website the host cannot accept (409, contact support), an address that belongs
+to another website of the account (409).
 
 ## Products to create in hostpanel
 
 - **AI Hosting**: shared hosting (live), SKU `isites.prod`.
-- **AI Hosting stage**: shared hosting, SKU `isites.stage`, price 0 or a token amount.
 - **AI credits monthly**: Digital, SKU `isites.credits`, metadata `{"credits": 1000}`, a grace period. Credits do not roll
   over: each renewal's grant expires what the previous month left. Top-ups are not sold in this version.
 
-Both hosting products need a **package name** and a **server group** with the hosting server (CWP), or hostpanel cannot
-create their accounts. hostpanel never invents a hosting username, so an accepted or paid order leaves both hosting
-services **Pending** on purpose: the client finishes each one from the client area (dashboard alert "needs setup" →
-**Complete setup**: domain, username, password), and that creates the account and makes the service Active. An admin can
-do the same from the service page (fill domain and username, then **Create**). The site builder tab works once the live
-service is Active and a stage service is Active too, so tell clients in the product description to complete the setup
-of both services after paying.
+The hosting product needs a **package name** and a **server group** with a hosting server that offers SSH, websites and
+databases and PHP 8.3 or newer, or hostpanel cannot create its account and the plugin cannot build on it. hostpanel never
+invents a hosting username, so an accepted or paid order leaves the hosting service **Pending** on purpose: the client
+finishes it from the client area (dashboard alert "needs setup" → **Complete setup**: domain, username, password), and that
+creates the account and makes the service Active. An admin can do the same from the service page (fill domain and
+username, then **Create**). The site builder tab works once the hosting service is Active and has a domain, so tell
+clients in the product description to complete the setup after paying.
 
-hostpanel has no required-companion products yet, so the storefront group description asks the client to order all
-three; the plugin explains what is missing when one is.
+hostpanel has no required-companion products yet, so the storefront group description asks the client to order both
+products; the plugin explains what is missing when one is.
 
 ## Install from the signed package
 
@@ -112,7 +149,7 @@ three; the plugin explains what is missing when one is.
    unsigned or unknown-key package is refused.
 3. Admin -> Plugins -> upload the zip (or place it in the install folder); an upgrade is staged and applied on restart.
 4. Admin -> Apps & Integrations -> Innovayse Sites: enter the settings above and enable it.
-5. Admin -> Plugins: bind the slot widgets to the live and stage hosting products (see "Product binding").
+5. Admin -> Plugins: bind the slot widgets to the hosting products (see "Product binding").
 
 ## Build, test, sign and package
 
@@ -121,8 +158,8 @@ Projects: `src/Innovayse.Hostpanel.Plugins.Sites` and `tests/Innovayse.Hostpanel
 
 The plugin references the hostpanel SDK as the NuGet package `Hostpanel.Sdk` (renamed from `Innovayse.SDK` in 3.0.0) from
 nuget.org (`nuget.config` lists no other source apart from a commented local line for an unreleased build), pinned to one
-exact version, `[3.2.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
-SDK). A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
+exact version, `[3.10.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
+SDK). 3.10.0 brings `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
 referenced. Dependencies are updated by hand with the code that needs them; no bot opens pull requests here.
 
 Code layout (details in [rules/plugin.md](rules/plugin.md)): `Domain` (owner references, site and credit shapes),
@@ -209,8 +246,9 @@ Then enter the settings; the plugin card's status line says "Connected" when bot
 
 - **Routes answer 404 / status "Setting … is missing or invalid":** a required setting is empty or invalid; the host does
   not activate the plugin until every required setting is set.
-- **"SSH access to your hosting is not available":** the hosting server has no SSH key agent enabled (hostpanel admin →
-  Servers → SSH), the product is not bound to the plugin, or the service is not active.
+- **"Your hosting cannot take the AI site":** the host offers no hosting access, or the account lacks SSH, websites or
+  databases (hostpanel admin → Servers; the product is not bound to the plugin; the service is not active). **"Your hosting
+  offers no PHP 8.3 or newer":** the server's PHP versions; the plugin uses the highest offered.
 - **Credits not granted:** read the invoice's fulfilment records in the admin (each failed attempt keeps its error); a
   credits product without `metadata.credits` fails until it is fixed.
 - **Refund refused with `REFUND_ADVICE_UNAVAILABLE`:** innovayse-ai did not answer the advice in time; the refund is

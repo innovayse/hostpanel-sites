@@ -39,7 +39,7 @@ public sealed class ChatReservedEventNamesTests
     public async Task A_chat_turn_never_streams_a_reserved_event_name(string upstream)
     {
         var world = new Calls();
-        world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
+        world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson());
         if (upstream == "REFUSE")
         {
