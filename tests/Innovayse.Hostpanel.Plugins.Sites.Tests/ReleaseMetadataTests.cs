@@ -19,13 +19,11 @@ public sealed class ReleaseMetadataTests
     private const int MaxNotesLength = 10000;
 
     /// <summary>
-    /// PLACEHOLDER, not a released version: the host release that offers hosting access (websites and databases of a
-    /// client's account) and the view member that opens an address in a new tab. Those host changes are not in a release
-    /// yet, so this names the next minor release after the one the plugin used to require. When the host version that
-    /// carries them is known, change this constant and <c>minHostVersion</c> in <c>package/plugin.json</c> together, and the
-    /// README section "Host version" with them.
+    /// The first host release that offers hosting access (websites and databases of a client's account) and the view
+    /// member that opens an address in a new tab. Change this constant and <c>minHostVersion</c> in
+    /// <c>package/plugin.json</c> together, and the README section "Host version" with them.
     /// </summary>
-    private const string RequiredHostVersion = "0.6.0";
+    private const string RequiredHostVersion = "0.7.0";
 
     /// <summary>The permission names a manifest may declare.</summary>
     private static readonly string[] KnownPermissions = ["process", "rawSockets", "reflectionEmit", "nativeInterop", "fileSystem"];

@@ -54,11 +54,10 @@ hosting capability makes creating a site answer one sentence and issues nothing.
 
 ### Host version
 
-`minHostVersion` in `package/plugin.json` is `0.6.0`. **That number is a placeholder, not a released version.** The host
-changes 2.0.0 needs (hosting access for websites and databases, and `openUrlFrom`) are not in a host release yet. When
-the host release that carries them is known, change `minHostVersion` in `package/plugin.json` and the constant
-`RequiredHostVersion` in `tests/Innovayse.Hostpanel.Plugins.Sites.Tests/ReleaseMetadataTests.cs` together, and this
-paragraph with them. The plugin must not be released before that.
+The plugin needs Hostpanel 0.7.0 or later: that release carries hosting access for websites and databases and the
+`openUrlFrom` view member. `minHostVersion` in `package/plugin.json` is `0.7.0`. When the required host release changes,
+change `minHostVersion` and the constant `RequiredHostVersion` in
+`tests/Innovayse.Hostpanel.Plugins.Sites.Tests/ReleaseMetadataTests.cs` together, and this paragraph with them.
 
 ### How a site is created
 
@@ -160,9 +159,7 @@ Projects: `src/Innovayse.Hostpanel.Plugins.Sites` and `tests/Innovayse.Hostpanel
 The plugin references the hostpanel SDK as the NuGet package `Hostpanel.Sdk` (renamed from `Innovayse.SDK` in 3.0.0) from
 nuget.org (`nuget.config` lists no other source apart from a commented local line for an unreleased build), pinned to one
 exact version, `[3.10.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
-SDK). 3.10.0 brings `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member; **it is not on nuget.org yet**, so until it is published a build
-needs a local feed with the packed package (enable the commented `local` line of `nuget.config` for your own checkout,
-never commit it enabled). A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
+SDK). 3.10.0 brings `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
 referenced. Dependencies are updated by hand with the code that needs them; no bot opens pull requests here.
 
 Code layout (details in [rules/plugin.md](rules/plugin.md)): `Domain` (owner references, site and credit shapes),
