@@ -7,6 +7,9 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 /// </summary>
 internal static class BuilderStateFields
 {
+    /// <summary>Whether the private preview can be opened: <c>CanPreview</c>.</summary>
+    public const string CanPreview = "canPreview";
+
     /// <summary>The state of the latest publish: <c>PublishState</c>.</summary>
     public const string PublishState = "publishState";
 

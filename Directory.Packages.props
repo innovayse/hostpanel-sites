@@ -4,7 +4,10 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Hostpanel.Sdk" Version="[3.2.0]" />
+    <!-- 3.10.0: IPluginHostHostingApi (websites and databases of a client's hosting account, from 3.9.0) and the view action
+         member openUrlFrom the Preview button uses. Not on nuget.org yet: until it is published, restore needs a local feed
+         holding the packed package (see nuget.config). -->
+    <PackageVersion Include="Hostpanel.Sdk" Version="[3.10.0]" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />

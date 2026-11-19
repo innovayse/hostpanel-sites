@@ -86,8 +86,8 @@ internal sealed class RouteContext
     }
 
     /// <summary>
-    /// A problem reply: the sentence key as the stable machine code in snake_case (<c>create.noStage</c> is
-    /// <c>create_no_stage</c>) and the sentence in the caller's language as the detail.
+    /// A problem reply: the sentence key as the stable machine code in snake_case (<c>create.noHosting</c> is
+    /// <c>create_no_hosting</c>) and the sentence in the caller's language as the detail.
     /// </summary>
     /// <param name="language">The language.</param>
     /// <param name="status">The status.</param>

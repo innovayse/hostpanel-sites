@@ -18,8 +18,8 @@ public sealed class NoSecretLeakTests
     /// <summary>What must never reach a client: keys, private keys, the owner, the site id, upstream accounts, names and paths.</summary>
     private static readonly string[] Secrets =
     [
-        PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, "PRIVATE KEY", "FAKEKEY", FulfilmentTestData.Owner,
-        Calls.SiteId.ToString(), "u10", "u13", "sites-api", "ai-api", "/srv/secret",
+        PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix, FulfilmentTestData.Owner,
+        Calls.SiteId.ToString(), "u10", "sites-api", "ai-api", "/srv/secret",
     ];
 
     /// <summary>The upstream failures each test is run against.</summary>
@@ -33,7 +33,7 @@ public sealed class NoSecretLeakTests
     {
         var world = new Calls();
         world.Settings["integration:innovayse-sites:upstreamTimeoutSeconds"] = "1";
-        world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
+        world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         var echo = $"{{\"type\":\"BOOM\",\"detail\":\"{PluginSettingsTests.SitesKey} {PluginSettingsTests.AiKey} /srv/secret u10\"}}";
         Func<SeenRequest, CancellationToken, Task<HttpResponseMessage>> answer = failure switch
         {
@@ -98,7 +98,7 @@ public sealed class NoSecretLeakTests
     }
 
     /// <summary>What the plugin's own server-side records may hold (the site id) but never a key.</summary>
-    private static readonly string[] Keys = [PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, "PRIVATE KEY", "FAKEKEY"];
+    private static readonly string[] Keys = [PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix];
 
     /// <summary>Asserts a text holds none of the secrets.</summary>
     /// <param name="text">What was shown, stored or logged.</param>
@@ -118,7 +118,7 @@ public sealed class NoSecretLeakTests
     [MemberData(nameof(Failures))]
     public async Task No_route_leaks_whatever_the_upstream_does(string failure)
     {
-        foreach (var route in new[] { Routes.SiteGet, Routes.SiteVersions, Routes.SitePublish, Routes.SiteCredits, Routes.ChatSend, Routes.ChatHistory, Routes.SiteCreate, Routes.DashboardCredits })
+        foreach (var route in new[] { Routes.SiteGet, Routes.SiteVersions, Routes.SitePublish, Routes.SiteCredits, Routes.ChatSend, Routes.ChatHistory, Routes.SiteCreate, Routes.SitePreviewLink, Routes.DashboardCredits })
         {
             var world = Hostile(failure);
             if (route == Routes.SiteCreate)
@@ -133,6 +133,34 @@ public sealed class NoSecretLeakTests
             ShouldNotLeak(world.Store.Dump(), $"{route} store ({failure})", Keys);
             ShouldNotLeak(string.Join("\n", world.Logs.Lines), $"{route} logs ({failure})");
         }
+    }
+
+    /// <summary>
+    /// A database password lives in memory for the call that creates the database: it reaches innovayse-sites and nothing
+    /// else, on the way to a finished site and on the way to a failed preparing alike.
+    /// </summary>
+    /// <param name="prepareStatus">What innovayse-sites answers the preparing of the live environment.</param>
+    [Theory]
+    [InlineData(HttpStatusCode.NoContent)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task A_database_password_reaches_the_sites_service_and_nothing_else(HttpStatusCode prepareStatus)
+    {
+        var world = new Calls();
+        world.Http
+            .On(HttpMethod.Get, "/api/v1/sites", HttpStatusCode.OK, "{\"items\":[],\"pageNumber\":1,\"pageSize\":100,\"totalCount\":0}")
+            .On(HttpMethod.Post, "/api/v1/sites", HttpStatusCode.Created, world.SiteJson())
+            .On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/", HttpStatusCode.OK, world.SiteJson())
+            .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson())
+            .On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/prod/prepare", prepareStatus, prepareStatus == HttpStatusCode.NoContent ? null : $"{{\"detail\":\"{FakeHostApi.PasswordPrefix}0\"}}")
+            .On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/stage/prepare", HttpStatusCode.NoContent);
+
+        var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(Routes.SiteCreate, new { name = "Bakery", slug = "bakery" }, "10"), CancellationToken.None));
+
+        text.Should().NotContain(FakeHostApi.PasswordPrefix);
+        world.Store.Dump().Should().NotContain(FakeHostApi.PasswordPrefix).And.NotContain("PRIVATE KEY");
+        string.Join("\n", world.Logs.Lines).Should().NotContain(FakeHostApi.PasswordPrefix).And.NotContain("PRIVATE KEY");
+        world.Http.Requests.Where(request => !request.Url.AbsolutePath.EndsWith("/prepare", StringComparison.Ordinal) && !request.Url.AbsolutePath.EndsWith("/targets/prod", StringComparison.Ordinal))
+            .Should().OnlyContain(request => !request.Body.Contains(FakeHostApi.PasswordPrefix, StringComparison.Ordinal));
     }
 
     /// <summary>No hook or status line leaks whatever the upstream does.</summary>

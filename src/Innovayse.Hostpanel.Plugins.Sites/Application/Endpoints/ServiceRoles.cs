@@ -27,7 +27,6 @@ internal sealed class ServiceRoles
         var services = await host.ListServicesAsync(ct);
         return new ServiceSnapshot(
             services.FirstOrDefault(service => service.Id == serviceId && _settings.ProdProductIds.Contains(service.ProductId)),
-            services.Where(service => _settings.StageProductIds.Contains(service.ProductId)).ToList(),
             services.Any(service => _settings.CreditsProductIds.Contains(service.ProductId) && service.Status == PluginServiceStatus.Active));
     }
 }

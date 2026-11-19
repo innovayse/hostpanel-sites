@@ -17,7 +17,7 @@ public sealed class AdminRoutesTests
         var world = new Calls();
         if (withSite)
         {
-            world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
+            world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         }
 
         world.Http
@@ -53,7 +53,7 @@ public sealed class AdminRoutesTests
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(Routes.AdminOverview, null, null), CancellationToken.None));
 
         overview.GetProperty("connection").GetString().Should().Contain("Connected");
-        overview.GetProperty("products").GetString().Should().Contain("4").And.Contain("5").And.Contain("isites.credits");
+        overview.GetProperty("products").GetString().Should().Contain("4").And.Contain("6").And.Contain("isites.credits");
         overview.GetProperty("keys").GetString().Should().NotBeNullOrEmpty();
         overview.GetProperty("version").GetString().Should().NotBeNullOrEmpty();
         overview.GetRawText().Should().NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);

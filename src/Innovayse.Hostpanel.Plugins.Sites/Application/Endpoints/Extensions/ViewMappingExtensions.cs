@@ -9,24 +9,22 @@ internal static class ViewMappingExtensions
     /// <summary>The site as the client sees it: no host, user, key, site id or owner.</summary>
     /// <param name="site">The site.</param>
     /// <param name="statusText">Its status in the reader's language.</param>
-    /// <param name="stageUrl">The stage preview address, or null.</param>
     /// <param name="prodUrl">The live address, or null.</param>
     /// <param name="nameservers">The name servers.</param>
     /// <param name="message">The sentence a form shows after it changed the site, or null.</param>
     /// <returns>The view.</returns>
     public static SiteView ToView(
-        this SiteInfo site, string statusText, string? stageUrl, string? prodUrl, IReadOnlyList<NameserverView> nameservers, string? message) =>
+        this SiteInfo site, string statusText, string? prodUrl, IReadOnlyList<NameserverView> nameservers, string? message) =>
         new(
             HasSite: true,
             Status: site.Status,
             StatusText: statusText,
             Name: site.DisplayName,
-            StageUrl: stageUrl,
             ProdUrl: prodUrl,
             Domain: site.Prod?.Domain,
             Nameservers: nameservers,
             LastVersion: site.LastVersionNumber,
-            LiveStage: site.LiveStageRelease is not null,
+            LivePreview: site.LiveStageRelease is not null,
             LiveProd: site.LiveProdRelease is not null,
             Message: message);
 

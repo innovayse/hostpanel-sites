@@ -13,10 +13,10 @@ internal static class RouteTemplates
     /// <summary>A page of the site's versions (GET).</summary>
     public const string SiteVersions = "/services/{serviceId}/site/versions";
 
-    /// <summary>Looks a claimed selection up against the version on the preview (POST).</summary>
-    public const string SiteSelection = "/services/{serviceId}/site/selection";
+    /// <summary>Issues the link that opens the private preview in a new tab (POST).</summary>
+    public const string SitePreviewLink = "/services/{serviceId}/site/preview-link";
 
-    /// <summary>Publishes the version live on stage (POST).</summary>
+    /// <summary>Publishes the version live on the preview (POST).</summary>
     public const string SitePublish = "/services/{serviceId}/site/publish";
 
     /// <summary>The caller's AI credits (GET).</summary>

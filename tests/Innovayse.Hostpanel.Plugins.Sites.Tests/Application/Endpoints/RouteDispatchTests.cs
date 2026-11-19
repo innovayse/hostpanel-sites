@@ -40,7 +40,8 @@ public sealed class RouteDispatchTests
     /// <param name="code">The problem code expected for the key.</param>
     [Theory]
     [InlineData("site.notFound", "site_not_found")]
-    [InlineData("create.noStage", "create_no_stage")]
+    [InlineData("create.noHosting", "create_no_hosting")]
+    [InlineData("create.hostLimitReached", "create_host_limit_reached")]
     [InlineData("plugin.notConfigured", "plugin_not_configured")]
     [InlineData("chat.badMessage", "chat_bad_message")]
     public void A_problem_code_is_the_sentence_key_in_snake_case(string key, string code)

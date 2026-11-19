@@ -4,8 +4,8 @@ using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 
 /// <summary>
-/// The innovayse-sites calls the plugin makes with its Owner key: owners' sites, their targets, versions and the
-/// publish to prod. Every call to that service goes through this port; a failure is an <see cref="UpstreamException"/>.
+/// The innovayse-sites calls the plugin makes with its Owner key: owners' sites, their hosting account, the preparing of
+/// each environment in it, versions, the preview link and the publish to prod. Every call to that service goes through this port; a failure is an <see cref="UpstreamException"/>.
 /// </summary>
 internal interface ISitesApi
 {
@@ -34,13 +34,26 @@ internal interface ISitesApi
     /// <returns>The site.</returns>
     public Task<SiteInfo> GetSiteAsync(Guid siteId, CancellationToken ct);
 
-    /// <summary>Sets a target of a site.</summary>
+    /// <summary>Sets the hosting account of a site: both environments, the preview and the live site, live in it.</summary>
     /// <param name="siteId">Site.</param>
-    /// <param name="target">Stage or prod.</param>
-    /// <param name="body">The account and its key.</param>
+    /// <param name="body">The account, its key and the preview domain.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task SetTargetAsync(Guid siteId, SiteTarget target, TargetBody body, CancellationToken ct);
+    public Task SetTargetAsync(Guid siteId, TargetBody body, CancellationToken ct);
+
+    /// <summary>Sets up one environment in the site's hosting account with the database the host created for it.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="environment">Stage (the preview) or prod (the live site).</param>
+    /// <param name="body">The database; its password is handed on and never kept.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task PrepareAsync(Guid siteId, SiteEnvironment environment, PrepareBody body, CancellationToken ct);
+
+    /// <summary>Issues a short-lived, single-use link that opens the site's private preview.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The link and its expiry.</returns>
+    public Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct);
 
     /// <summary>A page of a site's versions, newest first.</summary>
     /// <param name="siteId">Site.</param>
@@ -57,40 +70,19 @@ internal interface ISitesApi
     /// <returns>The version, or null when no version of the site holds that release.</returns>
     public Task<VersionInfo?> FindVersionByReleaseAsync(Guid siteId, string releaseId, CancellationToken ct);
 
-    /// <summary>The fields of a version a customer may select, read from that version's own commit.</summary>
-    /// <param name="siteId">Site.</param>
-    /// <param name="number">Version number.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The elements.</returns>
-    public Task<IReadOnlyList<SelectableElementInfo>> GetVersionElementsAsync(Guid siteId, int number, CancellationToken ct);
-
-    /// <summary>Confines the versions committed from now on to elements selected on a version.</summary>
-    /// <param name="siteId">Site.</param>
-    /// <param name="baseVersion">The version the selection was made on.</param>
-    /// <param name="paths">The selected element ids.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>A task.</returns>
-    public Task SetEditScopeAsync(Guid siteId, int baseVersion, IReadOnlyList<string> paths, CancellationToken ct);
-
-    /// <summary>Ends the confinement of a site's edits; versions committed under it stay confined.</summary>
-    /// <param name="siteId">Site.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>A task.</returns>
-    public Task ClearEditScopeAsync(Guid siteId, CancellationToken ct);
-
-    /// <summary>Puts the release that was live on stage before the current one back.</summary>
+    /// <summary>Puts the release that was live on the preview before the current one back.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="expectedVersion">The version the caller means to undo; another one live refuses the rollback.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The running deployment.</returns>
     public Task<DeploymentInfo> RollbackStageAsync(Guid siteId, int expectedVersion, CancellationToken ct);
 
-    /// <summary>The newest deployment of a target, or null before the first.</summary>
+    /// <summary>The newest deployment of an environment, or null before the first.</summary>
     /// <param name="siteId">Site.</param>
-    /// <param name="target">Stage or prod.</param>
+    /// <param name="environment">Stage (the preview) or prod (the live site).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The deployment, or null.</returns>
-    public Task<DeploymentInfo?> LatestDeploymentAsync(Guid siteId, SiteTarget target, CancellationToken ct);
+    public Task<DeploymentInfo?> LatestDeploymentAsync(Guid siteId, SiteEnvironment environment, CancellationToken ct);
 
     /// <summary>Publishes a version to prod.</summary>
     /// <param name="siteId">Site.</param>

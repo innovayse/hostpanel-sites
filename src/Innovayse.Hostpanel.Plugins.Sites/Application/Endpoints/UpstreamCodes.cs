@@ -15,7 +15,7 @@ internal static class UpstreamCodes
     /// <summary>innovayse-sites: the version needs a publish rule approved first.</summary>
     public const string PublishRuleRequired = "PUBLISH_RULE_REQUIRED_CONFLICT";
 
-    /// <summary>innovayse-sites: the version asked for is not the one live on stage now.</summary>
+    /// <summary>innovayse-sites: the version asked for is not the one live on the preview now.</summary>
     public const string PublishStageNotVerified = "PUBLISH_STAGE_NOT_VERIFIED_CONFLICT";
 
     /// <summary>innovayse-sites: no version of the site has the number asked for.</summary>
@@ -30,9 +30,6 @@ internal static class UpstreamCodes
     /// <summary>innovayse-ai: the owner is out of credits.</summary>
     public const string BudgetExceeded = "BUDGET_EXCEEDED";
 
-    /// <summary>The site's newest code is not the version a selection was made on.</summary>
-    public const string EditScopeBaseMoved = "EDIT_SCOPE_BASE_MOVED_CONFLICT";
-
-    /// <summary>A selection names an element the version does not hold.</summary>
-    public const string EditScopeInvalid = "EDIT_SCOPE_VALIDATION_FAILED";
+    /// <summary>innovayse-sites: the site has no hosting account or no preview domain yet, so no preview link can be issued.</summary>
+    public const string PreviewNotConfigured = "PREVIEW_NOT_CONFIGURED_CONFLICT";
 }

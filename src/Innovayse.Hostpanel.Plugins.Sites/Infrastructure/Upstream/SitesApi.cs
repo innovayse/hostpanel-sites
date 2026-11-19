@@ -9,7 +9,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream;
 
 /// <summary>
 /// The innovayse-sites calls the plugin makes, with its Owner key (<c>X-Api-Key</c>, scopes up to
-/// <c>sites:publish</c>): owners' sites, their targets, versions and the publish to prod. Owner references are
+/// <c>sites:publish</c>): owners' sites, their hosting account, the preparing of each environment in it, versions, the
+/// preview link and the publish to prod. Owner references are
 /// normalised before they are sent.
 /// </summary>
 internal sealed class SitesApi : UpstreamClient, ISitesApi
@@ -84,20 +85,33 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     public Task<SiteInfo> GetSiteAsync(Guid siteId, CancellationToken ct) =>
         SendForAsync<SiteInfo>(HttpMethod.Get, SitePath(siteId), null, ct);
 
-    /// <summary>Sets a target of a site.</summary>
+    /// <summary>Sets the hosting account of a site.</summary>
     /// <param name="siteId">The site's id in innovayse-sites.</param>
-    /// <param name="target">Stage or prod.</param>
-    /// <param name="body">The hosting account and its deploy key.</param>
+    /// <param name="body">The hosting account, its deploy key and the preview domain.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
     /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="target"/> is not a defined target.</exception>
-    public Task SetTargetAsync(Guid siteId, SiteTarget target, TargetBody body, CancellationToken ct)
-    {
-        var path = string.Create(
-            CultureInfo.InvariantCulture, $"{SitePath(siteId)}/targets/{target.ToPathSegment()}");
-        return SendAsync<object>(HttpMethod.Put, path, body, ct);
-    }
+    public Task SetTargetAsync(Guid siteId, TargetBody body, CancellationToken ct) =>
+        SendAsync<object>(HttpMethod.Put, $"{SitePath(siteId)}/targets/{SiteEnvironment.Prod.ToPathSegment()}", body, ct);
+
+    /// <summary>Sets up one environment in the site's hosting account.</summary>
+    /// <param name="siteId">The site's id in innovayse-sites.</param>
+    /// <param name="environment">Stage (the preview) or prod (the live site).</param>
+    /// <param name="body">The environment's database.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="environment"/> is not a defined environment.</exception>
+    public Task PrepareAsync(Guid siteId, SiteEnvironment environment, PrepareBody body, CancellationToken ct) =>
+        SendAsync<object>(HttpMethod.Post, $"{SitePath(siteId)}/{environment.ToPathSegment()}/prepare", body, ct);
+
+    /// <summary>Issues a link that opens the site's private preview.</summary>
+    /// <param name="siteId">The site's id in innovayse-sites.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The link and its expiry.</returns>
+    /// <exception cref="UpstreamException">innovayse-sites refused (409 while no preview domain is set), failed or did not answer in time.</exception>
+    public Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct) =>
+        SendForAsync<PreviewLinkInfo>(HttpMethod.Post, $"{SitePath(siteId)}/preview-link", null, ct);
 
     /// <summary>A page of a site's versions, newest first.</summary>
     /// <param name="siteId">The site's id in innovayse-sites.</param>
@@ -132,33 +146,6 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
         }
     }
 
-    /// <summary>The fields of a version a customer may select.</summary>
-    /// <param name="siteId">The site's id in innovayse-sites.</param>
-    /// <param name="number">The version.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The elements.</returns>
-    /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
-    public async Task<IReadOnlyList<SelectableElementInfo>> GetVersionElementsAsync(Guid siteId, int number, CancellationToken ct) =>
-        await SendForAsync<List<SelectableElementInfo>>(HttpMethod.Get, $"{SitePath(siteId)}/versions/{number}/elements", null, ct);
-
-    /// <summary>Confines the versions committed from now on to elements selected on a version.</summary>
-    /// <param name="siteId">The site's id in innovayse-sites.</param>
-    /// <param name="baseVersion">The version the selection was made on.</param>
-    /// <param name="paths">The selected element ids.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>A task.</returns>
-    /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
-    public Task SetEditScopeAsync(Guid siteId, int baseVersion, IReadOnlyList<string> paths, CancellationToken ct) =>
-        SendAsync<object>(HttpMethod.Put, $"{SitePath(siteId)}/edit-scope", new EditScopeBody(baseVersion, paths), ct);
-
-    /// <summary>Ends the confinement of a site's edits.</summary>
-    /// <param name="siteId">The site's id in innovayse-sites.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>A task.</returns>
-    /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
-    public Task ClearEditScopeAsync(Guid siteId, CancellationToken ct) =>
-        SendAsync<object>(HttpMethod.Delete, $"{SitePath(siteId)}/edit-scope", null, ct);
-
     /// <summary>Publishes a version to prod.</summary>
     /// <param name="siteId">The site's id in innovayse-sites.</param>
     /// <param name="number">The number of the version to publish.</param>
@@ -171,7 +158,7 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
         return SendForAsync<DeploymentInfo>(HttpMethod.Post, path, null, ct);
     }
 
-    /// <summary>Puts the release that was live on stage before the current one back.</summary>
+    /// <summary>Puts the release that was live on the preview before the current one back.</summary>
     /// <param name="siteId">The site's id in innovayse-sites.</param>
     /// <param name="expectedVersion">The version the caller means to undo.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -180,15 +167,15 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     public Task<DeploymentInfo> RollbackStageAsync(Guid siteId, int expectedVersion, CancellationToken ct) =>
         SendForAsync<DeploymentInfo>(HttpMethod.Post, $"{SitePath(siteId)}/stage/rollback", new RollbackBody(expectedVersion), ct);
 
-    /// <summary>The newest deployment of a target.</summary>
+    /// <summary>The newest deployment of an environment.</summary>
     /// <param name="siteId">The site's id in innovayse-sites.</param>
-    /// <param name="target">Stage or prod.</param>
+    /// <param name="environment">Stage (the preview) or prod (the live site).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The deployment, or null before the first.</returns>
     /// <exception cref="UpstreamException">innovayse-sites refused, failed or did not answer in time.</exception>
-    public async Task<DeploymentInfo?> LatestDeploymentAsync(Guid siteId, SiteTarget target, CancellationToken ct)
+    public async Task<DeploymentInfo?> LatestDeploymentAsync(Guid siteId, SiteEnvironment environment, CancellationToken ct)
     {
-        var path = $"{SitePath(siteId)}/deployments?environment={target}&pageNumber=1&pageSize=1";
+        var path = $"{SitePath(siteId)}/deployments?environment={environment}&pageNumber=1&pageSize=1";
         return (await SendForAsync<Page<DeploymentInfo>>(HttpMethod.Get, path, null, ct)).Items.FirstOrDefault();
     }
 

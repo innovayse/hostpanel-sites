@@ -56,6 +56,25 @@
         },
         {
           "kind": "action",
+          "id": "preview",
+          "label": "actions.preview",
+          "route": {
+            "method": "post",
+            "path": "/services/{serviceId}/site/preview-link"
+          },
+          "openUrlFrom": "url",
+          "style": "neutral",
+          "visibleWhen": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "field": "canPreview",
+            "equals": true
+          }
+        },
+        {
+          "kind": "action",
           "id": "publish",
           "label": "actions.publish",
           "route": {
@@ -86,6 +105,7 @@
             "liveState",
             "credits",
             "addCredits",
+            "preview",
             "publish",
             "publishFailed",
             "sitePreview",
@@ -99,6 +119,7 @@
               "liveState",
               "credits",
               "addCredits",
+              "preview",
               "publish",
               "publishFailed",
               "sitePreview",
@@ -184,6 +205,7 @@
           "liveState",
           "credits",
           "addCredits",
+          "preview",
           "publish",
           "publishFailed",
           "sitePreview",
@@ -233,6 +255,7 @@
         "liveState",
         "credits",
         "addCredits",
+        "preview",
         "publish",
         "publishFailed",
         "sitePreview",
@@ -301,6 +324,7 @@
                         "liveState",
                         "credits",
                         "addCredits",
+                        "preview",
                         "publish",
                         "publishFailed",
                         "sitePreview",
@@ -317,6 +341,7 @@
                           "liveState",
                           "credits",
                           "addCredits",
+                          "preview",
                           "publish",
                           "publishFailed",
                           "sitePreview",
@@ -345,7 +370,6 @@
                         "method": "get",
                         "path": "/services/{serviceId}/site/chat"
                       },
-                      "selection": true,
                       "placeholder": "chat.placeholder",
                       "maxLength": 8000,
                       "assistant": {
@@ -374,6 +398,7 @@
                         "liveState",
                         "credits",
                         "addCredits",
+                        "preview",
                         "publish",
                         "publishFailed",
                         "sitePreview",
@@ -491,15 +516,6 @@
               "size": "desktop",
               "sources": [
                 {
-                  "id": "preview",
-                  "label": "preview.stage",
-                  "route": {
-                    "method": "get",
-                    "path": "/services/{serviceId}/site"
-                  },
-                  "field": "stageUrl"
-                },
-                {
                   "id": "live",
                   "label": "preview.live",
                   "route": {
@@ -515,20 +531,6 @@
                   "path": "/services/{serviceId}/site/state"
                 },
                 "field": "previewNotes"
-              },
-              "selection": {
-                "sources": ["preview"],
-                "route": {
-                  "method": "post",
-                  "path": "/services/{serviceId}/site/selection"
-                },
-                "release": {
-                  "route": {
-                    "method": "get",
-                    "path": "/services/{serviceId}/site/state"
-                  },
-                  "field": "previewRelease"
-                }
               }
             }
           ]

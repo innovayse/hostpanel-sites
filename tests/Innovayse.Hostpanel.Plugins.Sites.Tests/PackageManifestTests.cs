@@ -212,9 +212,9 @@ public sealed partial class PackageManifestTests
     private static HostRoute Dispatched(DeclaredRoute declared) =>
         new(declared.Area, declared.Route.Method, declared.Route.Path);
 
-    /// <summary>The manifest is a version 2 fulfilment plugin with the plugin class as entry point and SSH access.</summary>
+    /// <summary>The manifest is a version 2 fulfilment plugin with the plugin class as entry point and access to SSH, websites and databases.</summary>
     [Fact]
-    public void Manifest_is_a_version_2_fulfilment_plugin_with_the_entry_point_and_ssh_access()
+    public void Manifest_is_a_version_2_fulfilment_plugin_with_the_entry_point_and_hosting_access()
     {
         var manifest = Manifest();
 
@@ -225,7 +225,7 @@ public sealed partial class PackageManifestTests
         // The plugin contract level the host checks at install and load, not the SDK package version: the host accepts
         // exactly "1.0" and refused the package while it said "2.1".
         manifest.SdkVersion.Should().Be("1.0");
-        manifest.HostAccess.Should().Equal(PluginHostAccess.Ssh);
+        manifest.HostAccess.Should().Equal(PluginHostAccess.Ssh, PluginHostAccess.Websites, PluginHostAccess.Databases);
     }
 
     /// <summary>The plugin compiles against the SDK major the host requires.</summary>
@@ -427,7 +427,7 @@ public sealed partial class PackageManifestTests
     }
 
     /// <summary>
-    /// Create and publish are strict; every write (create, publish, chat send, which spends AI credits and changes the site, and
+    /// Create, publish and the preview link are strict; every write (create, publish, chat send, which spends AI credits and changes the site, and
     /// chat reset) needs PlaceNewOrders, while reads keep ViewProductsServices; only the chat send streams, under the heavy policy.
     /// </summary>
     [Fact]
@@ -437,6 +437,8 @@ public sealed partial class PackageManifestTests
 
         routes[Routes.SiteCreate].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[Routes.SitePublish].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[Routes.SitePreviewLink].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[Routes.SitePreviewLink].Permission.Should().Be("ViewProductsServices");
         routes[Routes.SiteCreate].Permission.Should().Be("PlaceNewOrders");
         routes[Routes.SitePublish].Permission.Should().Be("PlaceNewOrders");
         routes[Routes.ChatSend].Permission.Should().Be("PlaceNewOrders");
@@ -648,8 +650,8 @@ public sealed partial class PackageManifestTests
     }
 
     /// <summary>
-    /// Creating takes two calls, one target each: while the stage target is set and the live one is not, the form gives way
-    /// to a finish action that calls create again and reads the form, itself and every reader of the site again.
+    /// Creating is resumable: while it is begun and not finished, the form gives way to a finish action that calls create
+    /// again and reads the form, itself and every reader of the site again.
     /// </summary>
     [Fact]
     public void A_pending_setup_hides_the_form_and_offers_the_finish_call()
@@ -667,15 +669,54 @@ public sealed partial class PackageManifestTests
             .And.Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
     }
 
-    /// <summary>The builder is a workspace page whose preview shows the stage site first, then the live one.</summary>
+    /// <summary>The builder is a workspace page whose frame shows the live site; the private preview opens in a new tab.</summary>
     [Fact]
-    public void The_builder_is_a_workspace_page_with_the_stage_and_the_live_site()
+    public void The_builder_is_a_workspace_page_whose_frame_shows_the_live_site()
     {
         var page = Manifest().Ui.Client!.Pages.Should().ContainSingle().Subject;
         page.Layout.Should().Be("workspace");
 
         var preview = Blocks(View(page.View)).Single(block => block.GetProperty("kind").GetString() == "preview");
-        preview.GetProperty("sources").EnumerateArray().Select(source => source.GetProperty("field").GetString()).Should().Equal("stageUrl", "prodUrl");
+        preview.GetProperty("sources").EnumerateArray().Select(source => source.GetProperty("field").GetString()).Should().Equal("prodUrl");
+        preview.TryGetProperty("selection", out _).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// The Preview action asks the plugin for a link and opens the address it answers in a new tab, and shows only while the
+    /// preview can be opened. The member is the host's <c>openUrlFrom</c>, which no SDK constant names yet, so it is pinned here.
+    /// </summary>
+    [Fact]
+    public void The_preview_action_opens_the_issued_link_and_shows_only_while_it_can_be_opened()
+    {
+        var view = View("views/builder.json");
+        var preview = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "action"
+            && Reads(RouteOf(block.GetProperty("route")), Routes.SitePreviewLink));
+
+        preview.GetProperty("openUrlFrom").GetString().Should().Be("url");
+        preview.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be(BuilderStateFields.CanPreview);
+        preview.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
+        Reads(RouteOf(preview.GetProperty("visibleWhen").GetProperty("route")), Routes.SiteState).Should().BeTrue();
+    }
+
+    /// <summary>Element selection is gone from the manifest and the builder: no route, no chat or preview setting, no label.</summary>
+    [Fact]
+    public void Element_selection_leaves_no_trace_in_the_package()
+    {
+        foreach (var file in Directory.GetFiles(PackageFolder, "*.json", SearchOption.AllDirectories))
+        {
+            File.ReadAllText(file).Should().NotContainEquivalentOf("selection", file).And.NotContain("previewRelease", file);
+        }
+    }
+
+    /// <summary>The stage product is gone from the manifest: no setting names one, and no label speaks of a stage.</summary>
+    [Fact]
+    public void The_stage_product_leaves_no_trace_in_the_package()
+    {
+        Manifest().Settings.Select(setting => setting.Key).Should().NotContain("stageProductIds");
+        foreach (var file in Directory.GetFiles(PackageFolder, "*.json", SearchOption.AllDirectories))
+        {
+            File.ReadAllText(file).Should().NotContainEquivalentOf("stage", file);
+        }
     }
 
     /// <summary>A chat turn reads the top line, the preview, the versions and the domain again.</summary>

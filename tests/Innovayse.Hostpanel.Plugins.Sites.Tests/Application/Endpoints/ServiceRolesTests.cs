@@ -6,8 +6,8 @@ using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints;
 
 /// <summary>
-/// <see cref="ServiceRoles"/>: which of the caller's services is the live hosting of a site (products 4, 7), a stage
-/// account (5) or AI credits (6), and the gates a route passes before any upstream call.
+/// <see cref="ServiceRoles"/>: which of the caller's services is the live hosting of a site (products 4, 7) or AI
+/// credits (6), and the gates a route passes before any upstream call.
 /// </summary>
 public sealed class ServiceRolesTests
 {
@@ -19,7 +19,7 @@ public sealed class ServiceRolesTests
     [Fact]
     public async Task A_live_hosting_service_of_the_caller_is_found_with_its_status()
     {
-        var host = new FakeHostApi().With(10, 4).With(11, 5).With(12, 6);
+        var host = new FakeHostApi().With(10, 4).With(12, 6);
 
         var snapshot = await Roles().ReadAsync(host, 10, CancellationToken.None);
 
@@ -36,7 +36,7 @@ public sealed class ServiceRolesTests
     [InlineData(99)]
     public async Task A_service_that_is_not_live_hosting_or_not_the_callers_is_not_found(int serviceId)
     {
-        var host = new FakeHostApi().With(10, 4).With(11, 5).With(12, 6);
+        var host = new FakeHostApi().With(10, 4).With(12, 6);
 
         (await Roles().ReadAsync(host, serviceId, CancellationToken.None)).Prod.Should().BeNull();
     }
@@ -51,33 +51,6 @@ public sealed class ServiceRolesTests
 
         snapshot.Prod.Should().NotBeNull();
         snapshot.ProdIsActive.Should().BeFalse();
-    }
-
-    /// <summary>The free stage is an active stage service no other live service uses.</summary>
-    [Fact]
-    public async Task The_free_stage_is_an_active_stage_service_no_other_live_service_uses()
-    {
-        var host = new FakeHostApi().With(10, 4).With(20, 4).With(11, 5, PluginServiceStatus.Pending).With(13, 5).With(14, 5);
-        var store = new FakeStore();
-        var links = new SiteLinks(store, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
-        await links.ClaimStageAsync(13, 20, CancellationToken.None);
-
-        var snapshot = await Roles().ReadAsync(host, 10, CancellationToken.None);
-
-        (await snapshot.FreeStageAsync(links, CancellationToken.None))!.Id.Should().Be(14);
-    }
-
-    /// <summary>A stage already claimed by the same live service is its own.</summary>
-    [Fact]
-    public async Task A_stage_already_claimed_by_the_same_live_service_is_its_own()
-    {
-        var host = new FakeHostApi().With(10, 4).With(13, 5);
-        var links = new SiteLinks(new FakeStore(), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
-        await links.ClaimStageAsync(13, 10, CancellationToken.None);
-
-        var snapshot = await Roles().ReadAsync(host, 10, CancellationToken.None);
-
-        (await snapshot.FreeStageAsync(links, CancellationToken.None))!.Id.Should().Be(13);
     }
 
     /// <summary>Without an active credits service there are no credits.</summary>

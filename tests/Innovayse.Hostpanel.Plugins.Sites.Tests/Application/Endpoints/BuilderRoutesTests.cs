@@ -15,14 +15,14 @@ public sealed class BuilderRoutesTests
     private static string Version(int number, string release) =>
         $$"""{"number":{{number}},"status":"Built","releaseId":"{{release}}","createdAt":"2026-11-01T00:00:00Z"}""";
 
-    /// <summary>A client world with a ready site, version 3 on stage and version 2 live.</summary>
+    /// <summary>A client world with a ready site, version 3 on the preview and version 2 live.</summary>
     /// <param name="deployment">The status of the newest prod deployment, or null for none.</param>
-    /// <param name="liveRelease">The release live on prod; version 2's, unless the test makes the stage version live.</param>
+    /// <param name="liveRelease">The release live on prod; version 2's, unless the test makes the preview version live.</param>
     /// <returns>The world.</returns>
     private static Calls World(string? deployment = "Succeeded", string liveRelease = "r2")
     {
         var world = new Calls();
-        world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, stageServiceId = 13, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
+        world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("\"liveProdRelease\":null", $"\"liveProdRelease\":\"{liveRelease}\"", StringComparison.Ordinal));
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.OK, Version(3, "r3"));
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r2", HttpStatusCode.OK, Version(2, "r2"));
@@ -32,9 +32,9 @@ public sealed class BuilderRoutesTests
         return world;
     }
 
-    /// <summary>The compact top line and the preview's notes are read from the same real state as the headline.</summary>
+    /// <summary>The compact top line and the live site's note are read from the same real state as the headline.</summary>
     [Fact]
-    public async Task The_state_answers_the_parts_of_the_top_line_and_the_preview_notes()
+    public async Task The_state_answers_the_parts_of_the_top_line_and_the_live_note()
     {
         var state = Calls.Json(await World().ClientAsync(Routes.SiteState));
 
@@ -43,23 +43,56 @@ public sealed class BuilderRoutesTests
         state.GetProperty("liveText").GetString().Should().Be("Live: version 2");
         state.GetProperty("creditsText").GetString().Should().Be("1240 AI credits");
         state.GetProperty("publishLabel").GetString().Should().Be("Publish version 3");
-        state.GetProperty("previewNotes").GetProperty("preview").GetString().Should().Be("Version 3, not live yet");
+        state.GetProperty("previewNotes").EnumerateObject().Select(note => note.Name).Should().Equal("live");
         state.GetProperty("previewNotes").GetProperty("live").GetString().Should().Be("Live, version 2");
     }
 
-    /// <summary>
-    /// The release a selection is made on is the one the stage is live at, which the claim check compares with, even when the
-    /// version behind it reports a newer release of its own after a deploy again or an undo; otherwise every selection would be stale.
-    /// </summary>
+    /// <summary>The preview can be opened while a version is on it and the site has a preview address.</summary>
     [Fact]
-    public async Task The_preview_release_is_the_live_stage_release_even_when_the_version_reports_another()
+    public async Task The_preview_can_be_opened_while_a_version_is_on_it()
+    {
+        var state = Calls.Json(await World().ClientAsync(Routes.SiteState));
+
+        state.GetProperty(BuilderStateFields.CanPreview).GetBoolean().Should().BeTrue();
+    }
+
+    /// <summary>With nothing on the preview, or no preview address on the site, there is nothing to open.</summary>
+    /// <param name="withoutVersion">Whether no version holds the release live on the preview.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_preview_cannot_be_opened_without_a_version_or_a_preview_address(bool withoutVersion)
     {
         var world = World();
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.OK, Version(3, "r5"));
+        if (withoutVersion)
+        {
+            world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.NotFound, "{\"type\":\"VERSION_NOT_FOUND\"}");
+        }
+        else
+        {
+            world.Http.On(
+                HttpMethod.Get,
+                $"/api/v1/sites/{Calls.SiteId}",
+                HttpStatusCode.OK,
+                world.SiteJson().Replace(",\"previewDomain\":\"preview.bakery.example.test\"", string.Empty, StringComparison.Ordinal).Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r2\"", StringComparison.Ordinal));
+        }
 
         var state = Calls.Json(await world.ClientAsync(Routes.SiteState));
 
-        state.GetProperty("previewRelease").GetString().Should().Be("r3");
+        state.GetProperty(BuilderStateFields.CanPreview).GetBoolean().Should().BeFalse();
+    }
+
+    /// <summary>A service without a site has nothing to preview.</summary>
+    [Fact]
+    public async Task A_service_without_a_site_has_nothing_to_preview()
+    {
+        var world = new Calls();
+        world.Http.On(HttpMethod.Get, "/internal/sites/credits", HttpStatusCode.OK, """{"available":1,"paused":false}""");
+
+        var state = Calls.Json(await world.ClientAsync(Routes.SiteState));
+
+        state.GetProperty(BuilderStateFields.CanPreview).GetBoolean().Should().BeFalse();
+        state.GetProperty("canPublish").GetBoolean().Should().BeFalse();
     }
 
     /// <summary>A version older than any page of the list is still named, and no page of versions is read for it.</summary>
@@ -99,11 +132,11 @@ public sealed class BuilderRoutesTests
     }
 
     /// <summary>
-    /// The members a result card's conditions read exist on the wire under the names the card writes, and name the stage
+    /// The members a result card's conditions read exist on the wire under the names the card writes, and name the preview
     /// version: a renamed member would leave every card reading a field that is not there, and so never offering its button.
     /// </summary>
     [Fact]
-    public async Task The_state_names_the_stage_version_under_the_fields_a_card_reads()
+    public async Task The_state_names_the_preview_version_under_the_fields_a_card_reads()
     {
         var state = Calls.Json(await World().ClientAsync(Routes.SiteState));
 
@@ -113,9 +146,9 @@ public sealed class BuilderRoutesTests
         state.GetProperty(BuilderStateFields.PreviewState).GetString().Should().Be("done");
     }
 
-    /// <summary>Once the stage version is the live one nothing is left to publish, but it is still the version on the preview.</summary>
+    /// <summary>Once the preview version is the live one nothing is left to publish, but it is still the version on the preview.</summary>
     [Fact]
-    public async Task The_state_has_no_publish_version_once_the_stage_version_is_live()
+    public async Task The_state_has_no_publish_version_once_the_preview_version_is_live()
     {
         var world = World(liveRelease: "r3");
 
@@ -165,9 +198,9 @@ public sealed class BuilderRoutesTests
         state.GetProperty("headline").GetString().Should().StartWith("No site yet");
     }
 
-    /// <summary>Undo rolls the stage back, never prod.</summary>
+    /// <summary>Undo rolls the preview back, never the live site.</summary>
     [Fact]
-    public async Task Undo_rolls_the_stage_back()
+    public async Task Undo_rolls_the_preview_back()
     {
         var world = World();
         world.Http.On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/stage/rollback", HttpStatusCode.Created, $$"""{"id":"{{Guid.NewGuid()}}","versionNumber":2,"status":"Running"}""");

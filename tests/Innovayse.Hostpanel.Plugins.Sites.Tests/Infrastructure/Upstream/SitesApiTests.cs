@@ -16,8 +16,8 @@ public sealed class SitesApiTests
     /// <summary>A site as innovayse-sites answers it, JSON.</summary>
     private const string SiteJson = """
         {"id":"0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d","slug":"bakery","displayName":"Bakery","ownerRef":"hp1:abc","status":"Active",
-         "stage":{"host":"stage.example.test","port":22,"user":"st","domain":"st.example.test","hasKey":true,"keyFingerprint":"SHA256:x"},
-         "prod":null,"lastVersionNumber":3,"liveStageRelease":"r3","liveProdRelease":null,
+         "prod":{"host":"sites-host","port":22,"user":"st","domain":"st.example.test","hasKey":true,"keyFingerprint":"SHA256:x","previewDomain":"preview.st.example.test"},
+         "lastVersionNumber":3,"liveStageRelease":"r3","liveProdRelease":null,
          "createdAt":"2026-10-31T10:00:00Z","updatedAt":"2026-10-31T10:00:00Z"}
         """;
 
@@ -59,7 +59,8 @@ public sealed class SitesApiTests
         var site = await api.CreateSiteAsync("bakery", "Bakery", " HP1:ABC ", CancellationToken.None);
 
         site.Id.Should().Be(SiteId);
-        site.Stage!.Host.Should().Be("stage.example.test");
+        site.Prod!.Host.Should().Be("sites-host");
+        site.Prod.PreviewDomain.Should().Be("preview.st.example.test");
         var body = JsonDocument.Parse(http.Requests.Single().Body).RootElement;
         body.GetProperty("slug").GetString().Should().Be("bakery");
         body.GetProperty("displayName").GetString().Should().Be("Bakery");
@@ -75,13 +76,13 @@ public sealed class SitesApiTests
         http.On(HttpMethod.Get, $"/api/v1/sites/{SiteId}", HttpStatusCode.OK, SiteJson);
         http.On(HttpMethod.Get, $"/api/v1/sites/{SiteId}/versions", HttpStatusCode.OK,
             "{\"items\":[{\"number\":3,\"message\":\"Bakery\",\"status\":\"Built\",\"releaseId\":\"r3\",\"createdAt\":\"2026-10-31T10:00:00Z\"}],\"pageNumber\":2,\"pageSize\":10,\"totalPages\":2,\"totalCount\":11}");
-        http.On(HttpMethod.Put, $"/api/v1/sites/{SiteId}/targets/stage", HttpStatusCode.OK, SiteJson);
+        http.On(HttpMethod.Put, $"/api/v1/sites/{SiteId}/targets/prod", HttpStatusCode.OK, SiteJson);
         http.On(HttpMethod.Post, $"/api/v1/sites/{SiteId}/versions/3/publish", HttpStatusCode.Created, "{\"id\":\"9b2f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d\",\"versionNumber\":3,\"status\":\"Running\"}");
 
         (await api.ListSitesAsync("HP1:abc", CancellationToken.None)).Should().ContainSingle();
         (await api.GetSiteAsync(SiteId, CancellationToken.None)).LastVersionNumber.Should().Be(3);
         var versions = await api.ListVersionsAsync(SiteId, 2, 10, CancellationToken.None);
-        await api.SetTargetAsync(SiteId, SiteTarget.Stage, new TargetBody("h", 22, "u", "d.example.test", "KEY"), CancellationToken.None);
+        await api.SetTargetAsync(SiteId, new TargetBody("h", 22, "u", "d.example.test", "KEY", "preview.d.example.test"), CancellationToken.None);
         (await api.PublishAsync(SiteId, 3, CancellationToken.None)).VersionNumber.Should().Be(3);
         http.On(HttpMethod.Post, $"/api/v1/sites/{SiteId}/stage/rollback", HttpStatusCode.Created, "{\"id\":\"9b2f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d\",\"versionNumber\":2,\"status\":\"Running\"}");
         await api.RollbackStageAsync(SiteId, 3, CancellationToken.None);
@@ -92,11 +93,13 @@ public sealed class SitesApiTests
             "GET /api/v1/sites?ownerRef=hp1%3Aabc&pageNumber=1&pageSize=100",
             $"GET /api/v1/sites/{SiteId}",
             $"GET /api/v1/sites/{SiteId}/versions?pageNumber=2&pageSize=10",
-            $"PUT /api/v1/sites/{SiteId}/targets/stage",
+            $"PUT /api/v1/sites/{SiteId}/targets/prod",
             $"POST /api/v1/sites/{SiteId}/versions/3/publish",
             $"POST /api/v1/sites/{SiteId}/stage/rollback");
         JsonDocument.Parse(http.Requests[5].Body).RootElement.GetProperty("expectedVersion").GetInt32().Should().Be(3);
-        JsonDocument.Parse(http.Requests[3].Body).RootElement.GetProperty("privateKey").GetString().Should().Be("KEY");
+        var target = JsonDocument.Parse(http.Requests[3].Body).RootElement;
+        target.GetProperty("privateKey").GetString().Should().Be("KEY");
+        target.GetProperty("previewDomain").GetString().Should().Be("preview.d.example.test");
     }
 
     /// <summary>A refusal is an UpstreamException with the code and status and no body URL or key.</summary>
@@ -201,14 +204,14 @@ public sealed class SitesApiTests
         thrown.Code.Should().Be(UpstreamErrorCodes.MalformedResponse);
     }
 
-    /// <summary>The prod target uses its own path segment.</summary>
+    /// <summary>The hosting account is set on the one prod target, with the preview domain in the body.</summary>
     [Fact]
-    public async Task The_prod_target_uses_its_own_path_segment()
+    public async Task The_hosting_account_is_set_on_the_prod_target()
     {
         var (api, http) = Create();
         http.On(HttpMethod.Put, $"/api/v1/sites/{SiteId}/targets/prod", HttpStatusCode.NoContent);
 
-        await api.SetTargetAsync(SiteId, SiteTarget.Prod, new TargetBody("h", 22, "u", "d.example.test", "KEY"), CancellationToken.None);
+        await api.SetTargetAsync(SiteId, new TargetBody("h", 22, "u", "d.example.test", "KEY", "preview.d.example.test"), CancellationToken.None);
 
         http.Requests.Single().PathAndQuery.Should().Be($"/api/v1/sites/{SiteId}/targets/prod");
     }
@@ -217,7 +220,60 @@ public sealed class SitesApiTests
     [Fact]
     public void The_target_body_never_prints_its_key()
     {
-        new TargetBody("h", 22, "u", "d.example.test", "PRIVATE-KEY").ToString().Should().NotContain("PRIVATE-KEY");
+        new TargetBody("h", 22, "u", "d.example.test", "PRIVATE-KEY", "preview.d.example.test").ToString().Should().NotContain("PRIVATE-KEY");
+    }
+
+    /// <summary>Each environment is prepared on its own path, with the database in the body.</summary>
+    /// <param name="environment">The environment's name (the enum is internal).</param>
+    /// <param name="segment">The path segment innovayse-sites routes on.</param>
+    [Theory]
+    [InlineData(nameof(SiteEnvironment.Stage), "stage")]
+    [InlineData(nameof(SiteEnvironment.Prod), "prod")]
+    public async Task Each_environment_is_prepared_on_its_own_path_with_the_database_in_the_body(string environment, string segment)
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Post, $"/api/v1/sites/{SiteId}/{segment}/prepare", HttpStatusCode.NoContent);
+
+        await api.PrepareAsync(SiteId, Enum.Parse<SiteEnvironment>(environment), new PrepareBody("db-host", 3306, "db", "dbu", "S3CRET"), CancellationToken.None);
+
+        var request = http.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Post);
+        request.PathAndQuery.Should().Be($"/api/v1/sites/{SiteId}/{segment}/prepare");
+        var body = JsonDocument.Parse(request.Body).RootElement;
+        body.GetProperty("databaseHost").GetString().Should().Be("db-host");
+        body.GetProperty("databasePort").GetInt32().Should().Be(3306);
+        body.GetProperty("databaseName").GetString().Should().Be("db");
+        body.GetProperty("databaseUser").GetString().Should().Be("dbu");
+        body.GetProperty("databasePassword").GetString().Should().Be("S3CRET");
+    }
+
+    /// <summary>The prepare body never prints its password.</summary>
+    [Fact]
+    public void The_prepare_body_never_prints_its_password()
+    {
+        new PrepareBody("db-host", 3306, "db", "dbu", "S3CRET").ToString().Should().NotContain("S3CRET");
+    }
+
+    /// <summary>The preview link is issued by a POST without a body and read as an address and an expiry.</summary>
+    [Fact]
+    public async Task The_preview_link_is_issued_by_a_post_without_a_body()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Post, $"/api/v1/sites/{SiteId}/preview-link", HttpStatusCode.OK, "{\"url\":\"https://preview.st.example.test/?t=abc\",\"expiresAt\":\"2026-11-19T10:00:00Z\"}");
+
+        var link = await api.IssuePreviewLinkAsync(SiteId, CancellationToken.None);
+
+        link.Url.Should().Be("https://preview.st.example.test/?t=abc");
+        link.ExpiresAt.Should().Be(DateTimeOffset.Parse("2026-11-19T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+        http.Requests.Single().Method.Should().Be(HttpMethod.Post);
+        http.Requests.Single().Body.Should().BeEmpty();
+    }
+
+    /// <summary>A preview link never prints its address, whose token is a credential.</summary>
+    [Fact]
+    public void A_preview_link_never_prints_its_address()
+    {
+        new PreviewLinkInfo("https://preview.st.example.test/?t=SECRET-TOKEN", DateTimeOffset.UnixEpoch).ToString().Should().NotContain("SECRET-TOKEN");
     }
 
     /// <summary>A stream that reports no length, as a chunked body does.</summary>
