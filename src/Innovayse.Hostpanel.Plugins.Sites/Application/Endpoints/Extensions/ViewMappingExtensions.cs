@@ -3,7 +3,7 @@ using Innovayse.Hostpanel.Plugins.Sites.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Extensions;
 
-/// <summary>Maps what innovayse-sites and innovayse-ai answer to what the routes show: only the fields a reader needs.</summary>
+/// <summary>Maps what the site service and the AI service answer to what the routes show: only the fields a reader needs.</summary>
 internal static class ViewMappingExtensions
 {
     /// <summary>The site as the client sees it: no host, user, key, site id or owner.</summary>
@@ -24,7 +24,7 @@ internal static class ViewMappingExtensions
             Domain: site.Prod?.Domain,
             Nameservers: nameservers,
             LastVersion: site.LastVersionNumber,
-            LivePreview: site.LiveStageRelease is not null,
+            LivePreview: site.LivePreviewRelease is not null,
             LiveProd: site.LiveProdRelease is not null,
             Message: message);
 

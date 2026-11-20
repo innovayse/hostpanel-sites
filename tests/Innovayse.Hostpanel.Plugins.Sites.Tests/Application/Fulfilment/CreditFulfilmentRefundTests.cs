@@ -13,7 +13,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Fulfilment;
 /// </summary>
 public sealed class CreditFulfilmentRefundTests
 {
-    /// <summary>An innovayse-ai holding one grant, which it reads and revokes from.</summary>
+    /// <summary>An the AI service holding one grant, which it reads and revokes from.</summary>
     /// <param name="granted">Credits the grant gave.</param>
     /// <param name="unspent">Credits of the grant not spent yet.</param>
     /// <returns>The scripted upstream.</returns>
@@ -103,7 +103,7 @@ public sealed class CreditFulfilmentRefundTests
         var advice = await Create(http).AdviseAsync(Advice(15m, CreditsLine(10m), HostingLine(5m)), CancellationToken.None);
 
         advice.MaxRefundableAmount.Should().Be(8m);
-        advice.Reason.Should().Contain("70").And.Contain("100");
+        advice.Reason.Should().Be("AI credits already used: 70 of 100.");
     }
 
     /// <summary>Advice allows a request within the cap and an invoice never granted here.</summary>

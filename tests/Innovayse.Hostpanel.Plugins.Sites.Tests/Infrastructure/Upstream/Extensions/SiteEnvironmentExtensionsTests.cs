@@ -11,7 +11,7 @@ public sealed class SiteEnvironmentExtensionsTests
     /// <param name="segment">The expected segment.</param>
     /// <param name="value">The expected numeric value.</param>
     [Theory]
-    [InlineData(nameof(SiteEnvironment.Stage), "stage", 1)]
+    [InlineData(nameof(SiteEnvironment.Preview), "stage", 1)]
     [InlineData(nameof(SiteEnvironment.Prod), "prod", 2)]
     public void Each_defined_environment_maps_to_its_segment(string name, string segment, int value)
     {

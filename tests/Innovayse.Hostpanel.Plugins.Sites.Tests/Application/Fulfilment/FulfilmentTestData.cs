@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Fulfilment;
 
-/// <summary>Invoices, lines and a <see cref="CreditFulfilment"/> over a fake innovayse-ai.</summary>
+/// <summary>Invoices, lines and a <see cref="CreditFulfilment"/> over a fake the AI service.</summary>
 public static class FulfilmentTestData
 {
     /// <summary>The plugin-scoped client reference of the test client.</summary>
@@ -58,7 +58,7 @@ public static class FulfilmentTestData
     public static SubscriptionLapsedContext Lapsed(params FulfilmentLine[] lines) =>
         new(7, 42, ClientRef, null, lines, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
 
-    /// <summary>Invoice 7's credit grant as innovayse-ai answers it.</summary>
+    /// <summary>Invoice 7's credit grant as the AI service answers it.</summary>
     /// <param name="granted">Credits the grant gave.</param>
     /// <param name="unspent">Credits of the grant not spent yet.</param>
     /// <returns>The JSON.</returns>
@@ -70,7 +70,7 @@ public static class FulfilmentTestData
     internal static PluginSettings Settings() => PluginSettingsReader.Read(PluginSettingsTests.Config(PluginSettingsTests.Valid())).Settings!;
 
     /// <summary>The credit fulfilment over the valid settings.</summary>
-    /// <param name="http">The fake innovayse-ai it calls.</param>
+    /// <param name="http">The fake the AI service it calls.</param>
     /// <returns>The fulfilment.</returns>
     internal static CreditFulfilment Create(FakeHttp http) =>
         new(Settings(), new AiSitesApi(http, Settings().AiApi, TimeProvider.System), NullLogger.Instance);

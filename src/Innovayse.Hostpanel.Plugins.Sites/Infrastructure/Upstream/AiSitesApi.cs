@@ -9,7 +9,7 @@ using Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream.Extensions;
 namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream;
 
 /// <summary>
-/// The innovayse-ai <c>/internal/sites</c> calls the plugin makes with its service key (<c>X-Service-Key</c>, Sites
+/// The calls the plugin makes to the <c>/internal/sites</c> routes of the AI service with its service key (<c>X-Service-Key</c>, Sites
 /// scope): owners' credits, grants, partial revokes, pause and resume, the streamed chat turn and the read of a conversation. The chat's start is
 /// held to the call timeout and its stream to the same limit per silence, never to a total, so a long turn survives.
 /// </summary>
@@ -48,15 +48,21 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <summary>The escaped form of the colon in an owner reference.</summary>
     private const string EscapedColon = "%3A";
 
-    /// <summary>The colon, which innovayse-ai routes take unescaped in an owner reference.</summary>
+    /// <summary>The colon, which the AI service routes take unescaped in an owner reference.</summary>
     private const string Colon = ":";
+
+    /// <summary>The owner of the key check; an owner prefix never holds a dash, so no client has it.</summary>
+    private const string ProbeOwner = "status-check:probe";
+
+    /// <summary>The purchase the key check looks up.</summary>
+    private const string ProbePurchase = "status-check";
 
     /// <summary>The clock the chat stream's idle limit is measured on.</summary>
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new instance of the <see cref="AiSitesApi"/> class.</summary>
     /// <param name="clients">Creates the named client.</param>
-    /// <param name="endpoint">innovayse-ai: its address, the service key and the call time limit.</param>
+    /// <param name="endpoint">The AI service: its address, the service key and the call time limit.</param>
     /// <param name="time">The clock the chat stream's idle limit runs on.</param>
     public AiSitesApi(IHttpClientFactory clients, UpstreamEndpoint endpoint, TimeProvider time)
         : base(clients, endpoint)
@@ -70,11 +76,21 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <inheritdoc />
     protected override string KeyHeader => ServiceKeyHeader;
 
+    /// <summary>
+    /// Checks the service key with a lookup of a purchase under a reserved owner that no client can have (an owner prefix
+    /// never holds a dash). The service answers 404 for it, which reads no balance and creates nothing; only a refused
+    /// key, a failure or silence is an error.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The AI service refused the key, failed or did not answer in time.</exception>
+    public async Task CheckAccessAsync(CancellationToken ct) => _ = await GetGrantAsync(ProbeOwner, ProbePurchase, ct);
+
     /// <summary>An owner's credits; zero for an owner that never bought any.</summary>
     /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The credits.</returns>
-    /// <exception cref="UpstreamException">innovayse-ai refused, failed or did not answer in time.</exception>
+    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
     public Task<CreditsInfo> GetCreditsAsync(string ownerRef, CancellationToken ct) =>
         SendForAsync<CreditsInfo>(HttpMethod.Get, OwnerCreditsPath(ownerRef), null, ct);
 
@@ -85,7 +101,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <param name="packageCode">The credit package sold.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The grant.</returns>
-    /// <exception cref="UpstreamException">innovayse-ai refused, failed or did not answer in time.</exception>
+    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
     public Task<GrantInfo> GrantAsync(
         string ownerRef, decimal credits, string externalRef, string packageCode, CancellationToken ct) =>
         SendForAsync<GrantInfo>(
@@ -100,7 +116,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <param name="refundedCredits">The credits that should have been taken back in total.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The grant after it.</returns>
-    /// <exception cref="UpstreamException">innovayse-ai refused, failed or did not answer in time.</exception>
+    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
     public Task<GrantInfo> RevokeAsync(
         string ownerRef, string externalRef, decimal refundedCredits, CancellationToken ct) =>
         SendForAsync<GrantInfo>(
@@ -114,7 +130,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <param name="externalRef">The invoice reference.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The grant, or null.</returns>
-    /// <exception cref="UpstreamException">innovayse-ai refused (other than 404), failed or timed out.</exception>
+    /// <exception cref="UpstreamException">The AI service refused (other than 404), failed or timed out.</exception>
     public async Task<GrantInfo?> GetGrantAsync(string ownerRef, string externalRef, CancellationToken ct)
     {
         var path = string.Create(
@@ -135,7 +151,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <param name="externalRef">The lapsed invoice.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    /// <exception cref="UpstreamException">innovayse-ai refused, failed or did not answer in time.</exception>
+    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
     public Task PauseAsync(string ownerRef, string externalRef, CancellationToken ct) =>
         SendAsync<object>(
             HttpMethod.Post, PauseRoute, new OwnerInvoiceBody(OwnerRef.Normalize(ownerRef), externalRef), ct);
@@ -145,21 +161,21 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <param name="externalRef">The paid invoice.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    /// <exception cref="UpstreamException">innovayse-ai refused, failed or did not answer in time.</exception>
+    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
     public Task ResumeAsync(string ownerRef, string externalRef, CancellationToken ct) =>
         SendAsync<object>(
             HttpMethod.Post, ResumeRoute, new OwnerInvoiceBody(OwnerRef.Normalize(ownerRef), externalRef), ct);
 
     /// <summary>
-    /// A conversation of an owner's site; null for 404 (unknown to that owner and site) and 405 (an innovayse-ai older
-    /// than the route), so the caller keeps its own history as it is.
+    /// A conversation of an owner's site; null for 404 (unknown to that owner and site) and 405 (an older AI service
+    /// without the route), so the caller keeps its own history as it is.
     /// </summary>
     /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
     /// <param name="siteId">The site.</param>
     /// <param name="conversationId">The conversation.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The conversation, or null.</returns>
-    /// <exception cref="UpstreamException">innovayse-ai refused otherwise, failed or did not answer in time.</exception>
+    /// <exception cref="UpstreamException">The AI service refused otherwise, failed or did not answer in time.</exception>
     public async Task<ConversationInfo?> GetConversationAsync(string ownerRef, Guid siteId, Guid conversationId, CancellationToken ct)
     {
         var path = string.Create(
@@ -183,7 +199,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <param name="request">The turn.</param>
     /// <param name="ct">Cancels the turn, while starting and while its frames are read.</param>
     /// <returns>The turn.</returns>
-    /// <exception cref="UpstreamException">innovayse-ai could not be reached or did not start the turn in time.</exception>
+    /// <exception cref="UpstreamException">The AI service could not be reached or did not start the turn in time.</exception>
     public async Task<ChatTurn> StartChatAsync(ChatInstruction request, CancellationToken ct)
     {
         // The start's own token: it bounds the wait for the headers and for a refusal's body, and is disposed before

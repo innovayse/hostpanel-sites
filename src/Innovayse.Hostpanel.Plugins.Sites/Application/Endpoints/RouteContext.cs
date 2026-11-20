@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Microsoft.Extensions.Logging;

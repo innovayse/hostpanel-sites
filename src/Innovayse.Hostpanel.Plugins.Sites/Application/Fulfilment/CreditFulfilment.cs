@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hostpanel.Sdk.Plugins.Fulfilment;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
@@ -15,7 +16,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Fulfilment;
 /// <remarks>
 /// <para>
 /// Paid: grant <c>Σ credits × quantity</c> of the credits lines, then resume the owner (a payment made after a lapse
-/// ends the pause; innovayse-ai ignores an older one).
+/// ends the pause; the AI service ignores an older one).
 /// </para>
 /// <para>
 /// Refund advice: <c>cap = otherAmount + creditAmount × unspent / granted</c>, rounded down to the cent, where
@@ -32,13 +33,13 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Fulfilment;
 /// </remarks>
 internal sealed class CreditFulfilment
 {
-    /// <summary>The package the start credits are recorded as in innovayse-ai's ledger.</summary>
+    /// <summary>The package the start credits are recorded as in the AI service's ledger.</summary>
     public const string StartCreditsPackage = "isites.start-credits";
 
     /// <summary>The settings.</summary>
     private readonly PluginSettings _settings;
 
-    /// <summary>innovayse-ai.</summary>
+    /// <summary>The AI service.</summary>
     private readonly IAiSitesApi _ai;
 
     /// <summary>Logger; handed invoice ids only.</summary>
@@ -46,7 +47,7 @@ internal sealed class CreditFulfilment
 
     /// <summary>Initializes a new instance of the <see cref="CreditFulfilment"/> class.</summary>
     /// <param name="settings">The settings.</param>
-    /// <param name="ai">innovayse-ai.</param>
+    /// <param name="ai">The AI service.</param>
     /// <param name="logger">Logger.</param>
     public CreditFulfilment(PluginSettings settings, IAiSitesApi ai, ILogger logger)
     {
@@ -77,7 +78,7 @@ internal sealed class CreditFulfilment
     /// Grants the one-time start credits of every <c>startCredits</c> product on the invoice. The host tells the plugin
     /// neither the service nor whether an invoice is a renewal, so "first invoice only" is kept by the purchase key
     /// instead: <c>{owner}-start-p{productId}</c> is the same for every invoice of that client and product, and
-    /// innovayse-ai grants a purchase key once, so the first paid invoice grants and every renewal (a $0 invoice of a free
+    /// The AI service grants a purchase key once, so the first paid invoice grants and every renewal (a $0 invoice of a free
     /// product included) or replay is a no-op. A client therefore gets a product's start credits once, however many
     /// services of it they order.
     /// </summary>
@@ -125,11 +126,14 @@ internal sealed class CreditFulfilment
 
         var unused = lines.CreditAmount * grant.Unspent / grant.Granted;
         var cap = Math.Floor((lines.OtherAmount + unused) * 100m) / 100m;
-        return cap >= context.RequestedAmount
-            ? allowed
-            : new RefundAdvice(cap, string.Create(
-                CultureInfo.InvariantCulture,
-                $"AI credits already used: {grant.Granted - grant.Unspent - grant.Refunded:0.##} of {grant.Granted:0.##}."));
+        if (cap >= context.RequestedAmount)
+        {
+            return allowed;
+        }
+
+        // The host hands a refund advice no language, so the note for the admin is written in the default one.
+        var used = grant.Granted - grant.Unspent - grant.Refunded;
+        return new RefundAdvice(cap, Texts.Get(TextKeys.RefundCreditsUsed, Texts.DefaultLanguage, used, grant.Granted));
     }
 
     /// <summary>Takes back credits in proportion to what was refunded.</summary>
@@ -177,12 +181,12 @@ internal sealed class CreditFulfilment
     /// <param name="invoiceId">The invoice.</param>
     /// <param name="clientRef">The context's client reference.</param>
     /// <returns>The owner and purchase reference.</returns>
-    /// <exception cref="InvalidOperationException">The host gave no client reference (an SDK before 1.5).</exception>
+    /// <exception cref="InvalidOperationException">The host gave no client reference, which every fulfilment context must carry.</exception>
     private CreditKeys Keys(int invoiceId, string clientRef)
     {
         if (string.IsNullOrWhiteSpace(clientRef))
         {
-            throw new InvalidOperationException($"Invoice {invoiceId} came without a client reference; the host must be on SDK 1.5 or later.");
+            throw new InvalidOperationException($"Invoice {invoiceId} came without a client reference; the host sends one with every fulfilment call.");
         }
 
         return new CreditKeys(

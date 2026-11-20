@@ -12,7 +12,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Fulfilment;
 /// <summary>A paid invoice with AI credits grants them to the client's owner, once per invoice, and resumes a paused owner.</summary>
 public sealed class CreditFulfilmentPaidTests
 {
-    /// <summary>An innovayse-ai that grants credits and resumes owners.</summary>
+    /// <summary>An the AI service that grants credits and resumes owners.</summary>
     /// <returns>The scripted upstream.</returns>
     private static FakeHttp Ai() => new FakeHttp()
         .On(HttpMethod.Post, "/internal/sites/credits/grant", HttpStatusCode.OK, Grant(200, 200))
@@ -86,7 +86,7 @@ public sealed class CreditFulfilmentPaidTests
 
         var act = () => Create(http).PaidAsync(context, CancellationToken.None);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Contain("Invoice 7").And.NotContain("SDK");
         http.Requests.Should().BeEmpty();
     }
 

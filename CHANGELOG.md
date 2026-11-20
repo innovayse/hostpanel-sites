@@ -4,11 +4,29 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.1.0] - 2026-11-20
+
+Clean-up of the plugin's internals, together with the optional setting `startCredits` that was already waiting for a release. No setting is removed.
+
+### Changed
+
+- The leftover "stage" vocabulary is gone from the plugin's own names now that the stage is the preview: `SiteEnvironment.Preview`, `RollbackPreviewAsync`, `LivePreviewRelease`, `UpstreamCodes.PublishPreviewNotVerified` and `AiToolNames.DeployPreview`. The strings the upstream services dictate (the `stage` path segment, `liveStageRelease`, `deploy_stage` and `PUBLISH_STAGE_NOT_VERIFIED_CONFLICT`) are unchanged and documented where they are written.
+- The status line names a "site service" and an "AI service" instead of the services behind them, in English, Russian and Armenian. The text key `admin.products` of the sentences is now `admin.productsSummary`, so the sentences and the manifest locales no longer share a key.
+- The note the AI credits cap puts on a refund is now a sentence of the plugin's text table (`refund.creditsUsed`, in English, Russian and Armenian) instead of an English string in the code. The host sends no language with a refund advice, so the note is written in English.
+- Comments, documentation and the plugin's own messages call the services behind the plugin the site service and the AI service, instead of using their internal names. The plugin id and the setting keys are unchanged.
+- The exception thrown for a fulfilment call without a client reference no longer talks about an old SDK version.
+- The settings are read once for each plugin instance, and the adapters and routes are built once with them, instead of on every call.
+- The connection check of the AI service no longer reads a credit balance for an invented owner. It looks up a purchase of a reserved owner that no client can have, which reads no balance and creates nothing.
+- `Application/Endpoints` is split into `Routes`, `Chat`, `Hosting`, `Localization` and `Constants` folders, and the interface members of `Application/Interfaces` no longer repeat `public`.
 
 ### Added
 
-- Optional setting `startCredits`: one-time AI credits per product, `productId:credits` pairs, comma-separated (e.g. `41:500`). A paid invoice (a $0 one included) with a line of such a product grants that many credits to the client's owner under the purchase key `{owner}-start-p{productId}`, recorded as package `isites.start-credits`. The key is the same on every invoice of that client and product and innovayse-ai grants a key once, so renewals and replays add nothing; a client gets a product's start credits once. The admin summary shows the setting.
+- Optional setting `startCredits`: one-time AI credits per product, `productId:credits` pairs, comma-separated (e.g. `41:500`). A paid invoice (a $0 one included) with a line of such a product grants that many credits to the client's owner under the purchase key `{owner}-start-p{productId}`, recorded as package `isites.start-credits`. The key is the same on every invoice of that client and product and the AI service grants a key once, so renewals and replays add nothing; a client gets a product's start credits once. The admin summary shows the setting.
+- Tests that every sentence is written in en, ru and hy with the same placeholders, that every text key constant names a sentence, that the sentences and the manifest locales share no key, and that the settings are read once per plugin instance.
+
+### Upgrading
+
+- Nothing to do: every stored setting keeps working.
 
 ## [2.0.0] - 2026-11-20
 
@@ -16,7 +34,7 @@ The new sites design: the preview and the live site both run in the client's own
 
 ### Changed
 
-- The live site and its private preview are two websites of one hosting account, each with its own database. The host creates them for the plugin (`IPluginHostHostingApi`: `EnsureWebsiteAsync`, `EnsureDatabaseAsync`) and innovayse-sites sets each environment up with the database (`POST /api/v1/sites/{id}/{stage|prod}/prepare`). The live website is the service's domain with the document root `sites/live/current/public`, the preview is `preview.<domain>` with `sites/preview/current/public`; both document roots may be links, and the PHP version is the highest the account offers that is 8.3 or newer.
+- The live site and its private preview are two websites of one hosting account, each with its own database. The host creates them for the plugin (`IPluginHostHostingApi`: `EnsureWebsiteAsync`, `EnsureDatabaseAsync`) and the site service sets each environment up with the database (`POST /api/v1/sites/{id}/{stage|prod}/prepare`). The live website is the service's domain with the document root `sites/live/current/public`, the preview is `preview.<domain>` with `sites/preview/current/public`; both document roots may be links, and the PHP version is the highest the account offers that is 8.3 or newer.
 - Creating a site is resumable, with recorded states `Targeted`, `WebsitesReady`, `LivePrepared` and `Ready`. One SSH deploy key is issued, for the live account only, and the target is set with `PUT /api/v1/sites/{id}/targets/prod` and the preview domain. A failed or cut-off call is finished by the next one from where it stopped. A database whose password was lost (the host returns it once) is removed and made again, a database whose preparing failed is removed, and the password lives in memory only. The old two-call flow with a stage account is gone; the create call answers the finished site, or a problem.
 - What the account can do is checked before any step has a side effect (`GetHostingCapabilitiesAsync`): a host without hosting access, or an account without SSH, websites or databases, or without PHP 8.3 or newer, answers one sentence and issues no SSH key. One mapper turns every refusal of the host into its sentence; the reasons `InvalidRequest` and `Conflict` have their own sentences.
 - The builder's frame shows the live site only. Preview is an action in the header that asks `POST /services/{serviceId}/site/preview-link` for a link and opens it in a new tab (`openUrlFrom: "url"`); it shows while `canPreview` of the builder state is true. The route answers `{ "url", "expiresAt" }`, only for a link whose host is the site's own preview domain, and never logs the link.
@@ -26,18 +44,18 @@ The new sites design: the preview and the live site both run in the client's own
 ### Removed
 
 - The stage product: the setting `stageProductIds`, the stage account of a site, the stage claims in the plugin store, the stage address and the two-call creation. Remove the AI Hosting stage product from the storefront.
-- Element selection on the builder preview (innovayse/hostpanel-sites#933): the preview selection, `POST /services/{serviceId}/site/selection`, the selection body of a chat message, the edit scope calls to innovayse-sites and the scoped-edit reason of a failed check.
+- Element selection on the builder preview (innovayse/hostpanel-sites#933): the preview selection, `POST /services/{serviceId}/site/selection`, the selection body of a chat message, the edit scope calls to the site service and the scoped-edit reason of a failed check.
 
 ### Upgrading
 
-- Needs innovayse-sites with the preview domain, the prepare route and the preview link, and a host with hosting access and `openUrlFrom`. Deploy those first.
+- Needs the site service with the preview domain, the prepare route and the preview link, and a host with hosting access and `openUrlFrom`. Deploy those first.
 - A site created by 1.x keeps working. A creation that 1.x left half done (`StageBound`) reads as `Creating` and starts over; the SSH key it issued on the stage account is not known to the plugin any more and stays for the client to remove in the hosting panel.
 
 ## [1.2.0] - 2026-11-14
 
 ### Fixed
 
-- An AI answer no longer goes missing when the builder page is reloaded during a turn (innovayse/innovayse-workspace#384). The plugin now remembers a turn the AI took until its stream keeps the answer (`turn:{serviceId}` in the plugin store). While such a turn is pending, the chat history (`GET …/site/chat`) and the new `GET …/site/chat/status` read the conversation from innovayse-ai (`GET /internal/sites/conversations/{id}`, innovayse-ai MR !1151): while it still runs, the history ends with a "still working" line that is not kept and the builder shows a notice with a "Check again" button that re-reads the chat every few seconds until the turn has ended; once it has ended, its last answer (with the failure sentence when it was cut short, and the result card of a new version) is kept once. A stream that finished normally keeps the answer as before and the history does not ask innovayse-ai. An innovayse-ai without the route (404 or 405) leaves the history as it was.
+- An AI answer no longer goes missing when the builder page is reloaded during a turn. The plugin now remembers a turn the AI took until its stream keeps the answer (`turn:{serviceId}` in the plugin store). While such a turn is pending, the chat history (`GET …/site/chat`) and the new `GET …/site/chat/status` read the conversation from the AI service (`GET /internal/sites/conversations/{id}`, the AI service MR !1151): while it still runs, the history ends with a "still working" line that is not kept and the builder shows a notice with a "Check again" button that re-reads the chat every few seconds until the turn has ended; once it has ended, its last answer (with the failure sentence when it was cut short, and the result card of a new version) is kept once. A stream that finished normally keeps the answer as before and the history does not ask the AI service. An the AI service without the route (404 or 405) leaves the history as it was.
 
 ## [1.1.0] - 2026-11-14
 
@@ -80,8 +98,8 @@ First public release. The plugin is free; site generation uses the Innovayse AI 
 ### Fixed
 
 - A result card's Publish and Undo are offered only while they still apply: Publish while the card's version is the one to publish, Undo while it is on the preview, so an old card no longer shows "Publish version N" after that version is live or a newer one has replaced it. The state route answers the new `previewVersion`. Needs a host that reads `visibleWhen` on a card's actions (hostpanel #982); a host without it keeps showing the buttons, and the routes still refuse a stale call. Deploy the host first.
-- Publish and undo send the version the customer saw and are refused, with a sentence and a refreshed page, once the preview has moved; a result card's Publish names its version. Needs a host with `bodySource` on action blocks (hostpanel #940) and, for undo, `expectedVersion` on the stage rollback of innovayse-sites: deploy both first.
-- The builder's live and preview versions and Publish find a version by its release instead of among the newest 100, so an older live version is still named and can still be published. Needs the `versions/by-release` route of innovayse-sites: deploy that first.
+- Publish and undo send the version the customer saw and are refused, with a sentence and a refreshed page, once the preview has moved; a result card's Publish names its version. Needs a host with `bodySource` on action blocks (hostpanel #940) and, for undo, `expectedVersion` on the stage rollback of the site service: deploy both first.
+- The builder's live and preview versions and Publish find a version by its release instead of among the newest 100, so an older live version is still named and can still be published. Needs the `versions/by-release` route of the site service: deploy that first.
 
 ### Changed
 

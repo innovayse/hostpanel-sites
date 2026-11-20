@@ -1,6 +1,6 @@
 namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 
-/// <summary>A page of items, in the paginated list shape innovayse-sites answers with.</summary>
+/// <summary>A page of items, in the paginated list shape the site service answers with.</summary>
 /// <typeparam name="T">The item type.</typeparam>
 /// <param name="Items">The items of this page; empty when there are none.</param>
 /// <param name="PageNumber">The 1-based page number.</param>

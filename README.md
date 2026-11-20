@@ -28,18 +28,18 @@ lives here.
 | `GET /services/{serviceId}/site`, `…/site/versions` (`?page=`), `…/site/credits` | The site (no host, user, key, site id or owner), its versions, the client's credits. |
 | `GET /services/{serviceId}/site/state` | What the builder page's top line reads: site name and domain, live and credits badges, the add-credits link, the Publish button's visibility, label and `publishVersion`, `canPreview` (a version is on the private preview and the site has a preview address), the publish state and the sentence over the live site's frame. Every value is read from the services; none is remembered. |
 | `POST /services/{serviceId}/site/undo` | Puts the previous version back on the private preview; the live site is not touched (`strict` rate limit, `PlaceNewOrders`). |
-| `POST /services/{serviceId}/site/preview-link` | Asks innovayse-sites for a short-lived, single-use link to the private preview and answers `{ "url", "expiresAt" }`; the builder's Preview action opens it in a new tab (`openUrlFrom: "url"`). The address is handed on only when its host is the site's own preview domain, its scheme is https (or the http of a dev domain) and it carries no user info. The link is a credential and is never logged (`strict` rate limit, `ViewProductsServices`). |
+| `POST /services/{serviceId}/site/preview-link` | Asks the site service for a short-lived, single-use link to the private preview and answers `{ "url", "expiresAt" }`; the builder's Preview action opens it in a new tab (`openUrlFrom: "url"`). The address is handed on only when its host is the site's own preview domain, its scheme is https (or the http of a dev domain) and it carries no user info. The link is a credential and is never logged (`strict` rate limit, `ViewProductsServices`). |
 | `POST /services/{serviceId}/site/publish` | Publishes the version live on the preview to the live site (client button only; `strict` rate limit, `PlaceNewOrders`; the builder sends the `expectedVersion` it showed, from `publishVersion`). |
-| `POST` / `GET /services/{serviceId}/site/chat`, `GET …/site/chat/status`, `POST …/site/chat/reset` | Streams an AI turn (a message of at most 8000 characters; `heavy` rate limit) into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; after a turn whose stream was cut off (a reload), the history and the status read the conversation from innovayse-ai, show that it still runs and keep its answer once it has ended; starts a new conversation. |
+| `POST` / `GET /services/{serviceId}/site/chat`, `GET …/site/chat/status`, `POST …/site/chat/reset` | Streams an AI turn (a message of at most 8000 characters; `heavy` rate limit) into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; after a turn whose stream was cut off (a reload), the history and the status read the conversation from the AI service, show that it still runs and keep its answer once it has ended; starts a new conversation. |
 | `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}` | Dashboard card, admin overview (keys only as "configured"; its connection line is the status check in the admin's language), admin service panel. |
-| Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. |
+| Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. It asks each service whether it takes the plugin's key and reads no client's data; its sentences name the "site service" and the "AI service", never the services behind them. |
 
 The client area also gets a full-width builder page, `/services/{serviceId}/builder` (`ui.client.pages`, layout `workspace`, permission `ViewProductsServices`), drawn from `package/views/builder.json`: a header with the state badges, Preview (opens the private preview in a new tab) and Publish, then a split of the chat, versions and domain tabs beside a frame of the live site.
 
 Routes are declared in `plugin.json` under `api.client` and `api.admin` (the SDK endpoint contract), and the manifest
 declares the `endpoints` capability, without which the host serves a Fulfilment plugin no routes and no UI. The host
 matches a request by area, method and template and hands the declared template back in `PluginCall.Route`; the plugin
-dispatches on that triple (`Application/Endpoints/RouteTemplates.cs`). A body is read only when sent as `application/json` and at most
+dispatches on that triple (`Application/Endpoints/Constants/RouteTemplates.cs`). A body is read only when sent as `application/json` and at most
 64 KB. A problem answers a snake_case code (the sentence key: `site.notFound` is `site_not_found`) and the sentence in the
 caller's language as its detail. Routes have no ids, so the views in `package/views` name a route by method and path
 (`PluginViewRoute`: `{ "method": "post", "path": "/services/{serviceId}/site/publish" }`), written exactly as declared;
@@ -69,14 +69,14 @@ is finished by the next one from where it stopped:
 
 | Recorded state | Reached when |
 |---|---|
-| `Creating` | The call began; the site may exist in innovayse-sites. |
-| `Targeted` | The host issued one SSH deploy key for the account, innovayse-sites holds it, and the site's target is set with the preview domain `preview.<domain>`. |
+| `Creating` | The call began; the site may exist in the site service. |
+| `Targeted` | The host issued one SSH deploy key for the account, the site service holds it, and the site's target is set with the preview domain `preview.<domain>`. |
 | `WebsitesReady` | The live website (`<domain>`, document root `sites/live/current/public`) and the preview website (`preview.<domain>`, `sites/preview/current/public`) exist; both document roots may be links the deployer switches. |
-| `LivePrepared` | The live environment has its database and innovayse-sites prepared it. |
+| `LivePrepared` | The live environment has its database and the site service prepared it. |
 | `Ready` | The preview environment has its database and is prepared. |
 
 A database's password is returned by the host once, when it creates the database. The plugin hands it to
-innovayse-sites in the same call and keeps it nowhere. A database an earlier attempt left behind answers no password, so
+the site service in the same call and keeps it nowhere. A database an earlier attempt left behind answers no password, so
 it is removed and made again; when preparing fails, the fresh database is removed. A key whose binding failed is revoked,
 and one whose revoke failed too is recorded first and revoked by the next attempt. A record stored by 1.x as
 `StageBound` reads as `Creating`: such a creation starts over without a second site.
@@ -92,18 +92,18 @@ The plugin icon (`package/icon.svg`), the cover and the screenshots use the Inno
 
 | Key | Type | Meaning |
 |---|---|---|
-| `sitesApiBaseUrl` | url, required | innovayse-sites API (https, or http to a container name or a `.local`/`.test` host). |
-| `sitesApiKey` | secret, required | An innovayse-sites Owner key with `sites:publish`. |
-| `aiApiBaseUrl` | url, required | innovayse-ai API. |
-| `aiServiceKey` | secret, required | innovayse-ai Sites service key (`AI_SITES_SERVICE_KEY`). |
+| `sitesApiBaseUrl` | url, required | The site service API (https, or http to a container name or a `.local`/`.test` host). |
+| `sitesApiKey` | secret, required | A site service Owner key with `sites:publish`. |
+| `aiApiBaseUrl` | url, required | The AI service API. |
+| `aiServiceKey` | secret, required | The Sites service key of the AI service (`AI_SITES_SERVICE_KEY`). |
 | `ownerPrefix` | text, required | 1-16 lowercase letters or digits, e.g. `hp1`; never change it once credits were sold. |
 | `prodProductIds` | text, required | Comma-separated hostpanel product ids of the hosting products a site is built on. |
 | `creditsProductIds`, `creditsSku` | text | The AI credits product(s); SKU defaults to `isites.credits`. |
 | `startCredits` | text | Optional one-time AI credits per product, `productId:credits` comma-separated (e.g. `41:500`): granted on the client's first paid invoice of that product (a $0 one included), never on renewals; once per client and product. |
 | `orderUrl` | url | The storefront page that sells the products; shown when something is missing. |
 | `nameservers` | textarea | One per line, shown on the Domain tab. |
-| `previewPort` | number | Optional, 1-65535: the port the live site's address carries. Only for a hosting stand-in that serves the sites on a non-default port; a stand-in that is not one of the customer's hosting services needs its origin in the package's `PREVIEW_ORIGINS` with the same port (`https://*.sites.example.com:8443`). The private preview's own link comes from innovayse-sites with its port. Leave empty when sites answer on 443. |
-| `upstreamTimeoutSeconds` | number | 1-120, default 20. Bounds every call to innovayse-sites and innovayse-ai, the start of a chat turn, and each silence inside a chat stream (a stream quiet for longer is ended). innovayse-ai sends a keepalive every 15 s (its `ChatOptions.KeepAliveSeconds` default), so keep this above that interval. |
+| `previewPort` | number | Optional, 1-65535: the port the live site's address carries. Only for a hosting stand-in that serves the sites on a non-default port; a stand-in that is not one of the customer's hosting services needs its origin in the package's `PREVIEW_ORIGINS` with the same port (`https://*.sites.example.com:8443`). The private preview's own link comes from the site service with its port. Leave empty when sites answer on 443. |
+| `upstreamTimeoutSeconds` | number | 1-120, default 20. Bounds every call to the site service and the AI service, the start of a chat turn, and each silence inside a chat stream (a stream quiet for longer is ended). The AI service sends a keepalive every 15 s (its `ChatOptions.KeepAliveSeconds` default), so keep this above that interval. |
 
 **Product binding is the host's, not a plugin setting.** On hostpanel's Plugins page the operator binds the plugin's slot
 widgets (the client service tab `site` and the admin service panel `site`) to the hosting product(s) a site is built on,
@@ -224,7 +224,7 @@ public key there.
 
 ## Local development against a Hostpanel checkout
 
-Local development needs the Sites service and innovayse-ai running on a Docker network; without them the plugin has
+Local development needs the Sites service and the AI service running on a Docker network; without them the plugin has
 nothing to talk to. Clone Hostpanel
 (`git clone --recurse-submodules https://github.com/innovayse/hostpanel`) and set up its dev stack as its
 `docker/README.md` says. Then, from this repository:
@@ -238,10 +238,10 @@ PREVIEW_ORIGINS="https://*.sites.test" scripts/build-package.sh 0.1.0 ~/.config/
 HP_ADMIN_TOKEN_FILE=... scripts/install-dev.sh dist/innovayse-sites-0.1.0.zip
 ```
 
-The overlay joins the API to the workspace network (`sites-api`, `ai-api`; set `WORKSPACE_NETWORK` if it is not
-`innovayse_network`) and trusts the dev key as an operator key.
-Then enter the settings; the plugin card's status line says "Connected" when both keys are accepted. The Sites service
-(`innovayse-sites/backend`) and innovayse-ai are separate services; the plugin reaches them only over HTTP.
+The overlay joins the API to the Docker network that holds the site service and the AI service (set
+`WORKSPACE_NETWORK` if it is not `innovayse_network`) and trusts the dev key as an operator key.
+Then enter the settings; the plugin card's status line says "Connected" when both keys are accepted. The site service
+and the AI service are separate services; the plugin reaches them only over HTTP.
 
 ## Troubleshooting
 
@@ -252,14 +252,12 @@ Then enter the settings; the plugin card's status line says "Connected" when bot
   offers no PHP 8.3 or newer":** the server's PHP versions; the plugin uses the highest offered.
 - **Credits not granted:** read the invoice's fulfilment records in the admin (each failed attempt keeps its error); a
   credits product without `metadata.credits` fails until it is fixed.
-- **Refund refused with `REFUND_ADVICE_UNAVAILABLE`:** innovayse-ai did not answer the advice in time; the refund is
+- **Refund refused with `REFUND_ADVICE_UNAVAILABLE`:** the AI service did not answer the advice in time; the refund is
   blocked rather than guessed.
 - **Chat says the AI "has reached its usage limit" or "is temporarily unavailable":** the model vendor throttled or
   failed and the tier had no other route to fall back to. Give the tier the sites product is bound to a secondary route
-  (ai-admin → Tiers; Position 1, ideally on another vendor). innovayse-ai then logs
-  `Turn answered by {Provider}/{Model} after {Fallbacks} fallback(s)`. The local stack seeds two routes
-  (in the workspace's `dev/e2e-local/seed-ai-catalog.sql`); start the stub with `STUB_RATE_LIMIT_MODELS=claude-haiku-4-5` to watch the
-  fallback answer.
+  (in the AI service's admin, under Tiers; Position 1, ideally on another vendor). The AI service then logs
+  `Turn answered by {Provider}/{Model} after {Fallbacks} fallback(s)`.
 - **Chat says "We have been notified and are fixing it":** a configuration problem on our side: a provider credential
-  the vendor rejects, a model id it does not know, a vendor account out of credit, or a tier with no route. innovayse-ai
+  the vendor rejects, a model id it does not know, a vendor account out of credit, or a tier with no route. The AI service
   logs `Route … is misconfigured (…)` at error level; the plugin logs the refusal at error level too.

@@ -6,7 +6,7 @@ using Innovayse.Hostpanel.Plugins.Sites.Domain;
 
 // Design: the stream is read in bounded chunks, never with StreamReader.ReadLineAsync, which buffers a line of any
 // length; each read is held to the idle limit, so a service that stops talking ends the turn instead of holding the
-// host's request open. Every limit ends the turn the way innovayse-ai ends one, with an error frame and a done frame,
+// host's request open. Every limit ends the turn the way the AI service ends one, with an error frame and a done frame,
 // so the chat block shows a sentence and the reader of the frames needs no second path.
 namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream;
 
@@ -25,7 +25,7 @@ internal static class SseReader
     /// <summary>The field that carries a line of a frame's data.</summary>
     private const string DataField = "data:";
 
-    /// <summary>The first character of a comment line, which innovayse-ai sends as a keepalive.</summary>
+    /// <summary>The first character of a comment line, which the AI service sends as a keepalive.</summary>
     private const char CommentMarker = ':';
 
     /// <summary>The byte order mark a stream may open with; it is not part of the first line.</summary>

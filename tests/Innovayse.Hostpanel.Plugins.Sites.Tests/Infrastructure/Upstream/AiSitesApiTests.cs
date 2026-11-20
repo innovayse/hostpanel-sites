@@ -8,17 +8,17 @@ using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Upstream;
 
-/// <summary><see cref="AiSitesApi"/>: the innovayse-ai <c>/internal/sites</c> calls and the chat stream reader.</summary>
+/// <summary><see cref="AiSitesApi"/>: the AI service <c>/internal/sites</c> calls and the chat stream reader.</summary>
 public sealed class AiSitesApiTests
 {
-    /// <summary>The innovayse-ai service key the client sends.</summary>
+    /// <summary>The AI service service key the client sends.</summary>
     private const string Key = "sk-AI-SECRET";
 
-    /// <summary>A credit grant as innovayse-ai answers it, JSON.</summary>
+    /// <summary>A credit grant as the AI service answers it, JSON.</summary>
     private const string GrantJson =
         "{\"externalRef\":\"hp1-inv-7\",\"packageCode\":\"isites.credits\",\"granted\":100,\"spent\":30,\"unspent\":70,\"refunded\":0,\"isRefunded\":false,\"expired\":0}";
 
-    /// <summary>The innovayse-ai client over a fake upstream.</summary>
+    /// <summary>The AI service client over a fake upstream.</summary>
     /// <param name="timeout">The upstream timeout, or null for the default.</param>
     /// <param name="time">The clock the chat stream's idle limit runs on, or null for the real one.</param>
     /// <returns>The client and the upstream it calls.</returns>
@@ -26,6 +26,37 @@ public sealed class AiSitesApiTests
     {
         var http = new FakeHttp();
         return (new AiSitesApi(http, new UpstreamEndpoint(new Uri("http://ai-api:8080"), Key, timeout ?? TimeSpan.FromSeconds(20)), time ?? TimeProvider.System), http);
+    }
+
+    /// <summary>The key check looks up a purchase of a reserved owner, which answers 404, and reads no balance.</summary>
+    [Fact]
+    public async Task The_key_check_looks_up_a_purchase_of_a_reserved_owner_and_reads_no_balance()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.NotFound, "{\"type\":\"GRANT_NOT_FOUND\"}");
+
+        await api.CheckAccessAsync(CancellationToken.None);
+
+        var request = http.Requests.Should().ContainSingle().Which;
+        request.Method.Should().Be(HttpMethod.Get);
+        request.PathAndQuery.Should().Be("/internal/sites/credits/status-check:probe/grants/status-check");
+        request.Headers["X-Service-Key"].Should().Be(Key);
+    }
+
+    /// <summary>The key check fails for a refused key and for a service that fails, so the status line reports it.</summary>
+    /// <param name="status">The HTTP status the upstream answers with.</param>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task The_key_check_fails_for_a_refused_key_and_for_a_service_that_fails(HttpStatusCode status)
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Get, "/internal/sites/credits/", status, "{\"type\":\"UNAUTHORIZED\"}");
+
+        var act = () => api.CheckAccessAsync(CancellationToken.None);
+
+        (await act.Should().ThrowAsync<UpstreamException>()).Which.Status.Should().Be((int)status);
     }
 
     /// <summary>Credit calls send the service key and normalised owners on the documented routes.</summary>
@@ -125,7 +156,7 @@ public sealed class AiSitesApiTests
 
     /// <summary>A refusal before the stream is a typed failure.</summary>
     /// <param name="status">The HTTP status the upstream answers with.</param>
-    /// <param name="code">The error type innovayse-ai answers with.</param>
+    /// <param name="code">The error type the AI service answers with.</param>
     [Theory]
     [InlineData(HttpStatusCode.PaymentRequired, "BUDGET_EXCEEDED")]
     [InlineData(HttpStatusCode.PaymentRequired, "SITES_OWNER_PAUSED")]

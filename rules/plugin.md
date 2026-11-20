@@ -17,8 +17,13 @@ This repository is one Hostpanel plugin (`innovayse-sites`, a fulfilment plugin 
 src/Innovayse.Hostpanel.Plugins.Sites/
   Domain/            pure rules and values: owner references, site and credit shapes, upstream endpoint, exception, error codes and limits, the site state and its stored form
     Enums/
-  Application/       the entry point (SitesPlugin), the routes, the credit fulfilment, the settings, and the ports
-    Endpoints/       the client and admin routes, texts, site links kept in the plugin store, the names of events, tools and codes they read
+  Application/       the entry point (SitesPlugin), the runtime it composes once per instance (SitesRuntime), the routes, the credit fulfilment, the settings, and the ports
+    Endpoints/       what the routes share: the call context, the records kept in the plugin store, the checks on versions
+      Routes/        the client and admin routes, one class per area
+      Chat/          the chat turn: mapping upstream events, the pending turn, the result of a turn
+      Hosting/       creating a site in the hosting account: the checks, the layout, the PHP version
+      Localization/  the sentences in en, ru and hy and their keys
+      Constants/     the names of routes, events, tools, codes and fields the routes read
       Views/         what a route answers, one record per shape
       Extensions/    mapping upstream shapes to views
     Fulfilment/      the paid, refunded and lapsed hooks
@@ -33,12 +38,12 @@ src/Innovayse.Hostpanel.Plugins.Sites/
 
 - Dependencies point inward only: Infrastructure uses Application and Domain, Application uses Domain, Domain uses neither.
 - Domain has no HTTP, no configuration and no host contract.
-- The entry point is the one Application type that names an Infrastructure type, to compose the adapters and read the configuration. The architecture test pins this.
-- Every call to innovayse-sites and innovayse-ai goes through a port.
+- The entry point is the one Application type that names an Infrastructure type, to compose the adapters and read the configuration, once for each plugin instance. The architecture test pins this.
+- Every call to the site service and the AI service goes through a port.
 
 ## Secrets and errors
 
-- A key is never logged, never put in an exception message, never returned to the host and never present in a fixture that could work. The deploy key of a hosting account is sent once to innovayse-sites and kept nowhere by the plugin.
+- A key is never logged, never put in an exception message, never returned to the host and never present in a fixture that could work. The deploy key of a hosting account is sent once to the site service and kept nowhere by the plugin.
 - An exception from an upstream service carries a service name, a status and a machine readable code only, not the service's text or the request body.
 - Failures on our side of the HTTP call are reported as the plugin's own `UpstreamException`, so the routes only have one thing to catch.
 - A reply to a client never carries an owner reference, a site id of another client, an account user or an internal address.

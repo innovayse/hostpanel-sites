@@ -10,10 +10,10 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
 /// </summary>
 public sealed class PluginSettingsTests
 {
-    /// <summary>The test innovayse-sites API key.</summary>
+    /// <summary>The test the site service API key.</summary>
     public const string SitesKey = "sk-SITES-SECRET";
 
-    /// <summary>The test innovayse-ai service key.</summary>
+    /// <summary>The test the AI service service key.</summary>
     public const string AiKey = "sk-AI-SECRET";
 
     /// <summary>A complete, valid set of plugin settings.</summary>

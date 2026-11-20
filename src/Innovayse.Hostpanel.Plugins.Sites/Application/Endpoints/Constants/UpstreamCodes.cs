@@ -1,0 +1,35 @@
+namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
+
+/// <summary>The error codes of the site service and the AI service the routes answer with their own sentence.</summary>
+internal static class UpstreamCodes
+{
+    /// <summary>The site service: the slug is taken.</summary>
+    public const string SiteSlugExists = "SITE_SLUG_EXISTS";
+
+    /// <summary>The site service: the hosting account already serves another site.</summary>
+    public const string HostingTargetShared = "HOSTING_TARGET_SHARED_CONFLICT";
+
+    /// <summary>The site service: a deployment of the site is running.</summary>
+    public const string DeploymentInProgress = "DEPLOYMENT_IN_PROGRESS_CONFLICT";
+
+    /// <summary>The site service: the version needs a publish rule approved first.</summary>
+    public const string PublishRuleRequired = "PUBLISH_RULE_REQUIRED_CONFLICT";
+
+    /// <summary>The site service: the version asked for is not the one live on the preview now; its code still says <c>STAGE</c>.</summary>
+    public const string PublishPreviewNotVerified = "PUBLISH_STAGE_NOT_VERIFIED_CONFLICT";
+
+    /// <summary>The site service: no version of the site has the number asked for.</summary>
+    public const string VersionNotFound = "VERSION_NOT_FOUND";
+
+    /// <summary>The site service: the version a rollback was asked to undo is no longer live.</summary>
+    public const string RollbackVersionMoved = "ROLLBACK_VERSION_MOVED_CONFLICT";
+
+    /// <summary>The AI service: the conversation is gone.</summary>
+    public const string ConversationNotFound = "CONVERSATION_NOT_FOUND";
+
+    /// <summary>The AI service: the owner is out of credits.</summary>
+    public const string BudgetExceeded = "BUDGET_EXCEEDED";
+
+    /// <summary>The site service: the site has no hosting account or no preview domain yet, so no preview link can be issued.</summary>
+    public const string PreviewNotConfigured = "PREVIEW_NOT_CONFIGURED_CONFLICT";
+}
