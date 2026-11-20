@@ -1,6 +1,6 @@
 namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 
-/// <summary>One purchase of credits, as innovayse-ai answers it.</summary>
+/// <summary>One purchase of credits, as the AI service answers it.</summary>
 /// <param name="ExternalRef">The invoice reference the purchase is keyed by.</param>
 /// <param name="Granted">Credits added by the purchase.</param>
 /// <param name="Spent">Credits used from it.</param>

@@ -7,7 +7,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Security;
 public sealed class InputLimitTests
 {
     /// <summary>The routes that take a body.</summary>
-    public static TheoryData<HostRoute> BodyRoutes => new() { Routes.SiteCreate, Routes.ChatSend };
+    public static TheoryData<HostRoute> BodyRoutes => new() { HostRoutes.SiteCreate, HostRoutes.ChatSend };
 
     /// <summary>A body over 64 KB is refused.</summary>
     /// <param name="route">The host route being called.</param>
@@ -48,7 +48,7 @@ public sealed class InputLimitTests
     {
         var world = new Calls();
 
-        Calls.Problem(await world.ClientAsync(Routes.SiteGet, serviceId: serviceId), HttpStatusCode.NotFound);
+        Calls.Problem(await world.ClientAsync(HostRoutes.SiteGet, serviceId: serviceId), HttpStatusCode.NotFound);
         world.Http.Requests.Should().BeEmpty();
     }
 
@@ -58,6 +58,6 @@ public sealed class InputLimitTests
     {
         var world = new Calls { ClientRef = string.Empty };
 
-        Calls.Problem(await world.ClientAsync(Routes.SiteGet), HttpStatusCode.NotFound);
+        Calls.Problem(await world.ClientAsync(HostRoutes.SiteGet), HttpStatusCode.NotFound);
     }
 }

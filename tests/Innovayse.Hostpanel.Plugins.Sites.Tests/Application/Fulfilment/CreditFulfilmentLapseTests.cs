@@ -6,7 +6,7 @@ using static Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Fulfilment.Fulf
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Fulfilment;
 
-/// <summary>A lapsed AI credits renewal pauses the client's owner in innovayse-ai.</summary>
+/// <summary>A lapsed AI credits renewal pauses the client's owner in the AI service.</summary>
 public sealed class CreditFulfilmentLapseTests
 {
     /// <summary>A lapsed credits renewal pauses the owner and a replay pauses again.</summary>

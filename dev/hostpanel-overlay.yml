@@ -1,7 +1,7 @@
 # Compose overlay for a hostpanel dev stack (the hostpanel-api service) that runs this plugin: the API joins the
-# workspace network to reach sites-api and ai-api, and trusts the dev signing key. Unsigned plugins stay refused.
-# Needs the private Innovayse workspace stack (sites-api, ai-api on its Docker network); WORKSPACE_NETWORK names that
-# network and defaults to innovayse_network. Use it after hostpanel's own files, from hostpanel's docker/ folder:
+# workspace network to reach the site service and the AI service, and trusts the dev signing key. Unsigned plugins stay
+# refused. Needs both services running on a Docker network; WORKSPACE_NETWORK names that network and defaults to
+# innovayse_network. Use it after hostpanel's own files, from hostpanel's docker/ folder:
 #   docker compose -f docker-compose.shared.yml -f docker-compose.dev.yml -f <this file> up -d hostpanel-api
 services:
   hostpanel-api:

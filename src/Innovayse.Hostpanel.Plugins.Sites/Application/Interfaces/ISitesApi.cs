@@ -4,7 +4,7 @@ using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 
 /// <summary>
-/// The innovayse-sites calls the plugin makes with its Owner key: owners' sites, their hosting account, the preparing of
+/// The calls the plugin makes to the site service with its Owner key: owners' sites, their hosting account, the preparing of
 /// each environment in it, versions, the preview link and the publish to prod. Every call to that service goes through this port; a failure is an <see cref="UpstreamException"/>.
 /// </summary>
 internal interface ISitesApi
@@ -43,7 +43,7 @@ internal interface ISitesApi
 
     /// <summary>Sets up one environment in the site's hosting account with the database the host created for it.</summary>
     /// <param name="siteId">Site.</param>
-    /// <param name="environment">Stage (the preview) or prod (the live site).</param>
+    /// <param name="environment">The preview or the live site (prod).</param>
     /// <param name="body">The database; its password is handed on and never kept.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
@@ -75,11 +75,11 @@ internal interface ISitesApi
     /// <param name="expectedVersion">The version the caller means to undo; another one live refuses the rollback.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The running deployment.</returns>
-    public Task<DeploymentInfo> RollbackStageAsync(Guid siteId, int expectedVersion, CancellationToken ct);
+    public Task<DeploymentInfo> RollbackPreviewAsync(Guid siteId, int expectedVersion, CancellationToken ct);
 
     /// <summary>The newest deployment of an environment, or null before the first.</summary>
     /// <param name="siteId">Site.</param>
-    /// <param name="environment">Stage (the preview) or prod (the live site).</param>
+    /// <param name="environment">The preview or the live site (prod).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The deployment, or null.</returns>
     public Task<DeploymentInfo?> LatestDeploymentAsync(Guid siteId, SiteEnvironment environment, CancellationToken ct);

@@ -4,7 +4,8 @@ using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Fulfilment;
 using Hostpanel.Sdk.Plugins.Lifecycle;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Fulfilment;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Configuration;
@@ -16,47 +17,53 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application;
 
 /// <summary>
 /// The plugin's entry point, built by the host once it is enabled and configured: the fulfilment hooks that grant and
-/// take back AI credits, the client and admin routes of the site builder, and the admin status line. It only reads the
-/// settings and dispatches; the work is in the classes it hands each call to.
+/// take back AI credits, the client and admin routes of the site builder, and the admin status line. It reads the
+/// settings once, composes the adapters and routes once for the instance, and dispatches; the work is in the classes it
+/// hands each call to.
 /// </summary>
 public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginStatus
 {
-    /// <summary>The plugin's settings.</summary>
-    private readonly IConfiguration _configuration;
+    /// <summary>The settings, read and checked once, on first use.</summary>
+    private readonly Lazy<SettingsRead> _settings;
 
-    /// <summary>Creates the clients of innovayse-sites and innovayse-ai.</summary>
-    private readonly IHttpClientFactory _httpClients;
+    /// <summary>What the configured plugin works with, built once on first use; null while the settings are not valid.</summary>
+    private readonly Lazy<SitesRuntime?> _runtime;
 
     /// <summary>Logger; never handed a key or a private key.</summary>
     private readonly ILogger<SitesPlugin> _logger;
 
-    /// <summary>The clock.</summary>
-    private readonly TimeProvider _time;
-
     /// <summary>Initializes a new instance of the <see cref="SitesPlugin"/> class.</summary>
     /// <param name="configuration">The plugin's settings, under <c>integration:innovayse-sites:*</c>.</param>
-    /// <param name="httpClients">Creates the clients of innovayse-sites and innovayse-ai.</param>
+    /// <param name="httpClients">Creates the clients of the site service and the AI service.</param>
     /// <param name="logger">Logger; never handed a key or a private key.</param>
     /// <param name="time">The clock.</param>
     public SitesPlugin(IConfiguration configuration, IHttpClientFactory httpClients, ILogger<SitesPlugin> logger, TimeProvider time)
     {
-        _configuration = configuration;
-        _httpClients = httpClients;
         _logger = logger;
-        _time = time;
+        _settings = new Lazy<SettingsRead>(() => PluginSettingsReader.Read(configuration));
+
+        // The host builds a plugin from one configuration, so the adapters and routes are composed once for the instance.
+        _runtime = new Lazy<SitesRuntime?>(() => _settings.Value.Settings is { } settings
+            ? new SitesRuntime(
+                settings,
+                new SitesApi(httpClients, settings.SitesApi),
+                new AiSitesApi(httpClients, settings.AiApi, time),
+                logger,
+                time)
+            : null);
     }
 
     /// <inheritdoc />
-    public Task OnInvoicePaidAsync(InvoicePaidContext context, CancellationToken ct) => Credits().PaidAsync(context, ct);
+    public Task OnInvoicePaidAsync(InvoicePaidContext context, CancellationToken ct) => Runtime().Credits.PaidAsync(context, ct);
 
     /// <inheritdoc />
-    public Task<RefundAdvice> AdviseRefundAsync(RefundAdviceContext context, CancellationToken ct) => Credits().AdviseAsync(context, ct);
+    public Task<RefundAdvice> AdviseRefundAsync(RefundAdviceContext context, CancellationToken ct) => Runtime().Credits.AdviseAsync(context, ct);
 
     /// <inheritdoc />
-    public Task OnInvoiceRefundedAsync(InvoiceRefundedContext context, CancellationToken ct) => Credits().RefundedAsync(context, ct);
+    public Task OnInvoiceRefundedAsync(InvoiceRefundedContext context, CancellationToken ct) => Runtime().Credits.RefundedAsync(context, ct);
 
     /// <inheritdoc />
-    public Task OnSubscriptionLapsedAsync(SubscriptionLapsedContext context, CancellationToken ct) => Credits().LapsedAsync(context, ct);
+    public Task OnSubscriptionLapsedAsync(SubscriptionLapsedContext context, CancellationToken ct) => Runtime().Credits.LapsedAsync(context, ct);
 
     /// <summary>
     /// Dispatches a call the host matched and authorised, by area, method and the declared route template:
@@ -67,52 +74,46 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
     /// <returns>The reply.</returns>
     public async Task<PluginReply> HandleAsync(PluginCall call, CancellationToken ct)
     {
-        if (PluginSettingsReader.Read(_configuration).Settings is not { } settings)
+        if (_runtime.Value is not { } runtime)
         {
             return RouteContext.Problem(call.Language, HttpStatusCode.ServiceUnavailable, "plugin.notConfigured");
         }
 
-        var sites = new SitesApi(_httpClients, settings.SitesApi);
-        var ai = new AiSitesApi(_httpClients, settings.AiApi, _time);
-        var siteRoutes = new SiteRoutes(settings, sites, ai, _logger);
-        var adminRoutes = new AdminRoutes(settings, sites, ai, siteRoutes, _logger);
         try
         {
             switch (call.Area, call.Method, call.Route)
             {
                 case (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.DashboardCredits):
-                    return await adminRoutes.DashboardAsync(call, ct);
+                    return await runtime.AdminRoutes.DashboardAsync(call, ct);
                 case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminOverview):
-                    return adminRoutes.Overview(call, await CheckAsync(call.Language, ct));
+                    return runtime.AdminRoutes.Overview(call, await CheckAsync(call.Language, ct));
                 case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService) when string.IsNullOrWhiteSpace(call.Caller.ClientRef):
                     // Today's host binds no client to an admin call, so whose service this is cannot be verified and the
                     // client's records cannot be read; the panel says so instead of answering "not found" (rules/project.md).
-                    return adminRoutes.UnboundService(call);
+                    return runtime.AdminRoutes.UnboundService(call);
             }
 
-            var (route, problem) = await RouteContext.ReadAsync(call, settings, _logger, ct);
+            var (route, problem) = await RouteContext.ReadAsync(call, runtime.Settings, _logger, ct);
             if (route is null)
             {
                 return problem!;
             }
 
-            var chatRoutes = new ChatRoutes(settings, ai, siteRoutes, new TurnResults(sites, _logger), _logger);
-            var builderRoutes = new BuilderRoutes(settings, sites, ai, siteRoutes, _logger);
             return (call.Area, call.Method, call.Route) switch
             {
-                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Site) => await siteRoutes.GetAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Site) => await new SiteCreation(sites, siteRoutes, _logger, _time).CreateAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePreviewLink) => await new PreviewRoutes(sites, siteRoutes, _logger).LinkAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteVersions) => await siteRoutes.VersionsAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePublish) => await siteRoutes.PublishAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteCredits) => await siteRoutes.CreditsAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteState) => await builderRoutes.StateAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteUndo) => await builderRoutes.UndoAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat) => await chatRoutes.SendAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Chat) => await chatRoutes.HistoryAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.ChatReset) => await chatRoutes.ResetAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.ChatStatus) => await chatRoutes.StatusAsync(route, ct),
-                (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService) => await adminRoutes.ServiceAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Site) => await runtime.SiteRoutes.GetAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Site) => await runtime.SiteCreation.CreateAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePreviewLink) => await runtime.PreviewRoutes.LinkAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteVersions) => await runtime.SiteRoutes.VersionsAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePublish) => await runtime.SiteRoutes.PublishAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteCredits) => await runtime.SiteRoutes.CreditsAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteState) => await runtime.BuilderRoutes.StateAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteUndo) => await runtime.BuilderRoutes.UndoAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat) => await runtime.ChatRoutes.SendAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Chat) => await runtime.ChatRoutes.HistoryAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.ChatReset) => await runtime.ChatRoutes.ResetAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.ChatStatus) => await runtime.ChatRoutes.StatusAsync(route, ct),
+                (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService) => await runtime.AdminRoutes.ServiceAsync(route, ct),
                 _ => RouteContext.Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"),
             };
         }
@@ -130,7 +131,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
 
     /// <summary>
     /// The connection check behind both the host's status line and the plugin's own admin overview. Settings first,
-    /// then one call to each service with its key: <see cref="PluginHealth.Healthy"/> when both answer,
+    /// then one key check of each service: <see cref="PluginHealth.Healthy"/> when both answer,
     /// <see cref="PluginHealth.Unavailable"/> for a bad setting or a refused key, <see cref="PluginHealth.Degraded"/>
     /// for a service that is down or slow. The detail is always set, in the given language.
     /// </summary>
@@ -139,57 +140,46 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
     /// <returns>The status report.</returns>
     internal async Task<PluginStatusReport> CheckAsync(string language, CancellationToken ct)
     {
-        var read = PluginSettingsReader.Read(_configuration);
-        if (read.Settings is not { } settings)
+        if (_runtime.Value is not { } runtime)
         {
-            return new PluginStatusReport(PluginHealth.Unavailable, Texts.Get("status.settings", language, read.InvalidField!));
+            return new PluginStatusReport(PluginHealth.Unavailable, Texts.Get(TextKeys.StatusSettings, language, _settings.Value.InvalidField!));
         }
 
-        return await ProbeAsync(SitesApi.ClientName, () => new SitesApi(_httpClients, settings.SitesApi).WhoAmIAsync(ct), language)
-            ?? await ProbeAsync(
-                AiSitesApi.ClientName,
-                () => new AiSitesApi(_httpClients, settings.AiApi, _time).GetCreditsAsync($"{settings.OwnerPrefix}:status", ct),
-                language)
-            ?? new PluginStatusReport(PluginHealth.Healthy, Texts.Get("status.connected", language));
+        return await ProbeAsync(SitesApi.ClientName, TextKeys.StatusServiceSites, runtime.Sites.WhoAmIAsync, language, ct)
+            ?? await ProbeAsync(AiSitesApi.ClientName, TextKeys.StatusServiceAi, runtime.Ai.CheckAccessAsync, language, ct)
+            ?? new PluginStatusReport(PluginHealth.Healthy, Texts.Get(TextKeys.StatusConnected, language));
     }
 
-    /// <summary>The settings, or a throw naming the field at fault: a hook must never pass as done unconfigured.</summary>
-    /// <returns>The settings.</returns>
+    /// <summary>The configured plugin, or a throw naming the field at fault: a hook must never pass as done unconfigured.</summary>
+    /// <returns>The runtime.</returns>
     /// <exception cref="InvalidOperationException">A setting is missing or invalid.</exception>
-    private PluginSettings Settings()
-    {
-        var read = PluginSettingsReader.Read(_configuration);
-        return read.Settings ?? throw new InvalidOperationException(Texts.Get("status.settings", null, read.InvalidField!));
-    }
-
-    /// <summary>The AI credits side of the fulfilment hooks.</summary>
-    /// <returns>The credits fulfilment.</returns>
-    private CreditFulfilment Credits()
-    {
-        var settings = Settings();
-        return new CreditFulfilment(settings, new AiSitesApi(_httpClients, settings.AiApi, _time), _logger);
-    }
+    private SitesRuntime Runtime() =>
+        _runtime.Value ?? throw new InvalidOperationException(Texts.Get(TextKeys.StatusSettings, null, _settings.Value.InvalidField!));
 
     /// <summary>Calls one service and turns a failure into its status line.</summary>
-    /// <param name="service">The service, named in the line.</param>
+    /// <param name="service">The service's client name, for the log.</param>
+    /// <param name="serviceText">The key of the service's name in the line.</param>
     /// <param name="call">The call.</param>
     /// <param name="language">The admin's language.</param>
+    /// <param name="ct">Cancellation token.</param>
     /// <returns>The failure's line, or null when the service answered.</returns>
-    private async Task<PluginStatusReport?> ProbeAsync(string service, Func<Task> call, string language)
+    private async Task<PluginStatusReport?> ProbeAsync(
+        string service, string serviceText, Func<CancellationToken, Task> call, string language, CancellationToken ct)
     {
         try
         {
-            await call();
+            await call(ct);
             return null;
         }
         catch (UpstreamException ex)
         {
             _logger.LogWarning("Status check of {Service} failed: {Code} {Status}", service, ex.Code, ex.Status);
+            var name = Texts.Get(serviceText, language);
             return ex switch
             {
-                { Status: 401 or 403 } => new PluginStatusReport(PluginHealth.Unavailable, Texts.Get("status.refused", language, service)),
-                { IsTimeout: true } or { Status: 0 } => new PluginStatusReport(PluginHealth.Degraded, Texts.Get("status.unreachable", language, service)),
-                _ => new PluginStatusReport(PluginHealth.Degraded, Texts.Get("status.failed", language, service)),
+                { Status: 401 or 403 } => new PluginStatusReport(PluginHealth.Unavailable, Texts.Get(TextKeys.StatusRefused, language, name)),
+                { IsTimeout: true } or { Status: 0 } => new PluginStatusReport(PluginHealth.Degraded, Texts.Get(TextKeys.StatusUnreachable, language, name)),
+                _ => new PluginStatusReport(PluginHealth.Degraded, Texts.Get(TextKeys.StatusFailed, language, name)),
             };
         }
     }

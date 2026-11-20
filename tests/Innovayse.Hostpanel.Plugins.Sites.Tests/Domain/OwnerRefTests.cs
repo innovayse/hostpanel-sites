@@ -5,7 +5,7 @@ using Innovayse.Hostpanel.Plugins.Sites.Domain;
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Domain;
 
 /// <summary>
-/// <see cref="OwnerRef"/>: the owner-reference rule shared by innovayse-sites and innovayse-ai (same vectors as their
+/// <see cref="OwnerRef"/>: the owner-reference rule shared by the site service and the AI service (same vectors as their
 /// <c>SiteOwnerRefTests</c>), and the client-level owner a hostpanel client becomes there.
 /// </summary>
 public sealed class OwnerRefTests

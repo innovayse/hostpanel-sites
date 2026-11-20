@@ -7,8 +7,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 /// the two keys are <c>secret</c> settings the host stores encrypted). A value is checked here, once, and a bad one is
 /// reported by its field name only, so no key ever reaches a status line, a reply or a log.
 /// </summary>
-/// <param name="SitesApi">innovayse-sites, with the Owner key.</param>
-/// <param name="AiApi">innovayse-ai, with the Sites service key.</param>
+/// <param name="SitesApi">The site service, with the Owner key.</param>
+/// <param name="AiApi">The AI service, with the Sites service key.</param>
 /// <param name="OwnerPrefix">The owner reference prefix.</param>
 /// <param name="ProdProductIds">The live hosting products.</param>
 /// <param name="CreditsProductIds">The AI credits products (besides the SKU).</param>

@@ -4,7 +4,7 @@ using System.Text;
 namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 
 /// <summary>
-/// The owner a hostpanel client is in innovayse-sites and innovayse-ai. The rule is theirs (<c>SiteOwnerRef</c>,
+/// The owner a hostpanel client is in the site service and the AI service. The rule is theirs (<c>SiteOwnerRef</c>,
 /// <c>SitesOwnerRef</c>): trimmed, ASCII lowercased, <c>[a-z0-9:_-]</c>, 1 to 64 characters. A client's owner is the
 /// settings prefix and the first 40 hex digits of the SHA-256 of the plugin-scoped <c>ClientRef</c> the host hands both
 /// the fulfilment hooks and the endpoints: credits and sites are client-level. The reference is hashed because it is

@@ -118,16 +118,16 @@ public sealed class NoSecretLeakTests
     [MemberData(nameof(Failures))]
     public async Task No_route_leaks_whatever_the_upstream_does(string failure)
     {
-        foreach (var route in new[] { Routes.SiteGet, Routes.SiteVersions, Routes.SitePublish, Routes.SiteCredits, Routes.ChatSend, Routes.ChatHistory, Routes.SiteCreate, Routes.SitePreviewLink, Routes.DashboardCredits })
+        foreach (var route in new[] { HostRoutes.SiteGet, HostRoutes.SiteVersions, HostRoutes.SitePublish, HostRoutes.SiteCredits, HostRoutes.ChatSend, HostRoutes.ChatHistory, HostRoutes.SiteCreate, HostRoutes.SitePreviewLink, HostRoutes.DashboardCredits })
         {
             var world = Hostile(failure);
-            if (route == Routes.SiteCreate)
+            if (route == HostRoutes.SiteCreate)
             {
                 world.Store.Values.Clear();
             }
 
-            var body = route == Routes.ChatSend ? (object)new { message = "Hi" } : new { name = "Bakery", slug = "bakery" };
-            var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(route, body, route == Routes.DashboardCredits ? null : "10"), CancellationToken.None));
+            var body = route == HostRoutes.ChatSend ? (object)new { message = "Hi" } : new { name = "Bakery", slug = "bakery" };
+            var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(route, body, route == HostRoutes.DashboardCredits ? null : "10"), CancellationToken.None));
 
             ShouldNotLeak(text, $"{route} reply ({failure})");
             ShouldNotLeak(world.Store.Dump(), $"{route} store ({failure})", Keys);
@@ -136,10 +136,10 @@ public sealed class NoSecretLeakTests
     }
 
     /// <summary>
-    /// A database password lives in memory for the call that creates the database: it reaches innovayse-sites and nothing
+    /// A database password lives in memory for the call that creates the database: it reaches the site service and nothing
     /// else, on the way to a finished site and on the way to a failed preparing alike.
     /// </summary>
-    /// <param name="prepareStatus">What innovayse-sites answers the preparing of the live environment.</param>
+    /// <param name="prepareStatus">What the site service answers the preparing of the live environment.</param>
     [Theory]
     [InlineData(HttpStatusCode.NoContent)]
     [InlineData(HttpStatusCode.InternalServerError)]
@@ -154,7 +154,7 @@ public sealed class NoSecretLeakTests
             .On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/prod/prepare", prepareStatus, prepareStatus == HttpStatusCode.NoContent ? null : $"{{\"detail\":\"{FakeHostApi.PasswordPrefix}0\"}}")
             .On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/stage/prepare", HttpStatusCode.NoContent);
 
-        var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(Routes.SiteCreate, new { name = "Bakery", slug = "bakery" }, "10"), CancellationToken.None));
+        var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(HostRoutes.SiteCreate, new { name = "Bakery", slug = "bakery" }, "10"), CancellationToken.None));
 
         text.Should().NotContain(FakeHostApi.PasswordPrefix);
         world.Store.Dump().Should().NotContain(FakeHostApi.PasswordPrefix).And.NotContain("PRIVATE KEY");

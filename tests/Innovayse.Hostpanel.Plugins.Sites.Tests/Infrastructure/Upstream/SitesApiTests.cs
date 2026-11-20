@@ -7,13 +7,13 @@ using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Upstream;
 
-/// <summary><see cref="SitesApi"/>: the innovayse-sites calls, their headers and bodies, and how a refusal surfaces.</summary>
+/// <summary><see cref="SitesApi"/>: the site service calls, their headers and bodies, and how a refusal surfaces.</summary>
 public sealed class SitesApiTests
 {
-    /// <summary>The innovayse-sites API key the client sends.</summary>
+    /// <summary>The site service API key the client sends.</summary>
     private const string Key = "sk-SITES-SECRET";
 
-    /// <summary>A site as innovayse-sites answers it, JSON.</summary>
+    /// <summary>A site as the site service answers it, JSON.</summary>
     private const string SiteJson = """
         {"id":"0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d","slug":"bakery","displayName":"Bakery","ownerRef":"hp1:abc","status":"Active",
          "prod":{"host":"sites-host","port":22,"user":"st","domain":"st.example.test","hasKey":true,"keyFingerprint":"SHA256:x","previewDomain":"preview.st.example.test"},
@@ -24,7 +24,7 @@ public sealed class SitesApiTests
     /// <summary>The id of the site in <see cref="SiteJson"/>.</summary>
     private static readonly Guid SiteId = Guid.Parse("0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d");
 
-    /// <summary>The innovayse-sites client over a fake upstream.</summary>
+    /// <summary>The site service client over a fake upstream.</summary>
     /// <param name="baseUrl">The configured base URL, with or without a trailing slash.</param>
     /// <returns>The client and the upstream it calls.</returns>
     private static (SitesApi Api, FakeHttp Http) Create(string baseUrl = "http://sites-api:8080/")
@@ -85,7 +85,7 @@ public sealed class SitesApiTests
         await api.SetTargetAsync(SiteId, new TargetBody("h", 22, "u", "d.example.test", "KEY", "preview.d.example.test"), CancellationToken.None);
         (await api.PublishAsync(SiteId, 3, CancellationToken.None)).VersionNumber.Should().Be(3);
         http.On(HttpMethod.Post, $"/api/v1/sites/{SiteId}/stage/rollback", HttpStatusCode.Created, "{\"id\":\"9b2f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d\",\"versionNumber\":2,\"status\":\"Running\"}");
-        await api.RollbackStageAsync(SiteId, 3, CancellationToken.None);
+        await api.RollbackPreviewAsync(SiteId, 3, CancellationToken.None);
 
         versions.Items.Single().ReleaseId.Should().Be("r3");
         versions.TotalCount.Should().Be(11);
@@ -225,9 +225,9 @@ public sealed class SitesApiTests
 
     /// <summary>Each environment is prepared on its own path, with the database in the body.</summary>
     /// <param name="environment">The environment's name (the enum is internal).</param>
-    /// <param name="segment">The path segment innovayse-sites routes on.</param>
+    /// <param name="segment">The path segment the site service routes on.</param>
     [Theory]
-    [InlineData(nameof(SiteEnvironment.Stage), "stage")]
+    [InlineData(nameof(SiteEnvironment.Preview), "stage")]
     [InlineData(nameof(SiteEnvironment.Prod), "prod")]
     public async Task Each_environment_is_prepared_on_its_own_path_with_the_database_in_the_body(string environment, string segment)
     {

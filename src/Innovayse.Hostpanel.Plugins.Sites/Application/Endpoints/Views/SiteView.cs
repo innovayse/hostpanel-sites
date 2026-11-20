@@ -4,7 +4,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 
 /// <summary>The site of a service as the client sees it: no host, user, key, site id or owner.</summary>
 /// <param name="HasSite">Always true: a service without a site answers <c>hasSite: false</c> alone.</param>
-/// <param name="Status">The status innovayse-sites reports.</param>
+/// <param name="Status">The status the site service reports.</param>
 /// <param name="StatusText">The status in the reader's language.</param>
 /// <param name="Name">The site's display name.</param>
 /// <param name="ProdUrl">The live address, if any.</param>

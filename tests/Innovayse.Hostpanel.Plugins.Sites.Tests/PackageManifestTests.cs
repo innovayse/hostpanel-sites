@@ -10,7 +10,8 @@ using Hostpanel.Sdk.Plugins.Manifest;
 using Hostpanel.Sdk.Plugins.Slots;
 using Hostpanel.Sdk.Plugins.Ui;
 using Innovayse.Hostpanel.Plugins.Sites.Application;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests;
@@ -18,7 +19,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests;
 /// <summary>
 /// The package's manifest, locales and views, read as the host reads them and held to the host's rules
 /// (<c>PluginManifestValidator</c>): the <c>api.client</c> and <c>api.admin</c> routes are exactly the ones the plugin
-/// dispatches (<see cref="Routes"/>), views name those routes by method and path (<see cref="PluginViewRoute"/>), slots
+/// dispatches (<see cref="HostRoutes"/>), views name those routes by method and path (<see cref="PluginViewRoute"/>), slots
 /// and block kinds are the SDK's, every label key exists in the three locales, and nothing names a key value.
 /// </summary>
 public sealed partial class PackageManifestTests
@@ -383,7 +384,7 @@ public sealed partial class PackageManifestTests
     public void Declared_routes_are_exactly_the_routes_the_plugin_dispatches()
     {
         var declared = Declared(Manifest()).Select(Dispatched).ToList();
-        var dispatched = typeof(Routes).GetFields(BindingFlags.Public | BindingFlags.Static)
+        var dispatched = typeof(HostRoutes).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Select(field => (HostRoute)field.GetValue(null)!).ToList();
 
         declared.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(dispatched);
@@ -435,19 +436,19 @@ public sealed partial class PackageManifestTests
     {
         var routes = Declared(Manifest()).ToDictionary(Dispatched, entry => entry.Route);
 
-        routes[Routes.SiteCreate].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
-        routes[Routes.SitePublish].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
-        routes[Routes.SitePreviewLink].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
-        routes[Routes.SitePreviewLink].Permission.Should().Be("ViewProductsServices");
-        routes[Routes.SiteCreate].Permission.Should().Be("PlaceNewOrders");
-        routes[Routes.SitePublish].Permission.Should().Be("PlaceNewOrders");
-        routes[Routes.ChatSend].Permission.Should().Be("PlaceNewOrders");
-        routes[Routes.ChatReset].Permission.Should().Be("PlaceNewOrders");
-        routes[Routes.ChatHistory].Permission.Should().Be("ViewProductsServices");
-        routes[Routes.ChatStatus].Permission.Should().Be("ViewProductsServices");
-        routes[Routes.ChatSend].Streaming.Should().BeTrue();
-        routes[Routes.ChatSend].RateLimit.Should().Be(PluginRateLimitPolicy.Heavy);
-        routes.Where(pair => pair.Key != Routes.ChatSend).Should().OnlyContain(pair => !pair.Value.Streaming);
+        routes[HostRoutes.SiteCreate].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[HostRoutes.SitePublish].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[HostRoutes.SitePreviewLink].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[HostRoutes.SitePreviewLink].Permission.Should().Be("ViewProductsServices");
+        routes[HostRoutes.SiteCreate].Permission.Should().Be("PlaceNewOrders");
+        routes[HostRoutes.SitePublish].Permission.Should().Be("PlaceNewOrders");
+        routes[HostRoutes.ChatSend].Permission.Should().Be("PlaceNewOrders");
+        routes[HostRoutes.ChatReset].Permission.Should().Be("PlaceNewOrders");
+        routes[HostRoutes.ChatHistory].Permission.Should().Be("ViewProductsServices");
+        routes[HostRoutes.ChatStatus].Permission.Should().Be("ViewProductsServices");
+        routes[HostRoutes.ChatSend].Streaming.Should().BeTrue();
+        routes[HostRoutes.ChatSend].RateLimit.Should().Be(PluginRateLimitPolicy.Heavy);
+        routes.Where(pair => pair.Key != HostRoutes.ChatSend).Should().OnlyContain(pair => !pair.Value.Streaming);
     }
 
     /// <summary>Every widget names a slot of the SDK, asks only for context keys that slot offers, and the service widgets ask for the service.</summary>
@@ -579,6 +580,23 @@ public sealed partial class PackageManifestTests
     }
 
     /// <summary>
+    /// The plugin has two sources of text: the sentences it answers with (<see cref="Texts"/>) and the locales of the manifest
+    /// that the views read. A key in both would mean one name for two texts that can drift apart, so the two share none, and
+    /// each source holds every one of its keys in all three languages.
+    /// </summary>
+    [Fact]
+    public void The_sentences_and_the_manifest_locales_share_no_key_and_each_is_complete_in_three_languages()
+    {
+        var sentenceKeys = Texts.Keys.ToList();
+
+        foreach (var language in Languages)
+        {
+            Locale(language).Keys.Should().NotIntersectWith(sentenceKeys, language);
+            sentenceKeys.Should().OnlyContain(key => !string.IsNullOrWhiteSpace(Texts.Get(key, language)), language);
+        }
+    }
+
+    /// <summary>
     /// The plugin declares no product binding of its own: the host operator binds the slot widgets to products, and the host
     /// issues SSH access only for a service of a bound product, so a second list here could only disagree with it.
     /// </summary>
@@ -632,9 +650,9 @@ public sealed partial class PackageManifestTests
         var view = View("views/builder.json");
         var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form");
 
-        Reads(RouteOf(form.GetProperty("submit").GetProperty("route")), Routes.SiteCreate).Should().BeTrue();
+        Reads(RouteOf(form.GetProperty("submit").GetProperty("route")), HostRoutes.SiteCreate).Should().BeTrue();
         StringsOf(form.GetProperty("submit"), "refresh").Should().Contain(["createForm", "workspace", "sitePreview", "liveState"])
-            .And.Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
+            .And.Contain(ReadersOf(view, HostRoutes.SiteGet, HostRoutes.SiteVersions));
     }
 
     /// <summary>The create form shows only without a site, and the workspace only with one.</summary>
@@ -662,11 +680,11 @@ public sealed partial class PackageManifestTests
 
         form.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("setupPending");
         finish.GetProperty("kind").GetString().Should().Be("action");
-        Reads(RouteOf(finish.GetProperty("route")), Routes.SiteCreate).Should().BeTrue();
+        Reads(RouteOf(finish.GetProperty("route")), HostRoutes.SiteCreate).Should().BeTrue();
         finish.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("setupPending");
         finish.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
         StringsOf(finish, "refresh").Should().Contain(["createForm", "finishSetup", "workspace", "sitePreview", "liveState"])
-            .And.Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
+            .And.Contain(ReadersOf(view, HostRoutes.SiteGet, HostRoutes.SiteVersions));
     }
 
     /// <summary>The builder is a workspace page whose frame shows the live site; the private preview opens in a new tab.</summary>
@@ -690,12 +708,12 @@ public sealed partial class PackageManifestTests
     {
         var view = View("views/builder.json");
         var preview = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "action"
-            && Reads(RouteOf(block.GetProperty("route")), Routes.SitePreviewLink));
+            && Reads(RouteOf(block.GetProperty("route")), HostRoutes.SitePreviewLink));
 
         preview.GetProperty("openUrlFrom").GetString().Should().Be("url");
         preview.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be(BuilderStateFields.CanPreview);
         preview.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
-        Reads(RouteOf(preview.GetProperty("visibleWhen").GetProperty("route")), Routes.SiteState).Should().BeTrue();
+        Reads(RouteOf(preview.GetProperty("visibleWhen").GetProperty("route")), HostRoutes.SiteState).Should().BeTrue();
     }
 
     /// <summary>Element selection is gone from the manifest and the builder: no route, no chat or preview setting, no label.</summary>
@@ -726,7 +744,7 @@ public sealed partial class PackageManifestTests
         var view = View("views/builder.json");
         var chat = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "chat");
 
-        StringsOf(chat, "refresh").Should().Contain(["liveState", "publish", "sitePreview"]).And.Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
+        StringsOf(chat, "refresh").Should().Contain(["liveState", "publish", "sitePreview"]).And.Contain(ReadersOf(view, HostRoutes.SiteGet, HostRoutes.SiteVersions));
     }
 
     /// <summary>Starting a new conversation refreshes the chat, so the old thread leaves the screen with the server's.</summary>
@@ -736,7 +754,7 @@ public sealed partial class PackageManifestTests
         var view = View("views/builder.json");
         var chat = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "chat");
         var reset = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "action"
-            && Reads(RouteOf(block.GetProperty("route")), Routes.ChatReset));
+            && Reads(RouteOf(block.GetProperty("route")), HostRoutes.ChatReset));
 
         chat.TryGetProperty("id", out var id).Should().BeTrue();
         StringsOf(reset, "refresh").Should().Equal(id.GetString());
@@ -748,16 +766,16 @@ public sealed partial class PackageManifestTests
     {
         var view = View("views/builder.json");
         var publish = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "action"
-            && Reads(RouteOf(block.GetProperty("route")), Routes.SitePublish));
+            && Reads(RouteOf(block.GetProperty("route")), HostRoutes.SitePublish));
 
         publish.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("canPublish");
         var body = publish.GetProperty("bodySource");
-        Reads(RouteOf(body.GetProperty("route")), Routes.SiteState).Should().BeTrue();
-        Reads(RouteOf(publish.GetProperty("labelSource").GetProperty("route")), Routes.SiteState).Should().BeTrue();
+        Reads(RouteOf(body.GetProperty("route")), HostRoutes.SiteState).Should().BeTrue();
+        Reads(RouteOf(publish.GetProperty("labelSource").GetProperty("route")), HostRoutes.SiteState).Should().BeTrue();
         body.GetProperty("fields").GetProperty("expectedVersion").GetString().Should().Be("publishVersion");
         var followUp = publish.GetProperty("followUp");
         followUp.GetProperty("until").GetProperty("field").GetString().Should().Be("publishState");
-        StringsOf(followUp, "refresh").Should().Contain(["liveState", "publishFailed", "sitePreview"]).And.Contain(ReadersOf(view, Routes.SiteGet, Routes.SiteVersions));
+        StringsOf(followUp, "refresh").Should().Contain(["liveState", "publishFailed", "sitePreview"]).And.Contain(ReadersOf(view, HostRoutes.SiteGet, HostRoutes.SiteVersions));
     }
 
     /// <summary>A literal path segment, and the widget id shape: lowercase letters, digits, hyphens and underscores.</summary>

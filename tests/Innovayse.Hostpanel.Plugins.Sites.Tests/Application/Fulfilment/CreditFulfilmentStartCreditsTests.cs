@@ -14,11 +14,11 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Fulfilment;
 
 /// <summary>
 /// A <c>startCredits</c> product (41:500 here) grants its credits once per client: the purchase key is the same on every
-/// invoice of that client and product, and innovayse-ai grants a key once, so a renewal or a replay adds nothing.
+/// invoice of that client and product, and the AI service grants a key once, so a renewal or a replay adds nothing.
 /// </summary>
 public sealed class CreditFulfilmentStartCreditsTests
 {
-    /// <summary>An innovayse-ai that grants and resumes.</summary>
+    /// <summary>An the AI service that grants and resumes.</summary>
     /// <returns>The fake.</returns>
     private static FakeHttp Ai() => new FakeHttp()
         .On(HttpMethod.Post, "/internal/sites/credits/grant", HttpStatusCode.OK, Grant(500, 500))
@@ -36,7 +36,7 @@ public sealed class CreditFulfilmentStartCreditsTests
         new(invoiceId, 42, ClientRef, null, lines, null, DateTimeOffset.UnixEpoch);
 
     /// <summary>The fulfilment over the valid settings plus <c>startCredits = 41:500</c>.</summary>
-    /// <param name="http">The fake innovayse-ai.</param>
+    /// <param name="http">The fake the AI service.</param>
     /// <returns>The fulfilment.</returns>
     private static CreditFulfilment Fulfilment(FakeHttp http)
     {
@@ -46,7 +46,7 @@ public sealed class CreditFulfilmentStartCreditsTests
         return new CreditFulfilment(settings, new AiSitesApi(http, settings.AiApi, TimeProvider.System), NullLogger.Instance);
     }
 
-    /// <summary>The credits innovayse-ai would add for the grants sent: each purchase key once, as it does.</summary>
+    /// <summary>The credits the AI service would add for the grants sent: each purchase key once, as it does.</summary>
     /// <param name="http">The fake.</param>
     /// <returns>The credits added.</returns>
     private static decimal Added(FakeHttp http)

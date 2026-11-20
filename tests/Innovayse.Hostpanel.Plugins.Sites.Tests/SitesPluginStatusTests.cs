@@ -61,8 +61,8 @@ public sealed class SitesPluginStatusTests
     /// <param name="path">The route of the service that refuses the key.</param>
     /// <param name="service">The service the report must name.</param>
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, "/api/v1/access/whoami", "innovayse-sites")]
-    [InlineData(HttpStatusCode.Forbidden, "/internal/sites/credits/", "innovayse-ai")]
+    [InlineData(HttpStatusCode.Unauthorized, "/api/v1/access/whoami", "Site service")]
+    [InlineData(HttpStatusCode.Forbidden, "/internal/sites/credits/", "AI service")]
     public async Task A_refused_key_is_unavailable_naming_the_service(HttpStatusCode status, string path, string service)
     {
         var http = Healthy().On(HttpMethod.Get, path, status, "{\"type\":\"UNAUTHORIZED\"}");
@@ -70,7 +70,7 @@ public sealed class SitesPluginStatusTests
         var report = await Plugin(http).GetStatusAsync(CancellationToken.None);
 
         report.Health.Should().Be(PluginHealth.Unavailable);
-        report.Detail.Should().Contain(service).And.NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
+        report.Detail.Should().Contain(service).And.NotContain("innovayse").And.NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
     }
 
     /// <summary>A service that does not answer is degraded.</summary>
@@ -88,7 +88,7 @@ public sealed class SitesPluginStatusTests
         var report = await Plugin(http, values).GetStatusAsync(CancellationToken.None);
 
         report.Health.Should().Be(PluginHealth.Degraded);
-        report.Detail.Should().Contain("innovayse-sites");
+        report.Detail.Should().Contain("Site service").And.NotContain("innovayse");
     }
 
     /// <summary>The hosts status line is the english check.</summary>
@@ -100,6 +100,6 @@ public sealed class SitesPluginStatusTests
         var report = await plugin.GetStatusAsync(CancellationToken.None);
 
         report.Should().Be(await plugin.CheckAsync("en", CancellationToken.None));
-        report.Detail.Should().Be("Connected to innovayse-sites and innovayse-ai.");
+        report.Detail.Should().Be("Connected to the site service and the AI service.");
     }
 }
