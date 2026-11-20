@@ -61,6 +61,7 @@
       "settings.aiServiceKey": "AI service key",
       "settings.creditsProductIds": "AI credits product ids (comma-separated)",
       "settings.creditsSku": "AI credits SKU",
+      "settings.startCredits": "One-time start credits per product (productId:credits, comma-separated)",
       "settings.nameservers": "Name servers (one per line)",
       "settings.orderUrl": "Order page address",
       "settings.ownerPrefix": "Owner prefix",
@@ -133,6 +134,7 @@
       "settings.aiServiceKey": "Ключ сервиса ИИ",
       "settings.creditsProductIds": "Id продуктов кредитов ИИ (через запятую)",
       "settings.creditsSku": "SKU кредитов ИИ",
+      "settings.startCredits": "Разовые стартовые кредиты по продукту (productId:кредиты, через запятую)",
       "settings.nameservers": "Серверы имён (по одному в строке)",
       "settings.orderUrl": "Адрес страницы заказа",
       "settings.ownerPrefix": "Префикс владельца",
@@ -205,6 +207,7 @@
       "settings.aiServiceKey": "ԱԲ ծառայության բանալին",
       "settings.creditsProductIds": "ԱԲ կրեդիտների ապրանքների id-ները (ստորակետով)",
       "settings.creditsSku": "ԱԲ կրեդիտների SKU",
+      "settings.startCredits": "Միանվագ մեկնարկային կրեդիտներ ըստ ապրանքի (productId:կրեդիտներ, ստորակետով)",
       "settings.nameservers": "Անունների սերվերներ (մեկական տողում)",
       "settings.orderUrl": "Պատվերի էջի հասցեն",
       "settings.ownerPrefix": "Սեփականատիրոջ նախածանց",
@@ -286,6 +289,11 @@
       "key": "creditsSku",
       "type": "text",
       "label": "settings.creditsSku"
+    },
+    {
+      "key": "startCredits",
+      "type": "text",
+      "label": "settings.startCredits"
     },
     {
       "key": "orderUrl",

@@ -15,6 +15,9 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 /// <param name="CreditsSku">The AI credits SKU, lowercased.</param>
 /// <param name="OrderUrl">The storefront page that sells the hosting and credits products, or null.</param>
 /// <param name="Nameservers">The name servers shown for the domain.</param>
+/// <param name="StartCredits">
+/// The one-time credits a product gives its client on its first paid invoice (<c>startCredits</c>, <c>productId:credits</c> pairs).
+/// </param>
 /// <param name="PreviewPort">The port the live address carries (a dev hosting stand-in that does not serve on 80/443), or null for none.</param>
 internal sealed record PluginSettings(
     UpstreamEndpoint SitesApi,
@@ -25,6 +28,7 @@ internal sealed record PluginSettings(
     string CreditsSku,
     Uri? OrderUrl,
     IReadOnlyList<string> Nameservers,
+    IReadOnlyDictionary<int, long> StartCredits,
     int? PreviewPort = null)
 {
     /// <summary>The plugin id the host keys the settings under.</summary>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Lifecycle;
@@ -93,7 +94,10 @@ internal sealed class AdminRoutes
                 call.Language,
                 string.Join(ProductSeparator, _settings.ProdProductIds),
                 string.Join(ProductSeparator, _settings.CreditsProductIds),
-                _settings.CreditsSku),
+                _settings.CreditsSku,
+                _settings.StartCredits.Count == 0
+                    ? "-"
+                    : string.Join(ProductSeparator, _settings.StartCredits.Select(pair => string.Create(CultureInfo.InvariantCulture, $"{pair.Key}:{pair.Value}")))),
             Version: version));
     }
 
