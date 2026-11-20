@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Enums;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Hosting;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints.Hosting;
