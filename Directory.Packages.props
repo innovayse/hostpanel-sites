@@ -4,9 +4,9 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <!-- 3.10.0: IPluginHostHostingApi (websites and databases of a client's hosting account, from 3.9.0) and the view action
-         member openUrlFrom the Preview button uses. -->
-    <PackageVersion Include="Hostpanel.Sdk" Version="[3.10.0]" />
+    <!-- 3.11.0: additions for payment, registrar, panel and virtual server plugins that this plugin does not use.
+         IPluginHostHostingApi (3.9.0) and the openUrlFrom view member (3.10.0) it relies on are unchanged. -->
+    <PackageVersion Include="Hostpanel.Sdk" Version="[3.11.0]" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
