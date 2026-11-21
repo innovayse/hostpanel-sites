@@ -4,6 +4,16 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-11-21
+
+### Changed
+
+- The plugin is built on Hostpanel.Sdk 3.11.0. The release adds members for payment, registrar, provisioning panel and virtual server plugins and one host access kind for panel connections. The plugin uses none of them, so its code, its settings and `minHostVersion` (0.7.0) are unchanged.
+
+### Upgrading
+
+- Nothing to do: every stored setting keeps working.
+
 ## [2.1.0] - 2026-11-20
 
 Clean-up of the plugin's internals, together with the optional setting `startCredits` that was already waiting for a release. No setting is removed.
