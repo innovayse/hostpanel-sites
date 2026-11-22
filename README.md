@@ -159,9 +159,8 @@ Projects: `src/Innovayse.Hostpanel.Plugins.Sites` and `tests/Innovayse.Hostpanel
 
 The plugin references the hostpanel SDK as the NuGet package `Hostpanel.Sdk` (renamed from `Innovayse.SDK` in 3.0.0) from
 nuget.org (`nuget.config` lists no other source apart from a commented local line for an unreleased build), pinned to one
-exact version, `[3.11.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
-SDK). The plugin relies on `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member (3.10.0); 3.11.0 adds
-nothing this plugin needs, so `minHostVersion` stays `0.7.0`. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
+exact version, `[3.10.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
+SDK). 3.10.0 brings `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member. The pin never goes above the SDK that released hosts ship (Hostpanel 0.7.0 and later ship 3.10.0), because a plugin built on a newer SDK does not load on a host with an older one; raise it only together with a code change that needs the newer SDK and a matching `minHostVersion`. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
 referenced. Dependencies are updated by hand with the code that needs them; no bot opens pull requests here.
 
 Code layout (details in [rules/plugin.md](rules/plugin.md)): `Domain` (owner references, site and credit shapes),
