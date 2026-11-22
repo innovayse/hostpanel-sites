@@ -16,6 +16,9 @@ public sealed class PluginSettingsTests
     /// <summary>The test the AI service service key.</summary>
     public const string AiKey = "sk-AI-SECRET";
 
+    /// <summary>The invented AI key pasted from the AI service.</summary>
+    public const string CreditsAiKey = "ak-CREDITS-SECRET";
+
     /// <summary>A complete, valid set of plugin settings.</summary>
     /// <returns>Configuration keys and values; a fresh copy each call.</returns>
     public static Dictionary<string, string?> Valid() => new()
@@ -54,6 +57,62 @@ public sealed class PluginSettingsTests
         settings.CreditsSku.Should().Be("isites.credits");
         settings.OrderUrl.Should().Be(new Uri("https://panel.example.test/store/ai-hosting"));
         settings.Nameservers.Should().Equal("ns1.example.test", "ns2.example.test");
+    }
+
+    /// <summary>The AI key is optional: without it the endpoint carries none, and a pasted one reaches only the AI service endpoint, trimmed.</summary>
+    [Fact]
+    public void The_ai_key_is_optional_and_reaches_both_endpoints()
+    {
+        PluginSettingsReader.Read(Config(Valid())).Settings!.SitesApi.AiKey.Should().BeNull();
+
+        var values = Valid();
+        values["integration:innovayse-sites:creditsAiKey"] = $"  {CreditsAiKey}  ";
+        var settings = PluginSettingsReader.Read(Config(values)).Settings!;
+
+        settings.SitesApi.AiKey.Should().BeNull("the site service never receives the AI key");
+        settings.AiApi.AiKey.Should().Be(CreditsAiKey);
+        settings.ToString().Should().NotContain(CreditsAiKey);
+    }
+
+    /// <summary>A blank AI key is the same as none.</summary>
+    [Fact]
+    public void A_blank_ai_key_is_none()
+    {
+        var values = Valid();
+        values["integration:innovayse-sites:creditsAiKey"] = "   ";
+
+        var settings = PluginSettingsReader.Read(Config(values)).Settings!;
+
+        settings.SitesApi.AiKey.Should().BeNull();
+        settings.AiApi.AiKey.Should().BeNull();
+    }
+
+    /// <summary>An AI key that cannot travel in a header is invalid by field name, never by value.</summary>
+    /// <param name="value">The bad key.</param>
+    [Theory]
+    [InlineData("ak with space")]
+    [InlineData("ak-буквы")]
+    [InlineData("ak-line\nbreak")]
+    public void An_ai_key_that_cannot_travel_in_a_header_is_invalid_by_field_name(string value)
+    {
+        var values = Valid();
+        values["integration:innovayse-sites:creditsAiKey"] = value;
+
+        var read = PluginSettingsReader.Read(Config(values));
+
+        read.Settings.Should().BeNull();
+        read.InvalidField.Should().Be("creditsAiKey");
+        read.ToString().Should().NotContain(value);
+    }
+
+    /// <summary>An AI key longer than the limit is invalid.</summary>
+    [Fact]
+    public void An_ai_key_longer_than_the_limit_is_invalid()
+    {
+        var values = Valid();
+        values["integration:innovayse-sites:creditsAiKey"] = new string('a', PluginSettings.MaxAiKeyLength + 1);
+
+        PluginSettingsReader.Read(Config(values)).InvalidField.Should().Be("creditsAiKey");
     }
 
     /// <summary>

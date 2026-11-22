@@ -4,8 +4,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 
 /// <summary>
 /// The plugin's settings, typed, as the admin entered them in the host (keys <c>integration:innovayse-sites:{field}</c>;
-/// the two keys are <c>secret</c> settings the host stores encrypted). A value is checked here, once, and a bad one is
-/// reported by its field name only, so no key ever reaches a status line, a reply or a log.
+/// the keys are <c>secret</c> settings the host stores encrypted). The optional AI key (<c>creditsAiKey</c>) is carried by the AI service endpoint only.
+/// A value is checked here, once, and a bad one is reported by its field name only, so no key ever reaches a status line, a reply or a log.
 /// </summary>
 /// <param name="SitesApi">The site service, with the Owner key.</param>
 /// <param name="AiApi">The AI service, with the Sites service key.</param>
@@ -43,7 +43,10 @@ internal sealed record PluginSettings(
     /// <summary>The longest upstream call limit accepted, in seconds.</summary>
     public const int MaxTimeoutSeconds = 120;
 
-    /// <summary>Describes the settings without either key.</summary>
+    /// <summary>The longest AI key accepted, in characters; a longer value is not a key.</summary>
+    public const int MaxAiKeyLength = 512;
+
+    /// <summary>Describes the settings without any key.</summary>
     /// <returns>The addresses, prefix and product ids.</returns>
     public override string ToString() =>
         $"sites {SitesApi}, ai {AiApi}, prefix {OwnerPrefix}, prod [{string.Join(',', ProdProductIds)}]";

@@ -8,7 +8,12 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 /// <param name="Timeout">
 /// The limit of one call, of the start of a chat turn and of each silence of its stream (never of the whole stream).
 /// </param>
-internal sealed record UpstreamEndpoint(Uri BaseUrl, string Key, TimeSpan Timeout)
+/// <param name="AiKey">
+/// The AI key the operator pasted from the AI service (the AI service endpoint only): the chat and its conversations go
+/// to the key routes with it, so the key organization's credits pay; null when
+/// none is set and the service key flow is used as before. Never logged, echoed or stored by the plugin.
+/// </param>
+internal sealed record UpstreamEndpoint(Uri BaseUrl, string Key, TimeSpan Timeout, string? AiKey = null)
 {
     /// <summary>Describes the endpoint without its key.</summary>
     /// <returns>The address and timeout.</returns>

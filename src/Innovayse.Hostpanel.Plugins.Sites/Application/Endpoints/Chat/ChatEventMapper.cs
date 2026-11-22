@@ -130,6 +130,10 @@ internal static class ChatEventMapper
     public static string ErrorText(string? code, string language) => code switch
     {
         AiErrorCodes.BudgetExceeded => Texts.Get(TextKeys.ChatNoCredits, language),
+        AiErrorCodes.AiKeyMissing => Texts.Get(TextKeys.AiKeyMissing, language),
+        AiErrorCodes.AiKeyInvalid => Texts.Get(TextKeys.AiKeyInvalid, language),
+        AiErrorCodes.AiKeyRevoked => Texts.Get(TextKeys.AiKeyRevoked, language),
+        AiErrorCodes.AiKeyExpired => Texts.Get(TextKeys.AiKeyExpired, language),
         AiErrorCodes.SitesOwnerPaused => Texts.Get(TextKeys.ChatPaused, language),
         AiErrorCodes.AiRateLimited or AiErrorCodes.QuotaExceeded => Texts.Get(TextKeys.ChatRateLimited, language),
         AiErrorCodes.ConcurrencyLimited => Texts.Get(TextKeys.ChatOneAtATime, language),
@@ -142,12 +146,14 @@ internal static class ChatEventMapper
 
     /// <summary>
     /// Whether a code means our own setup is wrong (a provider credential or model id, a tier with no route, a plugin
-    /// key the AI refuses): the client cannot fix it by retrying, so they read that we know and are fixing it.
+    /// key the AI refuses, an AI key that is missing, revoked or expired): the client cannot fix it by retrying, so the
+    /// route logs it as an error; the reader sees that we know (or, for an AI key, what the administrator must do).
     /// </summary>
     /// <param name="code">The code, or null.</param>
     /// <returns>True for a configuration problem.</returns>
     public static bool IsAdminSide(string? code) => code is AiErrorCodes.AiProviderMisconfigured or AiErrorCodes.AiTierNotRoutable or AiErrorCodes.AiTierNotFound
-        or AiErrorCodes.AiProductNotFound or AiErrorCodes.Http401 or AiErrorCodes.Http403;
+        or AiErrorCodes.AiProductNotFound or AiErrorCodes.Http401 or AiErrorCodes.Http403
+        or AiErrorCodes.AiKeyMissing or AiErrorCodes.AiKeyInvalid or AiErrorCodes.AiKeyRevoked or AiErrorCodes.AiKeyExpired;
 
     /// <summary>A chat block event carrying a text.</summary>
     /// <param name="type">The event type.</param>

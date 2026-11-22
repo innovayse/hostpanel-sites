@@ -121,13 +121,21 @@ internal abstract class UpstreamClient
         // The limits are the callers' tokens: a client timeout would also cut a chat stream that is still talking.
         client.Timeout = Timeout.InfiniteTimeSpan;
         using var request = new HttpRequestMessage(method, Endpoint.Resolve(path));
-        request.Headers.Add(KeyHeader, Endpoint.Key);
+        Authenticate(request, path);
         if (body is not null)
         {
             request.Content = JsonContent.Create(body, body.GetType(), options: Json);
         }
 
         return await client.SendAsync(request, completion, ct);
+    }
+
+    /// <summary>Puts the service's credential on a request: by default its service key in <see cref="KeyHeader"/>.</summary>
+    /// <param name="request">The request being built.</param>
+    /// <param name="path">The path and query, relative to the base address, which a client may route a credential by.</param>
+    protected virtual void Authenticate(HttpRequestMessage request, string path)
+    {
+        request.Headers.Add(KeyHeader, Endpoint.Key);
     }
 
     /// <summary>Turns a refusal into an <see cref="UpstreamException"/>, reading only its error code.</summary>

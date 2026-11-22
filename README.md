@@ -96,6 +96,7 @@ The plugin icon (`package/icon.svg`), the cover and the screenshots use the Inno
 | `sitesApiKey` | secret, required | A site service Owner key with `sites:publish`. |
 | `aiApiBaseUrl` | url, required | The AI service API. |
 | `aiServiceKey` | secret, required | The Sites service key of the AI service (`AI_SITES_SERVICE_KEY`). |
+| `creditsAiKey` | secret | Optional. An AI key generated in the AI service (`aik_` followed by 43 characters). When set, the chat and the reads of its conversations go to the AI service key routes (`POST /v1/key/sites/chat`, `GET /v1/key/sites/conversations/{id}`) with the key in the `X-AI-Key` header instead of the service key, so the AI credits of the key's organization are spent. Every other call, the credit hooks included, still uses `aiServiceKey`; the site service never receives the key. Leave it empty to keep the sign-in based flow. A missing, invalid, revoked or expired key is explained in the chat in English, Russian and Armenian; at most 512 visible ASCII characters. The plugin never logs, echoes or stores it. |
 | `ownerPrefix` | text, required | 1-16 lowercase letters or digits, e.g. `hp1`; never change it once credits were sold. |
 | `prodProductIds` | text, required | Comma-separated hostpanel product ids of the hosting products a site is built on. |
 | `creditsProductIds`, `creditsSku` | text | The AI credits product(s); SKU defaults to `isites.credits`. |

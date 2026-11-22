@@ -615,6 +615,8 @@ public sealed partial class PackageManifestTests
 
         settings["sitesApiKey"].Type.Should().Be(PluginSettingType.Secret);
         settings["aiServiceKey"].Type.Should().Be(PluginSettingType.Secret);
+        settings["creditsAiKey"].Type.Should().Be(PluginSettingType.Secret);
+        settings["creditsAiKey"].Required.Should().BeFalse();
         settings.Values.Where(setting => setting.Type != PluginSettingType.Secret)
             .Should().OnlyContain(setting => !setting.Key.Contains("key", StringComparison.OrdinalIgnoreCase)
                 && !setting.Key.Contains("secret", StringComparison.OrdinalIgnoreCase)

@@ -42,6 +42,18 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <summary>The conversations of sites; one is below it.</summary>
     private const string ConversationsRoute = "internal/sites/conversations";
 
+    /// <summary>The header the operator's AI key goes in, on the key routes, instead of the service key.</summary>
+    private const string AiKeyHeader = "X-AI-Key";
+
+    /// <summary>The prefix of the routes that take an AI key; the service answers them for the key's organization.</summary>
+    private const string KeyRoutes = "v1/key/sites/";
+
+    /// <summary>The streamed chat turn, paid with an AI key.</summary>
+    private const string KeyChatRoute = KeyRoutes + "chat";
+
+    /// <summary>The conversations of sites read with an AI key; one is below it.</summary>
+    private const string KeyConversationsRoute = KeyRoutes + "conversations";
+
     /// <summary>The media type of a chat stream; any other answer to a turn is not the contract.</summary>
     private const string EventStreamMediaType = "text/event-stream";
 
@@ -75,6 +87,26 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
 
     /// <inheritdoc />
     protected override string KeyHeader => ServiceKeyHeader;
+
+    /// <summary>
+    /// Gets whether the operator set an AI key. Then the chat and the conversation reads go to the key routes and spend the
+    /// key organization's credits; every other call, and every call without a key, goes as before with the service key.
+    /// </summary>
+    private bool KeyMode => Endpoint.AiKey is not null;
+
+    /// <summary>The key routes carry the AI key and no service key; every other route carries the service key.</summary>
+    /// <param name="request">The request being built.</param>
+    /// <param name="path">The path and query, relative to the base address.</param>
+    protected override void Authenticate(HttpRequestMessage request, string path)
+    {
+        if (Endpoint.AiKey is { } key && path.StartsWith(KeyRoutes, StringComparison.Ordinal))
+        {
+            request.Headers.Add(AiKeyHeader, key);
+            return;
+        }
+
+        base.Authenticate(request, path);
+    }
 
     /// <summary>
     /// Checks the service key with a lookup of a purchase under a reserved owner that no client can have (an owner prefix
@@ -180,7 +212,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     {
         var path = string.Create(
             CultureInfo.InvariantCulture,
-            $"{ConversationsRoute}/{conversationId}?ownerRef={Uri.EscapeDataString(OwnerRef.Normalize(ownerRef))}&siteId={siteId}");
+            $"{(KeyMode ? KeyConversationsRoute : ConversationsRoute)}/{conversationId}?ownerRef={Uri.EscapeDataString(OwnerRef.Normalize(ownerRef))}&siteId={siteId}");
         try
         {
             return await SendForAsync<ConversationInfo>(HttpMethod.Get, path, null, ct);
@@ -211,7 +243,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
         try
         {
             response = await SendRawAsync(
-                HttpMethod.Post, ChatRoute, request.ToBody(), HttpCompletionOption.ResponseHeadersRead, start.Token);
+                HttpMethod.Post, KeyMode ? KeyChatRoute : ChatRoute, request.ToBody(), HttpCompletionOption.ResponseHeadersRead, start.Token);
             if (response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == EventStreamMediaType)
             {
                 var streaming = response;

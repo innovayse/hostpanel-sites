@@ -148,6 +148,18 @@ internal static class TextKeys
     /// <summary>The owner is out of credits.</summary>
     public const string ChatNoCredits = "chat.noCredits";
 
+    /// <summary>The AI key is missing.</summary>
+    public const string AiKeyMissing = "aiKey.missing";
+
+    /// <summary>The AI key is not one the AI service issued.</summary>
+    public const string AiKeyInvalid = "aiKey.invalid";
+
+    /// <summary>The AI key was revoked.</summary>
+    public const string AiKeyRevoked = "aiKey.revoked";
+
+    /// <summary>The AI key has expired.</summary>
+    public const string AiKeyExpired = "aiKey.expired";
+
     /// <summary>The owner's sites are paused.</summary>
     public const string ChatPaused = "chat.paused";
 

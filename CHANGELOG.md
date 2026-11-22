@@ -4,6 +4,17 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - Unreleased
+
+### Added
+
+- Optional secret setting `creditsAiKey`: an AI key generated in the AI service. When it is set, the chat and the reads of its conversations go to the AI service key routes (`POST /v1/key/sites/chat` and `GET /v1/key/sites/conversations/{id}`) with the key in the `X-AI-Key` header instead of the service key, so the credits of the key's organization pay for what the AI does. Every other call keeps the service key, and the site service never receives the AI key. When the setting is empty nothing changes. A key that cannot travel in a header (a space, a non-ASCII character, more than 512 characters) makes the setting invalid, reported by its name only; the key is never logged, echoed or stored.
+- Clear sentences, in English, Russian and Armenian, for an AI key that is missing, invalid, revoked or expired (the error codes `AI_KEY_MISSING`, `AI_KEY_INVALID`, `AI_KEY_REVOKED` and `AI_KEY_EXPIRED`), shown in the chat where the administrator must add or replace the key in the plugin settings. A key whose organization is out of credits shows the existing "not enough AI credits" sentence.
+
+### Upgrading
+
+- Nothing to do: every stored setting keeps working, and without an AI key the plugin behaves as in 2.2.1.
+
 ## [2.2.1] - 2026-11-22
 
 ### Fixed
