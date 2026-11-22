@@ -59,6 +59,7 @@
       "pages.overview": "AI Sites overview",
       "settings.aiApiBaseUrl": "AI service address",
       "settings.aiServiceKey": "AI service key",
+      "settings.creditsAiKey": "AI key for credits (optional, paste it from the AI service)",
       "settings.creditsProductIds": "AI credits product ids (comma-separated)",
       "settings.creditsSku": "AI credits SKU",
       "settings.startCredits": "One-time start credits per product (productId:credits, comma-separated)",
@@ -132,6 +133,7 @@
       "pages.overview": "Обзор ИИ-сайтов",
       "settings.aiApiBaseUrl": "Адрес сервиса ИИ",
       "settings.aiServiceKey": "Ключ сервиса ИИ",
+      "settings.creditsAiKey": "ИИ-ключ для кредитов (необязательно, вставьте из сервиса ИИ)",
       "settings.creditsProductIds": "Id продуктов кредитов ИИ (через запятую)",
       "settings.creditsSku": "SKU кредитов ИИ",
       "settings.startCredits": "Разовые стартовые кредиты по продукту (productId:кредиты, через запятую)",
@@ -205,6 +207,7 @@
       "pages.overview": "ԱԲ կայքերի ամփոփում",
       "settings.aiApiBaseUrl": "ԱԲ ծառայության հասցեն",
       "settings.aiServiceKey": "ԱԲ ծառայության բանալին",
+      "settings.creditsAiKey": "ԱԲ բանալի կրեդիտների համար (ըստ ցանկության, տեղադրեք ԱԲ ծառայությունից)",
       "settings.creditsProductIds": "ԱԲ կրեդիտների ապրանքների id-ները (ստորակետով)",
       "settings.creditsSku": "ԱԲ կրեդիտների SKU",
       "settings.startCredits": "Միանվագ մեկնարկային կրեդիտներ ըստ ապրանքի (productId:կրեդիտներ, ստորակետով)",
@@ -267,6 +270,12 @@
       "type": "secret",
       "required": true,
       "label": "settings.aiServiceKey"
+    },
+    {
+      "key": "creditsAiKey",
+      "type": "secret",
+      "required": false,
+      "label": "settings.creditsAiKey"
     },
     {
       "key": "ownerPrefix",

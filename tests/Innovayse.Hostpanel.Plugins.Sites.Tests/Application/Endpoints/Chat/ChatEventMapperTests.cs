@@ -116,6 +116,11 @@ public sealed class ChatEventMapperTests
     [InlineData("AI_TIER_NOT_ROUTABLE", "en", "We have been notified")]
     [InlineData("HTTP_401", "en", "We have been notified")]
     [InlineData("BUDGET_EXCEEDED", "en", "Not enough AI credits")]
+    [InlineData("AI_KEY_MISSING", "en", "AI key is missing")]
+    [InlineData("AI_KEY_INVALID", "en", "not valid")]
+    [InlineData("AI_KEY_REVOKED", "en", "AI key was revoked")]
+    [InlineData("AI_KEY_EXPIRED", "ru", "истёк")]
+    [InlineData("AI_KEY_MISSING", "hy", "բացակայում է")]
     [InlineData("SOMETHING_ELSE", "en", "could not finish")]
     [InlineData("AI_RATE_LIMITED", "ru", "лимит")]
     [InlineData("AI_PROVIDER_MISCONFIGURED", "ru", "уведомлены")]
@@ -129,7 +134,7 @@ public sealed class ChatEventMapperTests
     [Fact]
     public void Failure_classes_do_not_collapse_into_one_sentence()
     {
-        string[] codes = ["AI_RATE_LIMITED", "CONCURRENCY_LIMITED", "AI_UNAVAILABLE", "AI_TIMEOUT", "AI_PROVIDER_MISCONFIGURED", "BUDGET_EXCEEDED", "AI_INVALID_REQUEST"];
+        string[] codes = ["AI_RATE_LIMITED", "CONCURRENCY_LIMITED", "AI_UNAVAILABLE", "AI_TIMEOUT", "AI_PROVIDER_MISCONFIGURED", "BUDGET_EXCEEDED", "AI_KEY_MISSING", "AI_KEY_INVALID", "AI_KEY_REVOKED", "AI_KEY_EXPIRED", "AI_INVALID_REQUEST"];
 
         codes.Select(code => ChatEventMapper.ErrorText(code, "en")).Distinct().Should().HaveCount(codes.Length);
     }

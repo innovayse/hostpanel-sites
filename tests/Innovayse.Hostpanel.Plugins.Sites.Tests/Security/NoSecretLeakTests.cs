@@ -18,7 +18,7 @@ public sealed class NoSecretLeakTests
     /// <summary>What must never reach a client: keys, private keys, the owner, the site id, upstream accounts, names and paths.</summary>
     private static readonly string[] Secrets =
     [
-        PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix, FulfilmentTestData.Owner,
+        PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, PluginSettingsTests.CreditsAiKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix, FulfilmentTestData.Owner,
         Calls.SiteId.ToString(), "u10", "sites-api", "ai-api", "/srv/secret",
     ];
 
@@ -33,8 +33,9 @@ public sealed class NoSecretLeakTests
     {
         var world = new Calls();
         world.Settings["integration:innovayse-sites:upstreamTimeoutSeconds"] = "1";
+        world.Settings["integration:innovayse-sites:creditsAiKey"] = PluginSettingsTests.CreditsAiKey;
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
-        var echo = $"{{\"type\":\"BOOM\",\"detail\":\"{PluginSettingsTests.SitesKey} {PluginSettingsTests.AiKey} /srv/secret u10\"}}";
+        var echo = $"{{\"type\":\"BOOM\",\"detail\":\"{PluginSettingsTests.SitesKey} {PluginSettingsTests.AiKey} {PluginSettingsTests.CreditsAiKey} /srv/secret u10\"}}";
         Func<SeenRequest, CancellationToken, Task<HttpResponseMessage>> answer = failure switch
         {
             "401" => (_, _) => Task.FromResult(FakeHttp.Json(HttpStatusCode.Unauthorized, echo)),
@@ -98,7 +99,7 @@ public sealed class NoSecretLeakTests
     }
 
     /// <summary>What the plugin's own server-side records may hold (the site id) but never a key.</summary>
-    private static readonly string[] Keys = [PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix];
+    private static readonly string[] Keys = [PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, PluginSettingsTests.CreditsAiKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix];
 
     /// <summary>Asserts a text holds none of the secrets.</summary>
     /// <param name="text">What was shown, stored or logged.</param>

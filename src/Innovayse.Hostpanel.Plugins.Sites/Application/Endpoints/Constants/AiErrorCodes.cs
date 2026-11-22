@@ -6,6 +6,18 @@ internal static class AiErrorCodes
     /// <summary>The owner is out of credits.</summary>
     public const string BudgetExceeded = UpstreamCodes.BudgetExceeded;
 
+    /// <summary>The AI key the plugin sent is missing: the service has no key for the call.</summary>
+    public const string AiKeyMissing = "AI_KEY_MISSING";
+
+    /// <summary>The AI key the plugin sent is not a key the AI service issued.</summary>
+    public const string AiKeyInvalid = "AI_KEY_INVALID";
+
+    /// <summary>The AI key the plugin sent was revoked by its owner.</summary>
+    public const string AiKeyRevoked = "AI_KEY_REVOKED";
+
+    /// <summary>The AI key the plugin sent has expired.</summary>
+    public const string AiKeyExpired = "AI_KEY_EXPIRED";
+
     /// <summary>The owner's sites are paused.</summary>
     public const string SitesOwnerPaused = "SITES_OWNER_PAUSED";
 

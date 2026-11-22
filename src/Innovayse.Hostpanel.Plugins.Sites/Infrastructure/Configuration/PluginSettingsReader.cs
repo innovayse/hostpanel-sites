@@ -35,9 +35,15 @@ internal static class PluginSettingsReader
             return Invalid("aiApiBaseUrl");
         }
 
-        if (Value("aiServiceKey") is not { Length: > 0 } aiKey)
+        if (Value("aiServiceKey") is not { Length: > 0 } aiServiceKey)
         {
             return Invalid("aiServiceKey");
+        }
+
+        var creditsAiKey = Value("creditsAiKey") is { Length: > 0 } pasted ? pasted : null;
+        if (creditsAiKey is not null && !IsHeaderSafeKey(creditsAiKey))
+        {
+            return Invalid("creditsAiKey");
         }
 
         var prefix = Value("ownerPrefix");
@@ -95,7 +101,7 @@ internal static class PluginSettingsReader
         return new SettingsRead(
             new PluginSettings(
                 new UpstreamEndpoint(sitesUrl, sitesKey, limit),
-                new UpstreamEndpoint(aiUrl, aiKey, limit),
+                new UpstreamEndpoint(aiUrl, aiServiceKey, limit, creditsAiKey),
                 prefix!,
                 prod,
                 credits,
@@ -106,6 +112,16 @@ internal static class PluginSettingsReader
                 previewPort),
             null);
     }
+
+    /// <summary>
+    /// Whether a pasted AI key can travel in a request header: visible ASCII only (no space, control character or
+    /// non-ASCII letter, which a header cannot carry) and at most <see cref="PluginSettings.MaxAiKeyLength"/> characters.
+    /// The key's own format belongs to the AI service, which refuses a wrong one; it is not judged here.
+    /// </summary>
+    /// <param name="key">The trimmed, non-empty key.</param>
+    /// <returns>True when the key is acceptable.</returns>
+    private static bool IsHeaderSafeKey(string key) =>
+        key.Length <= PluginSettings.MaxAiKeyLength && key.All(c => c is >= '!' and <= '~');
 
     /// <summary>
     /// A service address: https anywhere, or plain http to a container name or a <c>.local</c>/<c>localhost</c> host,
