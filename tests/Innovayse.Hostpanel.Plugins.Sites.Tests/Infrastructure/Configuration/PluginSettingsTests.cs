@@ -61,7 +61,7 @@ public sealed class PluginSettingsTests
 
     /// <summary>The AI key is optional: without it the endpoint carries none, and a pasted one reaches only the AI service endpoint, trimmed.</summary>
     [Fact]
-    public void The_ai_key_is_optional_and_reaches_both_endpoints()
+    public void The_ai_key_is_optional_and_reaches_only_the_ai_endpoint()
     {
         PluginSettingsReader.Read(Config(Valid())).Settings!.SitesApi.AiKey.Should().BeNull();
 

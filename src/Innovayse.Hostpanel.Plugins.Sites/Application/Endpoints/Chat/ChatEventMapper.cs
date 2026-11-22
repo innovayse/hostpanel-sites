@@ -146,8 +146,9 @@ internal static class ChatEventMapper
 
     /// <summary>
     /// Whether a code means our own setup is wrong (a provider credential or model id, a tier with no route, a plugin
-    /// key the AI refuses, an AI key that is missing, revoked or expired): the client cannot fix it by retrying, so the
-    /// route logs it as an error; the reader sees that we know (or, for an AI key, what the administrator must do).
+    /// key the AI refuses, an AI key that is missing, invalid, revoked or expired): the client cannot fix it by retrying,
+    /// so <c>ChatRoutes</c> logs a refused turn start with one of these codes as an error, and any other code as information.
+    /// The reader sees the generic administrator sentence, except for the four AI key codes, which have their own sentences.
     /// </summary>
     /// <param name="code">The code, or null.</param>
     /// <returns>True for a configuration problem.</returns>
