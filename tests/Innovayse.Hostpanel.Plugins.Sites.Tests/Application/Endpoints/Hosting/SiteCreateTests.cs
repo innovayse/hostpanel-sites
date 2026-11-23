@@ -21,10 +21,10 @@ public sealed class SiteCreateTests
     private static readonly object Body = new { name = "Bakery", slug = "bakery" };
 
     /// <summary>The label of the live site's database, as the host is asked for it.</summary>
-    private const string LiveLabel = "AI site live";
+    private const string LiveLabel = HostingLayout.LiveDatabaseLabel;
 
     /// <summary>The label of the preview's database, as the host is asked for it.</summary>
-    private const string PreviewLabel = "AI site preview";
+    private const string PreviewLabel = HostingLayout.PreviewDatabaseLabel;
 
     /// <summary>A client world whose hosting offers everything and whose upstream answers every create step.</summary>
     /// <returns>The prepared world.</returns>

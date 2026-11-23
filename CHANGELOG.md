@@ -4,6 +4,12 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.2] - 2026-11-23
+
+### Fixed
+
+- Creating a site no longer fails with `InvalidRequest` when the host checks database labels. The two databases are now labelled `live` and `preview`, which the host's rule (a lowercase letter, then up to 14 lowercase letters or digits) accepts.
+
 ## [2.3.1] - 2026-11-23
 
 ### Fixed

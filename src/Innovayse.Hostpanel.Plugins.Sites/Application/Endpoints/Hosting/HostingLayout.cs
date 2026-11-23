@@ -9,11 +9,14 @@ internal static class HostingLayout
     /// <summary>The document root of the private preview, relative to the account's home.</summary>
     public const string PreviewRoot = "sites/preview/current/public";
 
+    /// <summary>The rule the host applies to a database label: a lowercase letter, then at most 14 lowercase letters or digits.</summary>
+    public const string DatabaseLabelPattern = "^[a-z][a-z0-9]{0,14}$";
+
     /// <summary>The label the host shows next to the live site's database.</summary>
-    public const string LiveDatabaseLabel = "AI site live";
+    public const string LiveDatabaseLabel = "live";
 
     /// <summary>The label the host shows next to the preview's database.</summary>
-    public const string PreviewDatabaseLabel = "AI site preview";
+    public const string PreviewDatabaseLabel = "preview";
 
     /// <summary>The label the host shows next to the deploy key.</summary>
     public const string KeyLabel = "AI site deploy";
