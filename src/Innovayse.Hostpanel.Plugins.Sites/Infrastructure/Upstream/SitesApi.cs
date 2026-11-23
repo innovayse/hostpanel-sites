@@ -173,9 +173,10 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The deployment, or null before the first.</returns>
     /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="environment"/> is not a defined environment.</exception>
     public async Task<DeploymentInfo?> LatestDeploymentAsync(Guid siteId, SiteEnvironment environment, CancellationToken ct)
     {
-        var path = $"{SitePath(siteId)}/deployments?environment={environment}&pageNumber=1&pageSize=1";
+        var path = $"{SitePath(siteId)}/deployments?environment={environment.ToPathSegment()}&pageNumber=1&pageSize=1";
         return (await SendForAsync<Page<DeploymentInfo>>(HttpMethod.Get, path, null, ct)).Items.FirstOrDefault();
     }
 
