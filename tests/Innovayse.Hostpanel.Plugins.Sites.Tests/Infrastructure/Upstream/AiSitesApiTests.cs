@@ -25,7 +25,7 @@ public sealed class AiSitesApiTests
     private static (AiSitesApi Api, FakeHttp Http) Create(TimeSpan? timeout = null, TimeProvider? time = null)
     {
         var http = new FakeHttp();
-        return (new AiSitesApi(http, new UpstreamEndpoint(new Uri("http://ai-api:8080"), Key, timeout ?? TimeSpan.FromSeconds(20)), time ?? TimeProvider.System), http);
+        return (new AiSitesApi(http, new UpstreamEndpoint(new Uri("https://ai.example.test"), Key, timeout ?? TimeSpan.FromSeconds(20)), time ?? TimeProvider.System), http);
     }
 
     /// <summary>The key check looks up a purchase of a reserved owner, which answers 404, and reads no balance.</summary>

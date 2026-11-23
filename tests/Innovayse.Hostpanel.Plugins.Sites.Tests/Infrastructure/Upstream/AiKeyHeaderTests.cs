@@ -38,7 +38,7 @@ public sealed class AiKeyHeaderTests
     /// <param name="aiKey">The AI key, or null for none.</param>
     /// <returns>The client.</returns>
     private static AiSitesApi Create(FakeHttp http, string? aiKey) =>
-        new(http, new UpstreamEndpoint(new Uri("http://ai-api:8080"), ServiceKey, TimeSpan.FromSeconds(20), aiKey), TimeProvider.System);
+        new(http, new UpstreamEndpoint(new Uri("https://ai.example.test"), ServiceKey, TimeSpan.FromSeconds(20), aiKey), TimeProvider.System);
 
     /// <summary>A chat stream that ends at once.</summary>
     /// <returns>The response.</returns>
@@ -112,7 +112,7 @@ public sealed class AiKeyHeaderTests
     [Fact]
     public void The_endpoint_never_prints_either_key()
     {
-        var endpoint = new UpstreamEndpoint(new Uri("http://ai-api:8080"), ServiceKey, TimeSpan.FromSeconds(20), PluginSettingsTests.CreditsAiKey);
+        var endpoint = new UpstreamEndpoint(new Uri("https://ai.example.test"), ServiceKey, TimeSpan.FromSeconds(20), PluginSettingsTests.CreditsAiKey);
 
         endpoint.ToString().Should().NotContain(PluginSettingsTests.CreditsAiKey).And.NotContain(ServiceKey);
     }

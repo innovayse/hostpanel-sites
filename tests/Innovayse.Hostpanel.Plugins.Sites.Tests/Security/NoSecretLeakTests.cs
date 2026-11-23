@@ -20,7 +20,7 @@ public sealed class NoSecretLeakTests
     private static readonly string[] Secrets =
     [
         PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, PluginSettingsTests.CreditsAiKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix, FulfilmentTestData.Owner,
-        Calls.SiteId.ToString(), "u10", "sites-api", "ai-api", "/srv/secret",
+        Calls.SiteId.ToString(), "u10", "sites.example.test", "ai.example.test", "/srv/secret",
     ];
 
     /// <summary>The upstream failures each test is run against.</summary>
@@ -43,7 +43,7 @@ public sealed class NoSecretLeakTests
             "500-echo" => (_, _) => Task.FromResult(FakeHttp.Json(HttpStatusCode.InternalServerError, echo)),
             "timeout" => SlowAsync,
             "refused" => (_, _) => throw new HttpRequestException(
-                HttpRequestError.ConnectionError, "Connection refused (ai-api:5101) /srv/secret u10", new SocketException((int)SocketError.ConnectionRefused)),
+                HttpRequestError.ConnectionError, "Connection refused (ai.example.test:5101) /srv/secret u10", new SocketException((int)SocketError.ConnectionRefused)),
             "malformed" => (_, _) => Task.FromResult(FakeHttp.Json(HttpStatusCode.OK, "{not json " + PluginSettingsTests.SitesKey)),
             _ => (request, _) => Task.FromResult(request.Url.AbsolutePath.EndsWith("/chat", StringComparison.Ordinal)
                 ? Sse($"event: error\ndata: {{\"code\":\"X\",\"message\":\"{PluginSettingsTests.AiKey} /srv/secret\"}}\n\nevent: done\ndata: {{}}\n\n")

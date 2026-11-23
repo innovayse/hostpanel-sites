@@ -127,6 +127,9 @@ to another website of the account (409).
 
 ## Products to create in hostpanel
 
+The product names and SKUs below are examples. Any hosting product and any SKU works: the admin binds them to the plugin
+through the `prodProductIds`, `creditsProductIds` and `creditsSku` settings.
+
 - **AI Hosting**: shared hosting (live), SKU `isites.prod`.
 - **AI credits monthly**: Digital, SKU `isites.credits`, metadata `{"credits": 1000}`, a grace period. Credits do not roll
   over: each renewal's grant expires what the previous month left. Top-ups are not sold in this version.
