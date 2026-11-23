@@ -23,9 +23,9 @@ public sealed class PluginSettingsTests
     /// <returns>Configuration keys and values; a fresh copy each call.</returns>
     public static Dictionary<string, string?> Valid() => new()
     {
-        ["integration:innovayse-sites:sitesApiBaseUrl"] = "http://sites-api:8080",
+        ["integration:innovayse-sites:sitesApiBaseUrl"] = "https://sites.example.test",
         ["integration:innovayse-sites:sitesApiKey"] = SitesKey,
-        ["integration:innovayse-sites:aiApiBaseUrl"] = "http://ai-api:8080/",
+        ["integration:innovayse-sites:aiApiBaseUrl"] = "https://ai.example.test/",
         ["integration:innovayse-sites:aiServiceKey"] = AiKey,
         ["integration:innovayse-sites:ownerPrefix"] = "hp1",
         ["integration:innovayse-sites:prodProductIds"] = "4, 7",
@@ -47,7 +47,7 @@ public sealed class PluginSettingsTests
     {
         var settings = PluginSettingsReader.Read(Config(Valid())).Settings!;
 
-        settings.SitesApi.BaseUrl.Should().Be(new Uri("http://sites-api:8080"));
+        settings.SitesApi.BaseUrl.Should().Be(new Uri("https://sites.example.test"));
         settings.SitesApi.Key.Should().Be(SitesKey);
         settings.AiApi.Key.Should().Be(AiKey);
         settings.SitesApi.Timeout.Should().Be(TimeSpan.FromSeconds(15));
@@ -153,7 +153,7 @@ public sealed class PluginSettingsTests
     /// <param name="value">The bad value, or null for unset.</param>
     [Theory]
     [InlineData("sitesApiBaseUrl", "not a url")]
-    [InlineData("sitesApiBaseUrl", "ftp://sites-api")]
+    [InlineData("sitesApiBaseUrl", "ftp://sites.example.test")]
     [InlineData("sitesApiBaseUrl", "http://sites.example.com")]
     [InlineData("aiApiBaseUrl", "")]
     [InlineData("sitesApiKey", " ")]
@@ -219,7 +219,7 @@ public sealed class PluginSettingsTests
     [Fact]
     public void Https_anywhere_and_plain_http_to_container_names_and_local_hosts_are_accepted()
     {
-        foreach (var url in new[] { "https://sites.example.com", "http://sites-api:8080", "http://sites.local", "http://localhost:5000" })
+        foreach (var url in new[] { "https://sites.example.com", "http://sites:8080", "http://sites.local", "http://localhost:5000" })
         {
             var values = Valid();
             values["integration:innovayse-sites:sitesApiBaseUrl"] = url;

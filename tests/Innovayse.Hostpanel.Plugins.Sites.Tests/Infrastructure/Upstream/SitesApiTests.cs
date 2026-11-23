@@ -27,7 +27,7 @@ public sealed class SitesApiTests
     /// <summary>The site service client over a fake upstream.</summary>
     /// <param name="baseUrl">The configured base URL, with or without a trailing slash.</param>
     /// <returns>The client and the upstream it calls.</returns>
-    private static (SitesApi Api, FakeHttp Http) Create(string baseUrl = "http://sites-api:8080/")
+    private static (SitesApi Api, FakeHttp Http) Create(string baseUrl = "https://sites.example.test/")
     {
         var http = new FakeHttp();
         return (new SitesApi(http, new UpstreamEndpoint(new Uri(baseUrl), Key, TimeSpan.FromSeconds(20))), http);
@@ -43,7 +43,7 @@ public sealed class SitesApiTests
         await api.WhoAmIAsync(CancellationToken.None);
 
         var request = http.Requests.Single();
-        request.Url.ToString().Should().Be("http://sites-api:8080/api/v1/access/whoami");
+        request.Url.ToString().Should().Be("https://sites.example.test/api/v1/access/whoami");
         request.Headers["X-Api-Key"].Should().Be(Key);
         request.Headers.Should().NotContainKey("X-Service-Key");
         http.ClientNames.Should().Equal(SitesApi.ClientName);
@@ -53,7 +53,7 @@ public sealed class SitesApiTests
     [Fact]
     public async Task Create_posts_camel_case_with_the_owner_normalised()
     {
-        var (api, http) = Create("http://sites-api:8080");
+        var (api, http) = Create("https://sites.example.test");
         http.On(HttpMethod.Post, "/api/v1/sites", HttpStatusCode.Created, SiteJson);
 
         var site = await api.CreateSiteAsync("bakery", "Bakery", " HP1:ABC ", CancellationToken.None);
@@ -115,7 +115,7 @@ public sealed class SitesApiTests
         var thrown = (await act.Should().ThrowAsync<UpstreamException>()).Which;
         thrown.Code.Should().Be("SITE_SLUG_CONFLICT");
         thrown.Status.Should().Be(409);
-        thrown.Message.Should().NotContain(Key).And.NotContain("/home").And.NotContain("sites-api").And.NotContain("echo");
+        thrown.Message.Should().NotContain(Key).And.NotContain("/home").And.NotContain("sites.example.test").And.NotContain("echo");
     }
 
     /// <summary>A refusal without a JSON body has a code from the status.</summary>
@@ -144,7 +144,7 @@ public sealed class SitesApiTests
             await Task.Delay(TimeSpan.FromSeconds(30), ct);
             return FakeHttp.Json(HttpStatusCode.OK, "{}");
         });
-        var api = new SitesApi(http, new UpstreamEndpoint(new Uri("http://sites-api/"), Key, TimeSpan.FromMilliseconds(100)));
+        var api = new SitesApi(http, new UpstreamEndpoint(new Uri("https://sites.example.test/"), Key, TimeSpan.FromMilliseconds(100)));
 
         var thrown = (await ((Func<Task>)(() => api.WhoAmIAsync(CancellationToken.None))).Should().ThrowAsync<UpstreamException>()).Which;
 

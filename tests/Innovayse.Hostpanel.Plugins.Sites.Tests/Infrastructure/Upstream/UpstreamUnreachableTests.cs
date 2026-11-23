@@ -17,7 +17,7 @@ public sealed class UpstreamUnreachableTests
     private const string ServiceKey = "sk-SERVICE-SECRET";
 
     /// <summary>A message of the failure that must never reach the origin.</summary>
-    private const string FailureMessage = "Connection refused (ai-api:8080) with-a-secret-in-it";
+    private const string FailureMessage = "Connection refused (ai.example.test:8443) with-a-secret-in-it";
 
     /// <summary>The site the turn works on.</summary>
     private static readonly Guid SiteId = Guid.Parse("0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d");
@@ -26,7 +26,7 @@ public sealed class UpstreamUnreachableTests
     /// <param name="http">The fake upstream.</param>
     /// <returns>The client.</returns>
     private static AiSitesApi Create(FakeHttp http) =>
-        new(http, new UpstreamEndpoint(new Uri("http://ai-api:8080"), ServiceKey, TimeSpan.FromSeconds(20)), TimeProvider.System);
+        new(http, new UpstreamEndpoint(new Uri("https://ai.example.test"), ServiceKey, TimeSpan.FromSeconds(20)), TimeProvider.System);
 
     /// <summary>An upstream that refuses the connection, as one that is restarting does.</summary>
     /// <param name="method">The method to refuse.</param>
@@ -73,7 +73,7 @@ public sealed class UpstreamUnreachableTests
         var failure = (await FluentActions.Awaiting(() => api.GetCreditsAsync("hp1:abc", CancellationToken.None))
             .Should().ThrowAsync<UpstreamException>()).Which;
 
-        failure.Origin.Should().NotContain("ai-api").And.NotContain("8080").And.NotContain(ServiceKey).And.NotContain("internal").And.NotContain("secret");
+        failure.Origin.Should().NotContain("ai.example.test").And.NotContain("8443").And.NotContain(ServiceKey).And.NotContain("internal").And.NotContain("secret");
         failure.Message.Should().NotContain(ServiceKey).And.NotContain("secret");
     }
 
