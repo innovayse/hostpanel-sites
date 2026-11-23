@@ -1,7 +1,12 @@
 using System.Net;
 using System.Text.Json;
+using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Store;
+using Innovayse.Hostpanel.Plugins.Sites.Application;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Hosting;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
+using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints.Hosting;
 
@@ -526,5 +531,157 @@ public sealed class SiteCreateTests
         world.Host.Services[0] = world.Host.Services[0] with { Status = PluginServiceStatus.Suspended };
 
         Calls.Problem(await world.ClientAsync(HostRoutes.SiteCreate, Body), HttpStatusCode.Conflict).Should().Contain("suspended");
+    }
+
+    /// <summary>The plugin, built as the host builds it but with a clock the test moves.</summary>
+    /// <param name="world">The world.</param>
+    /// <param name="time">The clock.</param>
+    /// <returns>The plugin.</returns>
+    private static SitesPlugin Plugin(Calls world, ManualTimeProvider time) =>
+        new(PluginSettingsTests.Config(world.Settings), world.Http, world.Logs.For<SitesPlugin>(), time);
+
+    /// <summary>Makes the binding of the site's account spend the whole step budget of the creation.</summary>
+    /// <param name="world">The world.</param>
+    /// <param name="time">The clock the creation reads.</param>
+    private static void SpendBudgetWhenTargeting(Calls world, ManualTimeProvider time) =>
+        world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/prod", (_, _) =>
+        {
+            time.Advance(SiteCreation.StepBudget);
+            return Task.FromResult(FakeHttp.Json(HttpStatusCode.OK, world.SiteJson()));
+        });
+
+    /// <summary>A create call whose store spends the whole step budget on its first write, as a slow step would.</summary>
+    /// <param name="world">The world.</param>
+    /// <param name="time">The clock the creation reads.</param>
+    /// <param name="body">The body, or null.</param>
+    /// <returns>The call.</returns>
+    private static PluginCall SlowCall(Calls world, ManualTimeProvider time, object? body)
+    {
+        var call = world.Call(HostRoutes.SiteCreate, body, "10");
+        return new PluginCall
+        {
+            Area = call.Area,
+            Method = call.Method,
+            Route = call.Route,
+            Language = call.Language,
+            Caller = call.Caller,
+            Host = call.Host,
+            Store = new SlowStore(world.Store, time),
+            RouteValues = call.RouteValues,
+            Query = call.Query,
+            Body = call.Body,
+            ContentType = call.ContentType,
+        };
+    }
+
+    /// <summary>
+    /// A call that spends its budget while the key is issued and bound ends at that step: the site reads as being set up,
+    /// the websites are not touched, and the next call, which needs no body, finishes with exactly one live key.
+    /// </summary>
+    [Fact]
+    public async Task A_call_that_spends_its_budget_binding_the_account_stops_and_the_next_one_finishes()
+    {
+        var world = World();
+        var time = new ManualTimeProvider();
+        SpendBudgetWhenTargeting(world, time);
+        var plugin = Plugin(world, time);
+
+        var reply = Calls.Json(await plugin.HandleAsync(world.Call(HostRoutes.SiteCreate, Body, "10"), CancellationToken.None));
+
+        reply.GetProperty("hasSite").GetBoolean().Should().BeFalse();
+        reply.GetProperty("setupPending").GetBoolean().Should().BeTrue();
+        State(world).Should().Be("Targeted");
+        world.Host.Calls.Should().Equal("capabilities:10", "issue:10");
+        world.Host.LiveKeys.Should().HaveCount(1);
+
+        var finished = Calls.Json(await plugin.HandleAsync(world.Call(HostRoutes.SiteCreate, null, "10"), CancellationToken.None));
+
+        finished.GetProperty("hasSite").GetBoolean().Should().BeTrue();
+        State(world).Should().Be("Ready");
+        world.Host.Calls.Count(call => call.StartsWith("issue", StringComparison.Ordinal)).Should().Be(1);
+        world.Host.LiveKeys.Should().HaveCount(1);
+    }
+
+    /// <summary>
+    /// A stale key is revoked and cleared from the record in one call, and when the budget is spent by then the new key is
+    /// not issued in that call: the host sees the revoke only, the site reads as being set up so Finish setup shows, and the
+    /// next call, which needs no body, issues exactly one key.
+    /// </summary>
+    [Fact]
+    public async Task A_stale_key_is_revoked_and_cleared_and_the_new_key_is_issued_by_the_next_call()
+    {
+        var world = World();
+        var time = new ManualTimeProvider();
+        var stale = Guid.NewGuid();
+        world.Host.LiveKeys[stale] = Calls.Prod;
+        world.Store.Values["site:10"] = $$"""{"siteId":"{{Calls.SiteId}}","stageServiceId":null,"stageKeyId":null,"prodKeyId":"{{stale}}","state":"Creating","createdAt":"1970-01-01T00:00:00+00:00"}""";
+        var plugin = Plugin(world, time);
+
+        var reply = Calls.Json(await plugin.HandleAsync(SlowCall(world, time, null), CancellationToken.None));
+
+        reply.GetProperty("hasSite").GetBoolean().Should().BeFalse();
+        reply.GetProperty("setupPending").GetBoolean().Should().BeTrue();
+        world.Host.Calls.Should().Equal("capabilities:10", "revoke:10");
+        world.Host.LiveKeys.Should().BeEmpty();
+        world.Store.Json("site:10").GetProperty("prodKeyId").ValueKind.Should().Be(JsonValueKind.Null);
+        State(world).Should().Be("Creating");
+
+        var finished = Calls.Json(await plugin.HandleAsync(world.Call(HostRoutes.SiteCreate, null, "10"), CancellationToken.None));
+
+        finished.GetProperty("hasSite").GetBoolean().Should().BeTrue();
+        world.Host.Calls.Count(call => call.StartsWith("issue", StringComparison.Ordinal)).Should().Be(1);
+        world.Host.LiveKeys.Should().HaveCount(1);
+    }
+
+    /// <summary>
+    /// A binding that fails again in the call after a resumed one still leaves no live key: the orphan of the first failure
+    /// is revoked by the resumed call, and the key the failing call issued is revoked in turn.
+    /// </summary>
+    [Fact]
+    public async Task A_failure_after_a_resumed_call_still_leaves_no_live_key()
+    {
+        var world = World();
+        var time = new ManualTimeProvider();
+        var plugin = Plugin(world, time);
+        world.Http.On(HttpMethod.Put, $"/api/v1/sites/{Calls.SiteId}/targets/prod", HttpStatusCode.InternalServerError);
+        world.Host.RevokeFailure = PluginHostAccessFailure.ServerUnavailable;
+        Calls.Problem(await plugin.HandleAsync(world.Call(HostRoutes.SiteCreate, Body, "10"), CancellationToken.None), HttpStatusCode.BadGateway);
+        world.Host.LiveKeys.Should().HaveCount(1);
+        world.Host.RevokeFailure = null;
+
+        (await plugin.HandleAsync(SlowCall(world, time, Body), CancellationToken.None)).Kind.Should().NotBe(PluginReplyKind.Problem);
+        world.Host.LiveKeys.Should().BeEmpty();
+
+        Calls.Problem(await plugin.HandleAsync(world.Call(HostRoutes.SiteCreate, Body, "10"), CancellationToken.None), HttpStatusCode.BadGateway);
+
+        world.Host.LiveKeys.Should().BeEmpty();
+        State(world).Should().Be("Creating");
+    }
+
+    /// <summary>A plugin store that spends the whole step budget of the creation on its first write.</summary>
+    /// <param name="inner">The store that keeps the values.</param>
+    /// <param name="time">The clock the creation reads.</param>
+    private sealed class SlowStore(FakeStore inner, ManualTimeProvider time) : IPluginStore
+    {
+        /// <summary>Whether the budget was spent already.</summary>
+        private bool _spent;
+
+        /// <inheritdoc />
+        public Task<string?> GetAsync(string key, CancellationToken ct) => inner.GetAsync(key, ct);
+
+        /// <inheritdoc />
+        public Task SetAsync(string key, string value, CancellationToken ct)
+        {
+            if (!_spent)
+            {
+                _spent = true;
+                time.Advance(SiteCreation.StepBudget);
+            }
+
+            return inner.SetAsync(key, value, ct);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> RemoveAsync(string key, CancellationToken ct) => inner.RemoveAsync(key, ct);
     }
 }

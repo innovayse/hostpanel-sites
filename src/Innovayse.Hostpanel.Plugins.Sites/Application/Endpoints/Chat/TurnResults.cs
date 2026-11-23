@@ -62,7 +62,7 @@ internal sealed class TurnResults
         }
         catch (UpstreamException ex)
         {
-            _logger.LogWarning("The result of a turn on site {SiteId} could not be read: {Code} {Status}", before.Id, ex.Code, ex.Status);
+            _logger.LogWarning("The result of a turn on site {SiteId} could not be read: {Code} {Status} from {Origin}", before.Id, ex.Code, ex.Status, ex.Origin);
             return Unknown(language);
         }
     }

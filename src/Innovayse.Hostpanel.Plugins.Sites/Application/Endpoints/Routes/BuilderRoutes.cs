@@ -215,7 +215,7 @@ internal sealed class BuilderRoutes
         }
         catch (UpstreamException ex)
         {
-            _logger.LogWarning("The credits of service {ServiceId} could not be read: {Code} {Status}", route.ServiceId, ex.Code, ex.Status);
+            _logger.LogWarning("The credits of service {ServiceId} could not be read: {Code} {Status} from {Origin}", route.ServiceId, ex.Code, ex.Status, ex.Origin);
             return null;
         }
     }

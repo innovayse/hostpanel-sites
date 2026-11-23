@@ -30,6 +30,12 @@ internal sealed partial class SiteCreation
     /// <summary>How long undoing a step after a failure may take; the caller's own token may already be cancelled.</summary>
     public static readonly TimeSpan UndoTimeout = TimeSpan.FromSeconds(15);
 
+    /// <summary>
+    /// How long one call may spend on creation steps before it hands the rest to the next call. The host cuts a plugin route
+    /// at 30 seconds, and a cut call can leave a step half done, so the call stops at a step boundary well before that.
+    /// </summary>
+    public static readonly TimeSpan StepBudget = TimeSpan.FromSeconds(10);
+
     /// <summary>The site service.</summary>
     private readonly ISitesApi _sites;
 
@@ -57,13 +63,14 @@ internal sealed partial class SiteCreation
 
     /// <summary>
     /// Creates the site, or finishes a creation an earlier call left unfinished. The first call carries the site's name and
-    /// address name; once the site is bound to the account the later calls need no body.
+    /// address name; once the site exists the later calls need no body.
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The site, as <see cref="SiteRoutes.GetAsync"/> shows it, or a problem.</returns>
     public async Task<PluginReply> CreateAsync(RouteContext route, CancellationToken ct)
     {
+        var started = _time.GetUtcNow();
         var record = await route.Links.SiteAsync(route.ServiceId, ct);
         if (record is { State: SiteState.Ready })
         {
@@ -95,25 +102,37 @@ internal sealed partial class SiteCreation
             }
             else
             {
-                var (targeted, problem) = await TargetAsync(route, record, domain, ct);
+                var (targeted, problem) = await TargetAsync(route, record, domain, started, ct);
                 if (targeted is null)
                 {
                     return problem!;
                 }
 
                 current = targeted;
+                if (OutOfTime(started))
+                {
+                    return await _siteRoutes.GetAsync(route, ct);
+                }
             }
 
             if (current.State == SiteState.Targeted)
             {
                 await EnsureWebsitesAsync(route, plan, domain, ct);
                 current = await AdvanceAsync(route, current, SiteState.WebsitesReady, ct);
+                if (OutOfTime(started))
+                {
+                    return await _siteRoutes.GetAsync(route, ct);
+                }
             }
 
             if (current.State == SiteState.WebsitesReady)
             {
                 await PrepareEnvironmentAsync(route, plan, current.SiteId, SiteEnvironment.Prod, HostingLayout.LiveDatabaseLabel, ct);
                 current = await AdvanceAsync(route, current, SiteState.LivePrepared, ct);
+                if (OutOfTime(started))
+                {
+                    return await _siteRoutes.GetAsync(route, ct);
+                }
             }
 
             if (current.State == SiteState.LivePrepared)
@@ -127,7 +146,7 @@ internal sealed partial class SiteCreation
         }
         catch (UpstreamException ex)
         {
-            _logger.LogWarning("Creating the site of service {ServiceId} stopped upstream: {Code} {Status}", route.ServiceId, ex.Code, ex.Status);
+            _logger.LogWarning("Creating the site of service {ServiceId} stopped upstream: {Code} {Status} from {Origin}", route.ServiceId, ex.Code, ex.Status, ex.Origin);
             return ex.Code switch
             {
                 UpstreamCodes.SiteSlugExists => route.Problem(HttpStatusCode.Conflict, TextKeys.CreateSlugTaken),
@@ -143,16 +162,55 @@ internal sealed partial class SiteCreation
     }
 
     /// <summary>
-    /// The first part: checks the name and slug, creates the site unless the record already names one, and binds it to the
-    /// hosting account with a deploy key and the preview domain. Used for a new creation and for one that never got past it.
+    /// Whether this call has used its <see cref="StepBudget"/>. A call that has ends with the site as it reads while being set
+    /// up, so the builder offers Finish setup, which resumes from the step the record names. The budget is checked only between
+    /// steps, so one slow step can still carry a call past it.
+    /// </summary>
+    /// <param name="started">When the call began.</param>
+    /// <returns>True when no further step may begin in this call.</returns>
+    private bool OutOfTime(DateTimeOffset started) => _time.GetUtcNow() - started >= StepBudget;
+
+    /// <summary>
+    /// The first part: creates the site unless the record already names one, and binds it to the hosting account with a deploy
+    /// key and the preview domain. Used for a new creation and for one that never got past it. A record that names a site
+    /// needs no body, because the name and the address name were used when the site was made.
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="record">The record of an earlier attempt, or null.</param>
     /// <param name="domain">The service's domain.</param>
+    /// <param name="started">When the call began.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The record, bound and saved as <c>Targeted</c>; or the problem that ends the call.</returns>
+    /// <returns>
+    /// The record, bound and saved as <c>Targeted</c> (or still <c>Creating</c> when the budget ran out after a stale key was
+    /// revoked); or the problem that ends the call.
+    /// </returns>
     private async Task<(SiteRecord? Record, PluginReply? Problem)> TargetAsync(
-        RouteContext route, SiteRecord? record, string domain, CancellationToken ct)
+        RouteContext route, SiteRecord? record, string domain, DateTimeOffset started, CancellationToken ct)
+    {
+        var current = record ?? new SiteRecord(Guid.Empty, null, SiteState.Creating, _time.GetUtcNow());
+        if (current.SiteId == Guid.Empty)
+        {
+            var (made, problem) = await MakeSiteAsync(route, current, ct);
+            if (made is null)
+            {
+                return (null, problem);
+            }
+
+            current = made;
+        }
+
+        return (await BindAsync(route, current, domain, started, ct), null);
+    }
+
+    /// <summary>
+    /// Checks the name and slug of the body, records the creation as begun, and makes the site (or takes the client's site of
+    /// that slug that an earlier attempt made) and records its id.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="record">The record, which names no site yet.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The record with the site's id, saved; or the problem that ends the call.</returns>
+    private async Task<(SiteRecord? Record, PluginReply? Problem)> MakeSiteAsync(RouteContext route, SiteRecord record, CancellationToken ct)
     {
         if (route.Body() is not { } body)
         {
@@ -171,18 +229,12 @@ internal sealed partial class SiteCreation
             return (null, route.Problem(HttpStatusCode.BadRequest, TextKeys.CreateBadSlug));
         }
 
-        var current = record ?? new SiteRecord(Guid.Empty, null, SiteState.Creating, _time.GetUtcNow());
+        await route.Links.SaveSiteAsync(route.ServiceId, record, ct);
+        var existing = (await _sites.ListSitesAsync(route.Owner, ct)).FirstOrDefault(site => site.Slug == slug);
+        var site = existing ?? await _sites.CreateSiteAsync(slug, name, route.Owner, ct);
+        var current = record with { SiteId = site.Id };
         await route.Links.SaveSiteAsync(route.ServiceId, current, ct);
-
-        if (current.SiteId == Guid.Empty)
-        {
-            var existing = (await _sites.ListSitesAsync(route.Owner, ct)).FirstOrDefault(site => site.Slug == slug);
-            var site = existing ?? await _sites.CreateSiteAsync(slug, name, route.Owner, ct);
-            current = current with { SiteId = site.Id };
-            await route.Links.SaveSiteAsync(route.ServiceId, current, ct);
-        }
-
-        return (await BindAsync(route, current, domain, ct), null);
+        return (current, null);
     }
 
     /// <summary>
@@ -194,9 +246,10 @@ internal sealed partial class SiteCreation
     /// <param name="route">The route context.</param>
     /// <param name="record">The record, with the site.</param>
     /// <param name="domain">The service's domain.</param>
+    /// <param name="started">When the call began.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The record, saved as <c>Targeted</c>.</returns>
-    private async Task<SiteRecord> BindAsync(RouteContext route, SiteRecord record, string domain, CancellationToken ct)
+    /// <returns>The record, saved as <c>Targeted</c>; or, when the budget ran out after the stale key was revoked, as it stood.</returns>
+    private async Task<SiteRecord> BindAsync(RouteContext route, SiteRecord record, string domain, DateTimeOffset started, CancellationToken ct)
     {
         var host = route.Call.Host;
         if (record.ProdKeyId is { } stale)
@@ -208,6 +261,14 @@ internal sealed partial class SiteCreation
             catch (PluginHostAccessException ex) when (ex.Failure == PluginHostAccessFailure.NotFound)
             {
                 // Already revoked when the earlier attempt failed.
+            }
+
+            // The revoke and the issue never share one call, so a cut call cannot leave a revoked key recorded or a new key unrecorded.
+            record = record with { ProdKeyId = null };
+            await route.Links.SaveSiteAsync(route.ServiceId, record, ct);
+            if (OutOfTime(started))
+            {
+                return record;
             }
         }
 

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
@@ -24,10 +25,10 @@ public sealed class NoSecretLeakTests
 
     /// <summary>The upstream failures each test is run against.</summary>
     /// <returns>The failure names.</returns>
-    public static TheoryData<string> Failures() => new() { "401", "500-echo", "timeout", "malformed", "sse-error" };
+    public static TheoryData<string> Failures() => new() { "401", "500-echo", "timeout", "malformed", "sse-error", "refused" };
 
     /// <summary>A client world whose upstreams fail in the named way, echoing secrets where they can.</summary>
-    /// <param name="failure">Which failure: <c>401</c>, <c>500-echo</c>, <c>timeout</c>, <c>malformed</c> or <c>sse-error</c>.</param>
+    /// <param name="failure">Which failure: <c>401</c>, <c>500-echo</c>, <c>timeout</c>, <c>malformed</c>, <c>sse-error</c> or <c>refused</c>.</param>
     /// <returns>The prepared world.</returns>
     private static Calls Hostile(string failure)
     {
@@ -41,6 +42,8 @@ public sealed class NoSecretLeakTests
             "401" => (_, _) => Task.FromResult(FakeHttp.Json(HttpStatusCode.Unauthorized, echo)),
             "500-echo" => (_, _) => Task.FromResult(FakeHttp.Json(HttpStatusCode.InternalServerError, echo)),
             "timeout" => SlowAsync,
+            "refused" => (_, _) => throw new HttpRequestException(
+                HttpRequestError.ConnectionError, "Connection refused (ai-api:5101) /srv/secret u10", new SocketException((int)SocketError.ConnectionRefused)),
             "malformed" => (_, _) => Task.FromResult(FakeHttp.Json(HttpStatusCode.OK, "{not json " + PluginSettingsTests.SitesKey)),
             _ => (request, _) => Task.FromResult(request.Url.AbsolutePath.EndsWith("/chat", StringComparison.Ordinal)
                 ? Sse($"event: error\ndata: {{\"code\":\"X\",\"message\":\"{PluginSettingsTests.AiKey} /srv/secret\"}}\n\nevent: done\ndata: {{}}\n\n")
