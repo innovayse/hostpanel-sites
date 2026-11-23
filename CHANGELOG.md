@@ -4,6 +4,13 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.1] - Unreleased
+
+### Fixed
+
+- Creating a site no longer runs into the host's 30 second limit for a plugin call. A call now stops after 10 seconds, at the end of the step it is on (a single slow step can still run past that), and shows the site as being set up. Pressing Finish setup carries on from the recorded step and needs no body once the site exists. A deploy key left by an earlier attempt is revoked and cleared in one call, and the new key is issued in the next one, so a cut call can no longer leave a revoked key recorded or a new key unrecorded. Hostpanel.Sdk stays at 3.10.0.
+- The log now says which upstream a call could not reach: the service and the kind of failure (for example `innovayse-ai (ConnectionError, ConnectionRefused)`), instead of only `UNREACHABLE 0`. It never holds an address, a path, a key or the failure message. A client page that failed while the AI service was restarting during a deploy shows up this way.
+
 ## [2.3.0] - 2026-11-23
 
 ### Added

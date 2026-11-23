@@ -261,9 +261,9 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
         {
             throw new UpstreamException(Name, UpstreamErrorCodes.Timeout, 0, isTimeout: true);
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            throw new UpstreamException(Name, UpstreamErrorCodes.Unreachable, 0);
+            throw Unreachable(ex);
         }
         finally
         {

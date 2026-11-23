@@ -119,7 +119,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
         }
         catch (UpstreamException ex)
         {
-            _logger.LogWarning("{Area} {Method} {Route} failed upstream: {Code} {Status}", call.Area, call.Method, call.Route, ex.Code, ex.Status);
+            _logger.LogWarning("{Area} {Method} {Route} failed upstream: {Code} {Status} from {Origin}", call.Area, call.Method, call.Route, ex.Code, ex.Status, ex.Origin);
             return RouteContext.Problem(call.Language, HttpStatusCode.BadGateway, "site.unavailable");
         }
     }
@@ -173,7 +173,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
         }
         catch (UpstreamException ex)
         {
-            _logger.LogWarning("Status check of {Service} failed: {Code} {Status}", service, ex.Code, ex.Status);
+            _logger.LogWarning("Status check of {Service} failed: {Code} {Status} from {Origin}", service, ex.Code, ex.Status, ex.Origin);
             var name = Texts.Get(serviceText, language);
             return ex switch
             {

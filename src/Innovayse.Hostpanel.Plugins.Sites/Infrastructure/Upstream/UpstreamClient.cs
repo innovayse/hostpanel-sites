@@ -1,8 +1,9 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using System.Net;
-using System.Text.Json.Serialization;
+using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream;
@@ -96,9 +97,9 @@ internal abstract class UpstreamClient
         {
             throw new UpstreamException(Name, UpstreamErrorCodes.Timeout, 0, isTimeout: true);
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            throw new UpstreamException(Name, UpstreamErrorCodes.Unreachable, 0);
+            throw Unreachable(ex);
         }
         catch (JsonException)
         {
@@ -128,6 +129,21 @@ internal abstract class UpstreamClient
         }
 
         return await client.SendAsync(request, completion, ct);
+    }
+
+    /// <summary>
+    /// The failure of a call that got no answer, naming the kind of failure (the transport error and,
+    /// below it, the socket error, e.g. <c>ConnectionError, ConnectionRefused</c>), so the log says why the upstream could not
+    /// be reached. Only names of kinds are taken, never an address, a message, a path or a key.
+    /// </summary>
+    /// <param name="failure">The transport failure.</param>
+    /// <returns>The exception to throw.</returns>
+    protected UpstreamException Unreachable(HttpRequestException failure)
+    {
+        var reason = failure.InnerException is SocketException socket
+            ? $"{failure.HttpRequestError}, {socket.SocketErrorCode}"
+            : failure.HttpRequestError.ToString();
+        return new UpstreamException(Name, UpstreamErrorCodes.Unreachable, 0, reason: reason);
     }
 
     /// <summary>Puts the service's credential on a request: by default its service key in <see cref="KeyHeader"/>.</summary>

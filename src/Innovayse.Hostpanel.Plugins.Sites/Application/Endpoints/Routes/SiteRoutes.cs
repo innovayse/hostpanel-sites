@@ -87,7 +87,8 @@ internal sealed class SiteRoutes
 
         if (site is null)
         {
-            return await route.Links.SiteAsync(route.ServiceId, ct) is { State: SiteState.Targeted or SiteState.WebsitesReady or SiteState.LivePrepared }
+            // A creation that has made its site, at whatever step it stopped, waits for the next create call to finish it.
+            return await route.Links.SiteAsync(route.ServiceId, ct) is { State: not SiteState.Ready } begun && begun.SiteId != Guid.Empty
                 ? RouteContext.Ok(Pending(route))
                 : RouteContext.Ok(new NoSiteView(false, SiteStatuses.None, Texts.Get("site.state.none", route.Language), nameservers, false));
         }
