@@ -247,6 +247,23 @@ public sealed class SitesApiTests
         body.GetProperty("databasePassword").GetString().Should().Be("S3CRET");
     }
 
+    /// <summary>The latest deployment of each environment is asked for by the segment the site service routes on, never by the enum name.</summary>
+    /// <param name="environment">The environment's name (the enum is internal).</param>
+    /// <param name="segment">The query value the site service accepts.</param>
+    [Theory]
+    [InlineData(nameof(SiteEnvironment.Preview), "stage")]
+    [InlineData(nameof(SiteEnvironment.Prod), "prod")]
+    public async Task The_latest_deployment_is_asked_for_by_the_environment_segment(string environment, string segment)
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Get, $"/api/v1/sites/{SiteId}/deployments", HttpStatusCode.OK, """{"items":[],"totalCount":0,"pageNumber":1,"pageSize":1}""");
+
+        var latest = await api.LatestDeploymentAsync(SiteId, Enum.Parse<SiteEnvironment>(environment), CancellationToken.None);
+
+        latest.Should().BeNull();
+        http.Requests.Single().PathAndQuery.Should().Be($"/api/v1/sites/{SiteId}/deployments?environment={segment}&pageNumber=1&pageSize=1");
+    }
+
     /// <summary>The prepare body never prints its password.</summary>
     [Fact]
     public void The_prepare_body_never_prints_its_password()
