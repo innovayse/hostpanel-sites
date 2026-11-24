@@ -10,4 +10,6 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 /// </param>
 /// <param name="State">How far the creation got.</param>
 /// <param name="CreatedAt">When the creation began.</param>
-internal sealed record SiteRecord(Guid SiteId, Guid? ProdKeyId, SiteState State, DateTimeOffset CreatedAt);
+/// <param name="LivePhpCli">The PHP command line the host reported for the live website, or null (none reported, or a record from before it was kept).</param>
+/// <param name="PreviewPhpCli">The PHP command line the host reported for the preview's website, or null.</param>
+internal sealed record SiteRecord(Guid SiteId, Guid? ProdKeyId, SiteState State, DateTimeOffset CreatedAt, string? LivePhpCli = null, string? PreviewPhpCli = null);

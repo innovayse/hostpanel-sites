@@ -78,6 +78,21 @@ public sealed class SiteCreateTests
         State(world).Should().Be("Ready");
     }
 
+    /// <summary>Each prepare carries the PHP command line the host reported for that environment's website, learned once at the websites step.</summary>
+    [Fact]
+    public async Task Each_prepare_carries_the_php_command_line_of_its_website()
+    {
+        var world = World();
+
+        await world.ClientAsync(HostRoutes.SiteCreate, Body);
+
+        var prepares = world.Http.Requests.Where(request => request.Url.AbsolutePath.EndsWith("/prepare", StringComparison.Ordinal)).ToList();
+        prepares.Should().HaveCount(2);
+        prepares.Should().AllSatisfy(request =>
+            JsonDocument.Parse(request.Body).RootElement.GetProperty("phpCliPath").GetString().Should().StartWith("/usr/bin/php"));
+        world.Host.Calls.Count(call => call.StartsWith("website:", StringComparison.Ordinal)).Should().Be(2);
+    }
+
     /// <summary>The account is bound once, with its own domain and the preview domain, and the deploy key goes to the sites service.</summary>
     [Fact]
     public async Task The_target_carries_the_domain_the_preview_domain_and_the_key()
