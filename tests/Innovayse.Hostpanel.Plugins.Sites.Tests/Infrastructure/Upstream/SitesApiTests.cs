@@ -84,8 +84,6 @@ public sealed class SitesApiTests
         var versions = await api.ListVersionsAsync(SiteId, 2, 10, CancellationToken.None);
         await api.SetTargetAsync(SiteId, new TargetBody("h", 22, "u", "d.example.test", "KEY", "preview.d.example.test"), CancellationToken.None);
         (await api.PublishAsync(SiteId, 3, CancellationToken.None)).VersionNumber.Should().Be(3);
-        http.On(HttpMethod.Delete, $"/api/v1/sites/{SiteId}/versions/2", HttpStatusCode.NoContent);
-        await api.RemoveVersionAsync(SiteId, 2, CancellationToken.None);
         http.On(HttpMethod.Post, $"/api/v1/sites/{SiteId}/stage/rollback", HttpStatusCode.Created, "{\"id\":\"9b2f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d\",\"versionNumber\":2,\"status\":\"Running\"}");
         await api.RollbackPreviewAsync(SiteId, 3, CancellationToken.None);
 
@@ -223,6 +221,21 @@ public sealed class SitesApiTests
     public void The_target_body_never_prints_its_key()
     {
         new TargetBody("h", 22, "u", "d.example.test", "PRIVATE-KEY", "preview.d.example.test").ToString().Should().NotContain("PRIVATE-KEY");
+    }
+
+    /// <summary>Removing a version deletes that number on the site service's version route.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task Removing_a_version_deletes_its_number()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Delete, $"/api/v1/sites/{SiteId}/versions/2", HttpStatusCode.NoContent);
+
+        await api.RemoveVersionAsync(SiteId, 2, CancellationToken.None);
+
+        var request = http.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Delete);
+        request.PathAndQuery.Should().Be($"/api/v1/sites/{SiteId}/versions/2");
     }
 
     /// <summary>Each environment is prepared on its own path, with the database in the body.</summary>
