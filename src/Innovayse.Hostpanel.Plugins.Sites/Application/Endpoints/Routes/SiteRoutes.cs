@@ -146,10 +146,41 @@ internal sealed class SiteRoutes
     internal static string VersionStatusText(string status, string? language) =>
         VersionStatusKeys.TryGetValue(status, out var key) ? Texts.Get(key, language) : status;
 
-    /// <summary>Publishes the version live on the preview to the live site.</summary>
+    /// <summary>Removes a version the owner no longer needs, after the form's confirmation; one that is still used is refused.</summary>
+    /// <param name="route">The route context; the body names the version under <c>number</c>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The confirmation, or why the version stays.</returns>
+    public async Task<PluginReply> RemoveVersionAsync(RouteContext route, CancellationToken ct)
+    {
+        var (site, problem) = await SiteAsync(route, ct);
+        if (problem is not null || site is null)
+        {
+            return problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound");
+        }
+
+        if (route.VersionNumber() is not { } number)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, "versions.removeNumber");
+        }
+
+        try
+        {
+            await _sites.RemoveVersionAsync(site.Id, number, ct);
+        }
+        catch (UpstreamException ex) when (ex.Code is UpstreamCodes.VersionInUse or UpstreamCodes.VersionNotFound || ex.Status == (int)HttpStatusCode.Conflict)
+        {
+            return ex.Code == UpstreamCodes.VersionNotFound
+                ? route.Problem(HttpStatusCode.NotFound, "versions.removeNotFound")
+                : route.Problem(HttpStatusCode.Conflict, "versions.removeInUse");
+        }
+
+        return RouteContext.Ok(new { message = Texts.Get("versions.removed", route.Language) });
+    }
+
+    /// <summary>Publishes the version on the preview to the live site, once the owner confirmed it.</summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>A sentence, or a problem.</returns>
+    /// <returns>The reply.</returns>
     public async Task<PluginReply> PublishAsync(RouteContext route, CancellationToken ct)
     {
         if (!route.Services.ProdIsActive)

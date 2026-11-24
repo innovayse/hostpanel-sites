@@ -132,7 +132,10 @@ public sealed class FakeHostApi : IPluginHostHostingApi
         }
 
         Websites[spec.Hostname] = spec;
-        return Task.FromResult(new PluginWebsite(Guid.NewGuid(), spec.Hostname, spec.DocumentRoot, $"/home/u{serviceId}/{spec.DocumentRoot}", spec.PhpVersion));
+        return Task.FromResult(new PluginWebsite(Guid.NewGuid(), spec.Hostname, spec.DocumentRoot, $"/home/u{serviceId}/{spec.DocumentRoot}", spec.PhpVersion)
+        {
+            PhpCliPath = spec.PhpVersion is null ? null : $"/usr/bin/php{spec.PhpVersion}",
+        });
     }
 
     /// <inheritdoc />

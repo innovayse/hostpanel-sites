@@ -54,8 +54,8 @@ hosting capability makes creating a site answer one sentence and issues nothing.
 
 ### Host version
 
-The plugin needs Hostpanel 0.7.0 or later: that release carries hosting access for websites and databases and the
-`openUrlFrom` view member. `minHostVersion` in `package/plugin.json` is `0.7.0`. When the required host release changes,
+The plugin needs Hostpanel 0.10.0 or later: that release ships Hostpanel.Sdk 3.16.0, whose hosting access reports the PHP
+command line of a website (`PluginWebsite.PhpCliPath`). `minHostVersion` in `package/plugin.json` is `0.10.0`. When the required host release changes,
 change `minHostVersion` and the constant `RequiredHostVersion` in
 `tests/Innovayse.Hostpanel.Plugins.Sites.Tests/ReleaseMetadataTests.cs` together, and this paragraph with them.
 
@@ -163,8 +163,8 @@ Projects: `src/Innovayse.Hostpanel.Plugins.Sites` and `tests/Innovayse.Hostpanel
 
 The plugin references the hostpanel SDK as the NuGet package `Hostpanel.Sdk` (renamed from `Innovayse.SDK` in 3.0.0) from
 nuget.org (`nuget.config` lists no other source apart from a commented local line for an unreleased build), pinned to one
-exact version, `[3.10.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
-SDK). 3.10.0 brings `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member. The pin never goes above the SDK that released hosts ship (Hostpanel 0.7.0 and later ship 3.10.0), because a plugin built on a newer SDK does not load on a host with an older one; raise it only together with a code change that needs the newer SDK and a matching `minHostVersion`. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
+exact version, `[3.16.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
+SDK). 3.16.0 brings the PHP command line of a website on top of `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member. The pin never goes above the SDK that released hosts ship (Hostpanel 0.10.0 and later ship 3.16.0), because a plugin built on a newer SDK does not load on a host with an older one; raise it only together with a code change that needs the newer SDK and a matching `minHostVersion`. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
 referenced. Dependencies are updated by hand with the code that needs them; no bot opens pull requests here.
 
 Code layout (details in [rules/plugin.md](rules/plugin.md)): `Domain` (owner references, site and credit shapes),

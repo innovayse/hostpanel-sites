@@ -158,6 +158,18 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
         return SendForAsync<DeploymentInfo>(HttpMethod.Post, path, null, ct);
     }
 
+    /// <summary>Removes a version the site no longer needs; its commit stays in the history.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="number">The number of the version to remove.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    public Task RemoveVersionAsync(Guid siteId, int number, CancellationToken ct)
+    {
+        var path = string.Create(CultureInfo.InvariantCulture, $"{SitePath(siteId)}/versions/{number}");
+        return SendAsync<object>(HttpMethod.Delete, path, null, ct);
+    }
+
     /// <summary>Puts the release that was live on the preview before the current one back.</summary>
     /// <param name="siteId">The site's id in the site service.</param>
     /// <param name="expectedVersion">The version the caller means to undo.</param>

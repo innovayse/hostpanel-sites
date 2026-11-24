@@ -8,7 +8,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 /// <param name="DatabaseName">The database name.</param>
 /// <param name="DatabaseUser">The database user.</param>
 /// <param name="DatabasePassword">The password; handed on once, kept nowhere by the plugin and never printed.</param>
-internal sealed record PrepareBody(string DatabaseHost, int DatabasePort, string DatabaseName, string DatabaseUser, string DatabasePassword)
+/// <param name="PhpCliPath">The PHP command line binary of the website's version, as the host reports it, or null when it reports none.</param>
+internal sealed record PrepareBody(string DatabaseHost, int DatabasePort, string DatabaseName, string DatabaseUser, string DatabasePassword, string? PhpCliPath)
 {
     /// <summary>Describes the database without its password, so a log line or exception can never carry it.</summary>
     /// <returns>The address, e.g. <c>user@host:3306/name</c>.</returns>

@@ -146,6 +146,24 @@ internal sealed class RouteContext
             ? number
             : null;
 
+    /// <summary>The version number a form sends under <c>number</c>, as a JSON number or the digits of a text field.</summary>
+    /// <returns>The number, or null when the body names no whole number from 1 up.</returns>
+    public int? VersionNumber()
+    {
+        if (Body() is not { } body || !body.TryGetProperty("number", out var member))
+        {
+            return null;
+        }
+
+        var number = member.ValueKind switch
+        {
+            JsonValueKind.Number when member.TryGetInt32(out var value) => value,
+            JsonValueKind.String when int.TryParse(member.GetString(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value) => value,
+            _ => 0,
+        };
+        return number >= 1 ? number : null;
+    }
+
     /// <summary>Reads the body as a JSON object, refusing one over 64 KB, not sent as JSON, not JSON, or not an object.</summary>
     /// <returns>The object, or null when it is refused.</returns>
     public JsonElement? Body()

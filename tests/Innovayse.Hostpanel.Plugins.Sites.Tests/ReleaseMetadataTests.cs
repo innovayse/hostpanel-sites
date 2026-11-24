@@ -23,7 +23,7 @@ public sealed class ReleaseMetadataTests
     /// member that opens an address in a new tab. Change this constant and <c>minHostVersion</c> in
     /// <c>package/plugin.json</c> together, and the README section "Host version" with them.
     /// </summary>
-    private const string RequiredHostVersion = "0.7.0";
+    private const string RequiredHostVersion = "0.10.0";
 
     /// <summary>The permission names a manifest may declare.</summary>
     private static readonly string[] KnownPermissions = ["process", "rawSockets", "reflectionEmit", "nativeInterop", "fileSystem"];
