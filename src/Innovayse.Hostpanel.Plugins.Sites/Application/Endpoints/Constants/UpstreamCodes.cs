@@ -21,6 +21,9 @@ internal static class UpstreamCodes
     /// <summary>The site service: no version of the site has the number asked for.</summary>
     public const string VersionNotFound = "VERSION_NOT_FOUND";
 
+    /// <summary>The site service: the version is live, on the preview, a rollback target, the newest or the edit base.</summary>
+    public const string VersionInUse = "VERSION_IN_USE_CONFLICT";
+
     /// <summary>The site service: the version a rollback was asked to undo is no longer live.</summary>
     public const string RollbackVersionMoved = "ROLLBACK_VERSION_MOVED_CONFLICT";
 

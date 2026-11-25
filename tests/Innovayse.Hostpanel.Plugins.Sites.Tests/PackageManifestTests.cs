@@ -650,7 +650,7 @@ public sealed partial class PackageManifestTests
     public void Creating_a_site_refreshes_the_form_the_workspace_and_every_reader_of_the_site()
     {
         var view = View("views/builder.json");
-        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form");
+        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form" && block.GetProperty("id").GetString() == "createForm");
 
         Reads(RouteOf(form.GetProperty("submit").GetProperty("route")), HostRoutes.SiteCreate).Should().BeTrue();
         StringsOf(form.GetProperty("submit"), "refresh").Should().Contain(["createForm", "workspace", "sitePreview", "liveState"])
@@ -662,7 +662,7 @@ public sealed partial class PackageManifestTests
     public void The_create_form_and_the_workspace_exclude_each_other()
     {
         var view = View("views/builder.json");
-        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form");
+        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form" && block.GetProperty("id").GetString() == "createForm");
         var split = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "split");
 
         form.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeFalse();
@@ -677,7 +677,7 @@ public sealed partial class PackageManifestTests
     public void A_pending_setup_hides_the_form_and_offers_the_finish_call()
     {
         var view = View("views/builder.json");
-        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form");
+        var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form" && block.GetProperty("id").GetString() == "createForm");
         var finish = Blocks(view).Single(block => block.TryGetProperty("id", out var id) && id.GetString() == "finishSetup");
 
         form.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("setupPending");

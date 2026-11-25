@@ -117,8 +117,8 @@ internal sealed partial class SiteCreation
 
             if (current.State == SiteState.Targeted)
             {
-                await EnsureWebsitesAsync(route, plan, domain, ct);
-                current = await AdvanceAsync(route, current, SiteState.WebsitesReady, ct);
+                var (livePhp, previewPhp) = await EnsureWebsitesAsync(route, plan, domain, ct);
+                current = await AdvanceAsync(route, current with { LivePhpCli = livePhp, PreviewPhpCli = previewPhp }, SiteState.WebsitesReady, ct);
                 if (OutOfTime(started))
                 {
                     return await _siteRoutes.GetAsync(route, ct);
@@ -127,7 +127,7 @@ internal sealed partial class SiteCreation
 
             if (current.State == SiteState.WebsitesReady)
             {
-                await PrepareEnvironmentAsync(route, plan, current.SiteId, SiteEnvironment.Prod, HostingLayout.LiveDatabaseLabel, ct);
+                await PrepareEnvironmentAsync(route, plan, current.SiteId, SiteEnvironment.Prod, HostingLayout.LiveDatabaseLabel, current.LivePhpCli, ct);
                 current = await AdvanceAsync(route, current, SiteState.LivePrepared, ct);
                 if (OutOfTime(started))
                 {
@@ -137,7 +137,7 @@ internal sealed partial class SiteCreation
 
             if (current.State == SiteState.LivePrepared)
             {
-                await PrepareEnvironmentAsync(route, plan, current.SiteId, SiteEnvironment.Preview, HostingLayout.PreviewDatabaseLabel, ct);
+                await PrepareEnvironmentAsync(route, plan, current.SiteId, SiteEnvironment.Preview, HostingLayout.PreviewDatabaseLabel, current.PreviewPhpCli, ct);
                 await AdvanceAsync(route, current, SiteState.Ready, ct);
             }
 
@@ -297,13 +297,31 @@ internal sealed partial class SiteCreation
     /// <param name="plan">What the hosting offers.</param>
     /// <param name="domain">The service's domain.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>A task.</returns>
-    private static async Task EnsureWebsitesAsync(RouteContext route, HostingPlan plan, string domain, CancellationToken ct)
+    /// <returns>The PHP command line the host reported for the live and the preview website; the deployer runs artisan with it.</returns>
+    private static async Task<(string? Live, string? Preview)> EnsureWebsitesAsync(RouteContext route, HostingPlan plan, string domain, CancellationToken ct)
+    {
+        var live = await plan.Host.EnsureWebsiteAsync(route.ServiceId, LiveWebsite(plan, domain), ct);
+        var preview = await plan.Host.EnsureWebsiteAsync(route.ServiceId, PreviewWebsite(plan, domain), ct);
+        return (live.PhpCliPath, preview.PhpCliPath);
+    }
+
+    /// <summary>The live website: the service's domain on the live document root.</summary>
+    /// <param name="plan">What the hosting offers.</param>
+    /// <param name="domain">The service's domain.</param>
+    /// <returns>The website spec.</returns>
+    private static PluginWebsiteSpec LiveWebsite(HostingPlan plan, string domain)
     {
         // The document roots are symbolic links the deployer switches on each release, which the host must be told about.
-        await plan.Host.EnsureWebsiteAsync(route.ServiceId, new PluginWebsiteSpec(domain, HostingLayout.LiveRoot, plan.PhpVersion, true), ct);
-        await plan.Host.EnsureWebsiteAsync(
-            route.ServiceId, new PluginWebsiteSpec(HostingLayout.PreviewDomain(domain), HostingLayout.PreviewRoot, plan.PhpVersion, true), ct);
+        return new PluginWebsiteSpec(domain, HostingLayout.LiveRoot, plan.PhpVersion, true);
+    }
+
+    /// <summary>The private preview's website: its own domain on the preview document root.</summary>
+    /// <param name="plan">What the hosting offers.</param>
+    /// <param name="domain">The service's domain.</param>
+    /// <returns>The website spec.</returns>
+    private static PluginWebsiteSpec PreviewWebsite(HostingPlan plan, string domain)
+    {
+        return new PluginWebsiteSpec(HostingLayout.PreviewDomain(domain), HostingLayout.PreviewRoot, plan.PhpVersion, true);
     }
 
     /// <summary>
@@ -317,11 +335,12 @@ internal sealed partial class SiteCreation
     /// <param name="siteId">The site.</param>
     /// <param name="environment">The preview or the live site (prod).</param>
     /// <param name="label">What the database is for.</param>
+    /// <param name="phpCliPath">The PHP command line the host reported for the environment's website, or null.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
     /// <exception cref="PluginHostAccessException">The host refused, or answered no password for a database it just created.</exception>
     private async Task PrepareEnvironmentAsync(
-        RouteContext route, HostingPlan plan, Guid siteId, SiteEnvironment environment, string label, CancellationToken ct)
+        RouteContext route, HostingPlan plan, Guid siteId, SiteEnvironment environment, string label, string? phpCliPath, CancellationToken ct)
     {
         var host = plan.Host;
         var database = await host.EnsureDatabaseAsync(route.ServiceId, label, ct);
@@ -341,7 +360,7 @@ internal sealed partial class SiteCreation
         try
         {
             await _sites.PrepareAsync(
-                siteId, environment, new PrepareBody(database.Host, database.Port, database.Name, database.Username, password), ct);
+                siteId, environment, new PrepareBody(database.Host, database.Port, database.Name, database.Username, password, phpCliPath), ct);
         }
         catch (Exception failure)
         {

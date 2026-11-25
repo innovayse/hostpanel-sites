@@ -184,6 +184,42 @@ public sealed class SiteReadPublishTests
         versions[1].GetProperty("status").GetString().Should().Be("Built");
     }
 
+    /// <summary>Removing a version asks the service to delete exactly that number and answers with the confirmation.</summary>
+    [Fact]
+    public async Task Remove_version_deletes_the_number_the_form_sent()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Delete, $"/api/v1/sites/{Calls.SiteId}/versions/2", HttpStatusCode.NoContent);
+
+        var reply = Calls.Json(await world.ClientAsync(HostRoutes.SiteVersionRemove, new { number = "2" }));
+
+        reply.GetProperty("message").GetString().Should().Be("The version was removed.");
+        world.Http.Requests.Last().Method.Should().Be(HttpMethod.Delete);
+        world.Http.Requests.Last().PathAndQuery.Should().Be($"/api/v1/sites/{Calls.SiteId}/versions/2");
+    }
+
+    /// <summary>A version the service still uses stays, and the reader is told why in a sentence, never the service's code.</summary>
+    [Fact]
+    public async Task Remove_version_still_in_use_is_refused()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Delete, $"/api/v1/sites/{Calls.SiteId}/versions/", HttpStatusCode.Conflict, "{\"type\":\"VERSION_IN_USE_CONFLICT\"}");
+
+        Calls.Problem(await world.ClientAsync(HostRoutes.SiteVersionRemove, new { number = 3 }), HttpStatusCode.Conflict).Should().Contain("still in use");
+    }
+
+    /// <summary>A form that names no whole number from 1 up reaches no removal.</summary>
+    [Fact]
+    public async Task Remove_version_without_a_number_calls_nothing()
+    {
+        var world = WithSite();
+        var before = world.Http.Requests.Count;
+
+        Calls.Problem(await world.ClientAsync(HostRoutes.SiteVersionRemove, new { number = "x" }), HttpStatusCode.BadRequest);
+
+        world.Http.Requests.Skip(before).Should().NotContain(request => request.Method == HttpMethod.Delete);
+    }
+
     /// <summary>Publish asks the service for exactly the version the caller saw.</summary>
     [Fact]
     public async Task Publish_publishes_the_version_the_caller_saw()

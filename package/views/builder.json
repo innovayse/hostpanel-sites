@@ -447,6 +447,29 @@
                         }
                       ],
                       "display": "cards"
+                    },
+                    {
+                      "kind": "form",
+                      "id": "removeVersion",
+                      "title": "versions.removeTitle",
+                      "fields": [
+                        {
+                          "key": "number",
+                          "label": "versions.removeField",
+                          "type": "number",
+                          "required": true
+                        }
+                      ],
+                      "submit": {
+                        "route": {
+                          "method": "post",
+                          "path": "/services/{serviceId}/site/versions/remove"
+                        },
+                        "label": "versions.removeSubmit",
+                        "refresh": [
+                          "versions"
+                        ]
+                      }
                     }
                   ]
                 },

@@ -4,6 +4,16 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - Unreleased
+
+### Added
+
+- The Versions tab has a form to remove a version the site no longer needs. A version that is live, on the preview, kept for undo, the newest one or the base of the edit under way stays, and the reader is told why. The live site never changes.
+
+### Changed
+
+- Built on Hostpanel.Sdk 3.16.0. Preparing an environment now hands the site service the PHP command line binary the host reports for the website's own PHP version, so the deployer runs artisan with the right PHP on any server, with no setting made by hand.
+
 ## [2.3.2] - 2026-11-23
 
 ### Fixed

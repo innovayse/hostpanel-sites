@@ -19,6 +19,9 @@ internal static class RouteTemplates
     /// <summary>Publishes the version live on the preview (POST).</summary>
     public const string SitePublish = "/services/{serviceId}/site/publish";
 
+    /// <summary>Removes one version the owner no longer needs; the form confirms first.</summary>
+    public const string SiteVersionRemove = "/services/{serviceId}/site/versions/remove";
+
     /// <summary>The caller's AI credits (GET).</summary>
     public const string SiteCredits = "/services/{serviceId}/site/credits";
 

@@ -90,4 +90,11 @@ internal interface ISitesApi
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The running deployment.</returns>
     public Task<DeploymentInfo> PublishAsync(Guid siteId, int number, CancellationToken ct);
+
+    /// <summary>Removes a version the site no longer needs; its commit stays in the history.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="number">Version number.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task RemoveVersionAsync(Guid siteId, int number, CancellationToken ct);
 }

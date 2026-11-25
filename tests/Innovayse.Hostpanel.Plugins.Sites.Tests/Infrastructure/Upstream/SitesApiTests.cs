@@ -223,6 +223,21 @@ public sealed class SitesApiTests
         new TargetBody("h", 22, "u", "d.example.test", "PRIVATE-KEY", "preview.d.example.test").ToString().Should().NotContain("PRIVATE-KEY");
     }
 
+    /// <summary>Removing a version deletes that number on the site service's version route.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task Removing_a_version_deletes_its_number()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Delete, $"/api/v1/sites/{SiteId}/versions/2", HttpStatusCode.NoContent);
+
+        await api.RemoveVersionAsync(SiteId, 2, CancellationToken.None);
+
+        var request = http.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Delete);
+        request.PathAndQuery.Should().Be($"/api/v1/sites/{SiteId}/versions/2");
+    }
+
     /// <summary>Each environment is prepared on its own path, with the database in the body.</summary>
     /// <param name="environment">The environment's name (the enum is internal).</param>
     /// <param name="segment">The path segment the site service routes on.</param>
@@ -234,7 +249,7 @@ public sealed class SitesApiTests
         var (api, http) = Create();
         http.On(HttpMethod.Post, $"/api/v1/sites/{SiteId}/{segment}/prepare", HttpStatusCode.NoContent);
 
-        await api.PrepareAsync(SiteId, Enum.Parse<SiteEnvironment>(environment), new PrepareBody("db-host", 3306, "db", "dbu", "S3CRET"), CancellationToken.None);
+        await api.PrepareAsync(SiteId, Enum.Parse<SiteEnvironment>(environment), new PrepareBody("db-host", 3306, "db", "dbu", "S3CRET", "/usr/bin/php8.3"), CancellationToken.None);
 
         var request = http.Requests.Single();
         request.Method.Should().Be(HttpMethod.Post);
@@ -245,6 +260,7 @@ public sealed class SitesApiTests
         body.GetProperty("databaseName").GetString().Should().Be("db");
         body.GetProperty("databaseUser").GetString().Should().Be("dbu");
         body.GetProperty("databasePassword").GetString().Should().Be("S3CRET");
+        body.GetProperty("phpCliPath").GetString().Should().Be("/usr/bin/php8.3");
     }
 
     /// <summary>The latest deployment of each environment is asked for by the segment the site service routes on, never by the enum name.</summary>
@@ -268,7 +284,7 @@ public sealed class SitesApiTests
     [Fact]
     public void The_prepare_body_never_prints_its_password()
     {
-        new PrepareBody("db-host", 3306, "db", "dbu", "S3CRET").ToString().Should().NotContain("S3CRET");
+        new PrepareBody("db-host", 3306, "db", "dbu", "S3CRET", "/usr/bin/php8.3").ToString().Should().NotContain("S3CRET");
     }
 
     /// <summary>The preview link is issued by a POST without a body and read as an address and an expiry.</summary>
