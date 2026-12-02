@@ -4,16 +4,22 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.4.0] - Unreleased
-
-### Added
-
-- The Versions tab has a form to remove a version the site no longer needs. A version that is live, on the preview, kept for undo, the newest one or the base of the edit under way stays, and the reader is told why. The live site never changes.
+## [2.5.0] - 2026-12-02
 
 ### Changed
 
 - The admin "AI Sites overview" is readable at a glance. It opens with a sentence on what the page is for, then four short tiles (Status as "Connected" or "Not connected", Plugin version, Hosting products, AI credits packs) and a table of the bound products with what each is used for and the credits a new client gets ("120 credits" or "None"). When the plugin is not connected, a warning and the sentence saying what to fix appear under the title. The keys are part of the status, the service addresses and the build commit are no longer shown, and the version has no `+build` suffix. The table names each product by its name in the host's catalog (the column is "Product"), read in batches of at most 50 ids, and falls back to `#36` when the host does not offer its catalog or has no name for the id. The text keys `admin.keysConfigured` and `admin.productsSummary` are gone; the overview's reply now carries `status`, `connected`, `problem`, `version`, `hostingProducts`, `creditsPacks` and `products`.
 - Built on Hostpanel.Sdk 3.18.0, which adds the optional host catalog API the overview reads product names from. `minHostVersion` is now 0.11.0, the lowest the SDK 3.18 manifest check accepts, so the plugin no longer installs on hosts older than 0.11.0. (Since 3.16.0:) Preparing an environment now hands the site service the PHP command line binary the host reports for the website's own PHP version, so the deployer runs artisan with the right PHP on any server, with no setting made by hand.
+
+### Upgrading
+
+- Requires Hostpanel 0.11.0 or later.
+
+## [2.4.0] - 2026-11-25
+
+### Added
+
+- The Versions tab has a form to remove a version the site no longer needs. A version that is live, on the preview, kept for undo, the newest one or the base of the edit under way stays, and the reader is told why. The live site never changes.
 
 ## [2.3.2] - 2026-11-23
 
