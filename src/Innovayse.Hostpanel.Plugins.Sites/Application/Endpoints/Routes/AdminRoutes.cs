@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Host;
 using Hostpanel.Sdk.Plugins.Lifecycle;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Extensions;
@@ -78,14 +79,16 @@ internal sealed class AdminRoutes
     /// <summary>The admin overview.</summary>
     /// <param name="call">The call.</param>
     /// <param name="status">The connection check, already read in the call's language.</param>
+    /// <param name="ct">Cancellation token.</param>
     /// <returns>The overview.</returns>
-    public PluginReply Overview(PluginCall call, PluginStatusReport status)
+    public async Task<PluginReply> OverviewAsync(PluginCall call, PluginStatusReport status, CancellationToken ct)
     {
         var connected = status.Health == PluginHealth.Healthy;
         var language = call.Language;
         var none = Texts.Get(TextKeys.AdminStartCreditsNone, language);
-        var products = Rows(_settings.ProdProductIds, TextKeys.AdminPurposeHosting, language, none)
-            .Concat(Rows(_settings.CreditsProductIds, TextKeys.AdminPurposeCredits, language, none))
+        var names = await ProductNamesAsync(call.Host, _settings.ProdProductIds.Union(_settings.CreditsProductIds), ct);
+        var products = Rows(_settings.ProdProductIds, TextKeys.AdminPurposeHosting, language, none, names)
+            .Concat(Rows(_settings.CreditsProductIds, TextKeys.AdminPurposeCredits, language, none, names))
             .ToList();
         return RouteContext.Ok(new AdminOverviewView(
             Status: Texts.Get(connected ? TextKeys.AdminStatusConnected : TextKeys.AdminStatusNotConnected, language),
@@ -109,15 +112,44 @@ internal sealed class AdminRoutes
         return string.IsNullOrEmpty(version) ? unknown : version;
     }
 
+    /// <summary>The names of products, read from a host that offers its catalog; none from an older host.</summary>
+    /// <param name="host">The host the admin call came through.</param>
+    /// <param name="ids">The product ids.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The name of each product the host knows, by id.</returns>
+    private static async Task<Dictionary<int, string>> ProductNamesAsync(IPluginHostApi host, IEnumerable<int> ids, CancellationToken ct)
+    {
+        var names = new Dictionary<int, string>();
+        if (host is not IPluginHostCatalogApi catalog)
+        {
+            return names;
+        }
+
+        foreach (var batch in ids.Distinct().Order().Chunk(IPluginHostCatalogApi.MaxProductIds))
+        {
+            foreach (var product in await catalog.GetProductsAsync(batch, ct))
+            {
+                if (!string.IsNullOrWhiteSpace(product.Name))
+                {
+                    names[product.Id] = product.Name;
+                }
+            }
+        }
+
+        return names;
+    }
+
     /// <summary>The table rows of one kind of product, in id order.</summary>
     /// <param name="ids">The product ids.</param>
     /// <param name="purposeKey">The text key of what they are used for.</param>
     /// <param name="language">The admin's language.</param>
     /// <param name="none">The word for no start credits.</param>
-    /// <returns>One row for each id.</returns>
-    private IEnumerable<AdminProductView> Rows(IEnumerable<int> ids, string purposeKey, string language, string none) =>
+    /// <param name="names">The product names the host gave, by id.</param>
+    /// <returns>One row for each id, named by its product or <c>#id</c> when the host gave no name.</returns>
+    private IEnumerable<AdminProductView> Rows(
+        IEnumerable<int> ids, string purposeKey, string language, string none, IReadOnlyDictionary<int, string> names) =>
         ids.Order().Select(id => new AdminProductView(
-            string.Create(CultureInfo.InvariantCulture, $"#{id}"),
+            names.TryGetValue(id, out var name) ? name : string.Create(CultureInfo.InvariantCulture, $"#{id}"),
             Texts.Get(purposeKey, language),
             _settings.StartCredits.TryGetValue(id, out var credits)
                 ? Texts.Get(TextKeys.AdminStartCreditsValue, language, credits.ToString(CultureInfo.InvariantCulture))

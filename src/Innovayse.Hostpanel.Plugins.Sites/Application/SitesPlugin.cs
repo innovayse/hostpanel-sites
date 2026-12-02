@@ -86,7 +86,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                 case (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.DashboardCredits):
                     return await runtime.AdminRoutes.DashboardAsync(call, ct);
                 case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminOverview):
-                    return runtime.AdminRoutes.Overview(call, await CheckAsync(call.Language, ct));
+                    return await runtime.AdminRoutes.OverviewAsync(call, await CheckAsync(call.Language, ct), ct);
                 case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService) when string.IsNullOrWhiteSpace(call.Caller.ClientRef):
                     // Today's host binds no client to an admin call, so whose service this is cannot be verified and the
                     // client's records cannot be read; the panel says so instead of answering "not found" (rules/project.md).
