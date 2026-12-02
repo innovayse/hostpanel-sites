@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
 
@@ -43,20 +44,56 @@ public sealed class AdminRoutesTests
         card.GetProperty("sites").GetInt32().Should().Be(1);
     }
 
-    /// <summary>The admin overview shows the connection, the products and the version, and never a key value.</summary>
+    /// <summary>The admin overview shows short tile values and a product table, and never an address, a commit, a key or an id-only line.</summary>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]
-    public async Task The_admin_overview_shows_connection_products_and_version_and_never_a_key()
+    public async Task The_admin_overview_shows_status_version_and_products_and_never_an_address_or_a_key()
     {
         var world = World();
+        world.Settings["integration:innovayse-sites:startCredits"] = "4:120";
 
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
 
-        overview.GetProperty("connection").GetString().Should().Contain("Connected");
-        overview.GetProperty("products").GetString().Should().Contain("4").And.Contain("6").And.Contain("isites.credits");
-        overview.GetProperty("keys").GetString().Should().NotBeNullOrEmpty();
-        overview.GetProperty("version").GetString().Should().NotBeNullOrEmpty();
-        overview.GetRawText().Should().NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
+        overview.GetProperty("status").GetString().Should().Be("Connected");
+        overview.GetProperty("connected").GetBoolean().Should().BeTrue();
+        overview.GetProperty("problem").GetString().Should().BeEmpty();
+        overview.GetProperty("version").GetString().Should().NotBeNullOrEmpty().And.NotContain("+");
+        overview.GetProperty("hostingProducts").GetInt32().Should().Be(2);
+        overview.GetProperty("creditsPacks").GetInt32().Should().Be(1);
+        var rows = overview.GetProperty("products").EnumerateArray()
+            .Select(row => (row.GetProperty("product").GetString(), row.GetProperty("purpose").GetString(), row.GetProperty("startCredits").GetString()))
+            .ToList();
+        rows.Should().Equal(("#4", "Website hosting", "120 credits"), ("#7", "Website hosting", "None"), ("#6", "AI credits pack", "None"));
+        overview.GetRawText().Should().NotContain("example.test").And.NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
+    }
+
+    /// <summary>A refused key shows "Not connected" and the sentence saying what to fix, not a connected status.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task The_admin_overview_of_a_refused_key_says_not_connected_and_what_to_fix()
+    {
+        var world = new Calls();
+        world.Http.On(HttpMethod.Get, "/api/v1/access/whoami", HttpStatusCode.Unauthorized, "{}");
+
+        var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
+
+        overview.GetProperty("status").GetString().Should().Be("Not connected");
+        overview.GetProperty("connected").GetBoolean().Should().BeFalse();
+        overview.GetProperty("problem").GetString().Should().NotBeNullOrWhiteSpace();
+    }
+
+    /// <summary>The build metadata after <c>+</c> (the commit) is cut from the shown version.</summary>
+    /// <param name="informational">The assembly's informational version.</param>
+    /// <param name="expected">What the overview shows.</param>
+    [Theory]
+    [InlineData("2.4.0+c77bcf5ea0781174dbdb1a3f564ca93e07cfe1d8", "2.4.0")]
+    [InlineData("2.4.0-rc.1+abc", "2.4.0-rc.1")]
+    [InlineData("2.4.0", "2.4.0")]
+    [InlineData(null, "unknown")]
+    [InlineData("+abc", "unknown")]
+    public void The_shown_version_has_no_build_metadata(string? informational, string expected)
+    {
+        AdminRoutes.SemanticVersion(informational, "unknown").Should().Be(expected);
     }
 
     /// <summary>

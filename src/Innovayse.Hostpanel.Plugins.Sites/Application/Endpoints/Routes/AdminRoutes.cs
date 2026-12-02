@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using Hostpanel.Sdk.Plugins.Endpoints;
+using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Lifecycle;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Extensions;
@@ -15,8 +16,7 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 
 /// <summary>
-/// The client's dashboard card and the admin pages: the overview (connection, products, version; keys only as
-/// "configured") and the site panel of one service, read from that service's client's records.
+/// The client's dashboard card and the admin pages: the overview (status, version, products) and the site panel of one service, read from that service's client's records.
 /// </summary>
 internal sealed class AdminRoutes
 {
@@ -25,9 +25,6 @@ internal sealed class AdminRoutes
 
     /// <summary>How many of the latest versions the admin service panel shows.</summary>
     private const int VersionsShown = 5;
-
-    /// <summary>The separator between product ids in the overview's products line.</summary>
-    private const string ProductSeparator = ", ";
 
     /// <summary>The settings.</summary>
     private readonly PluginSettings _settings;
@@ -84,24 +81,47 @@ internal sealed class AdminRoutes
     /// <returns>The overview.</returns>
     public PluginReply Overview(PluginCall call, PluginStatusReport status)
     {
-        var version = typeof(AdminRoutes).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? Texts.Get(TextKeys.AdminVersionUnknown, call.Language);
+        var connected = status.Health == PluginHealth.Healthy;
+        var language = call.Language;
+        var none = Texts.Get(TextKeys.AdminStartCreditsNone, language);
+        var products = Rows(_settings.ProdProductIds, TextKeys.AdminPurposeHosting, language, none)
+            .Concat(Rows(_settings.CreditsProductIds, TextKeys.AdminPurposeCredits, language, none))
+            .ToList();
         return RouteContext.Ok(new AdminOverviewView(
-            Connection: status.Detail,
-            SitesApi: _settings.SitesApi.BaseUrl.ToString(),
-            AiApi: _settings.AiApi.BaseUrl.ToString(),
-            Keys: Texts.Get(TextKeys.AdminKeysConfigured, call.Language),
-            Products: Texts.Get(
-                TextKeys.AdminProductsSummary,
-                call.Language,
-                string.Join(ProductSeparator, _settings.ProdProductIds),
-                string.Join(ProductSeparator, _settings.CreditsProductIds),
-                _settings.CreditsSku,
-                _settings.StartCredits.Count == 0
-                    ? "-"
-                    : string.Join(ProductSeparator, _settings.StartCredits.Select(pair => string.Create(CultureInfo.InvariantCulture, $"{pair.Key}:{pair.Value}")))),
-            Version: version));
+            Status: Texts.Get(connected ? TextKeys.AdminStatusConnected : TextKeys.AdminStatusNotConnected, language),
+            Connected: connected,
+            Problem: connected ? string.Empty : status.Detail ?? string.Empty,
+            Version: SemanticVersion(
+                typeof(AdminRoutes).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
+                Texts.Get(TextKeys.AdminVersionUnknown, language)),
+            HostingProducts: _settings.ProdProductIds.Count,
+            CreditsPacks: _settings.CreditsProductIds.Count,
+            Products: products));
     }
+
+    /// <summary>The semantic version of an informational version, without its <c>+build</c> metadata (the commit).</summary>
+    /// <param name="informational">The assembly's informational version, or null.</param>
+    /// <param name="unknown">The word shown when there is no version.</param>
+    /// <returns>The version, or <paramref name="unknown"/>.</returns>
+    internal static string SemanticVersion(string? informational, string unknown)
+    {
+        var version = informational?.Split('+')[0].Trim();
+        return string.IsNullOrEmpty(version) ? unknown : version;
+    }
+
+    /// <summary>The table rows of one kind of product, in id order.</summary>
+    /// <param name="ids">The product ids.</param>
+    /// <param name="purposeKey">The text key of what they are used for.</param>
+    /// <param name="language">The admin's language.</param>
+    /// <param name="none">The word for no start credits.</param>
+    /// <returns>One row for each id.</returns>
+    private IEnumerable<AdminProductView> Rows(IEnumerable<int> ids, string purposeKey, string language, string none) =>
+        ids.Order().Select(id => new AdminProductView(
+            string.Create(CultureInfo.InvariantCulture, $"#{id}"),
+            Texts.Get(purposeKey, language),
+            _settings.StartCredits.TryGetValue(id, out var credits)
+                ? Texts.Get(TextKeys.AdminStartCreditsValue, language, credits.ToString(CultureInfo.InvariantCulture))
+                : none));
 
     /// <summary>
     /// The admin service panel when the host binds no client to the call, which is every admin call today: the plugin cannot

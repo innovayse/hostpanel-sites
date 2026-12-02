@@ -12,6 +12,7 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Changed
 
+- The admin "AI Sites overview" is readable at a glance. It opens with a sentence on what the page is for, then four short tiles (Status as "Connected" or "Not connected", Plugin version, Hosting products, AI credits packs) and a table of the bound products with what each is used for and the credits a new client gets ("120 credits" or "None"). When the plugin is not connected, a warning and the sentence saying what to fix appear under the title. The keys are part of the status, the service addresses and the build commit are no longer shown, and the version has no `+build` suffix. The host gives a plugin product ids only, so the table names products as `#36`. The text keys `admin.keysConfigured` and `admin.productsSummary` are gone; the overview's reply now carries `status`, `connected`, `problem`, `version`, `hostingProducts`, `creditsPacks` and `products`.
 - Built on Hostpanel.Sdk 3.16.0. Preparing an environment now hands the site service the PHP command line binary the host reports for the website's own PHP version, so the deployer runs artisan with the right PHP on any server, with no setting made by hand.
 
 ## [2.3.2] - 2026-11-23
