@@ -31,7 +31,7 @@ lives here.
 | `POST /services/{serviceId}/site/preview-link` | Asks the site service for a short-lived, single-use link to the private preview and answers `{ "url", "expiresAt" }`; the builder's Preview action opens it in a new tab (`openUrlFrom: "url"`). The address is handed on only when its host is the site's own preview domain, its scheme is https (or the http of a dev domain) and it carries no user info. The link is a credential and is never logged (`strict` rate limit, `ViewProductsServices`). |
 | `POST /services/{serviceId}/site/publish` | Publishes the version live on the preview to the live site (client button only; `strict` rate limit, `PlaceNewOrders`; the builder sends the `expectedVersion` it showed, from `publishVersion`). |
 | `POST` / `GET /services/{serviceId}/site/chat`, `GET …/site/chat/status`, `POST …/site/chat/reset` | Streams an AI turn (a message of at most 8000 characters; `heavy` rate limit) into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; after a turn whose stream was cut off (a reload), the history and the status read the conversation from the AI service, show that it still runs and keep its answer once it has ended; starts a new conversation. |
-| `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}` | Dashboard card, admin overview (keys only as "configured"; its connection line is the status check in the admin's language), admin service panel. |
+| `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}` | Dashboard card, admin overview (status, version and the bound products, named from the host's catalog when the host offers it, else `#id`; the status and its fix-it sentence are the status check in the admin's language, keys are never shown), admin service panel. |
 | Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. It asks each service whether it takes the plugin's key and reads no client's data; its sentences name the "site service" and the "AI service", never the services behind them. |
 
 The client area also gets a full-width builder page, `/services/{serviceId}/builder` (`ui.client.pages`, layout `workspace`, permission `ViewProductsServices`), drawn from `package/views/builder.json`: a header with the state badges, Preview (opens the private preview in a new tab) and Publish, then a split of the chat, versions and domain tabs beside a frame of the live site.
@@ -54,8 +54,8 @@ hosting capability makes creating a site answer one sentence and issues nothing.
 
 ### Host version
 
-The plugin needs Hostpanel 0.10.0 or later: that release ships Hostpanel.Sdk 3.16.0, whose hosting access reports the PHP
-command line of a website (`PluginWebsite.PhpCliPath`). `minHostVersion` in `package/plugin.json` is `0.10.0`. When the required host release changes,
+The plugin needs Hostpanel 0.11.0 or later: that release ships Hostpanel.Sdk 3.18.0, which adds the optional product catalog the admin overview names products from, on top of the hosting access that reports the PHP
+command line of a website (`PluginWebsite.PhpCliPath`). `minHostVersion` in `package/plugin.json` is `0.11.0`. When the required host release changes,
 change `minHostVersion` and the constant `RequiredHostVersion` in
 `tests/Innovayse.Hostpanel.Plugins.Sites.Tests/ReleaseMetadataTests.cs` together, and this paragraph with them.
 
@@ -164,7 +164,7 @@ Projects: `src/Innovayse.Hostpanel.Plugins.Sites` and `tests/Innovayse.Hostpanel
 The plugin references the hostpanel SDK as the NuGet package `Hostpanel.Sdk` (renamed from `Innovayse.SDK` in 3.0.0) from
 nuget.org (`nuget.config` lists no other source apart from a commented local line for an unreleased build), pinned to one
 exact version, `[3.16.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
-SDK). 3.16.0 brings the PHP command line of a website on top of `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member. The pin never goes above the SDK that released hosts ship (Hostpanel 0.10.0 and later ship 3.16.0), because a plugin built on a newer SDK does not load on a host with an older one; raise it only together with a code change that needs the newer SDK and a matching `minHostVersion`. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
+SDK). 3.18.0 adds the optional `IPluginHostCatalogApi` (product names for an admin call) on top of 3.16.0, which brings the PHP command line of a website on top of `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member. The pin never goes above the SDK that released hosts ship (Hostpanel 0.11.0 and later ship 3.18.0), because a plugin built on a newer SDK does not load on a host with an older one; raise it only together with a code change that needs the newer SDK and a matching `minHostVersion`. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
 referenced. Dependencies are updated by hand with the code that needs them; no bot opens pull requests here.
 
 Code layout (details in [rules/plugin.md](rules/plugin.md)): `Domain` (owner references, site and credit shapes),

@@ -39,6 +39,9 @@ public sealed class Calls
     /// <summary>The host API of an admin call: bound to no client, so it lists nothing.</summary>
     public FakeHostApi AdminHost { get; } = new();
 
+    /// <summary>A host to give admin calls instead of <see cref="AdminHost"/>, or null.</summary>
+    public IPluginHostApi? AdminHostOverride { get; set; }
+
     /// <summary>The fake upstreams, the site service and the AI service.</summary>
     public FakeHttp Http { get; } = new();
 
@@ -114,7 +117,7 @@ public sealed class Calls
             Route = route.Template,
             Language = language,
             Caller = new PluginCaller { ClientRef = admin ? null : ClientRef, UserRef = "user-ref" },
-            Host = admin ? AdminHost : ClientHost(),
+            Host = admin ? AdminHostOverride ?? AdminHost : ClientHost(),
             Store = admin ? AdminStore : Store,
             RouteValues = values,
             Query = query ?? [],

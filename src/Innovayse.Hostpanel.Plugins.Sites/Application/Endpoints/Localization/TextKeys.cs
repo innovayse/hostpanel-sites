@@ -3,14 +3,23 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 /// <summary>The keys of the <see cref="Texts"/> sentences the admin and chat routes answer with.</summary>
 internal static class TextKeys
 {
-    /// <summary>The admin overview's line saying both keys are configured, never the keys themselves.</summary>
-    public const string AdminKeysConfigured = "admin.keysConfigured";
+    /// <summary>The overview's status word when both services answer.</summary>
+    public const string AdminStatusConnected = "admin.statusConnected";
 
-    /// <summary>
-    /// The admin overview's products line: <c>{0}</c> live hosting and <c>{1}</c> credits product ids, <c>{2}</c> the
-    /// credits SKU.
-    /// </summary>
-    public const string AdminProductsSummary = "admin.productsSummary";
+    /// <summary>The overview's status word when the plugin cannot use its services.</summary>
+    public const string AdminStatusNotConnected = "admin.statusNotConnected";
+
+    /// <summary>The overview's purpose of a hosting product.</summary>
+    public const string AdminPurposeHosting = "admin.purposeHosting";
+
+    /// <summary>The overview's purpose of an AI credits product.</summary>
+    public const string AdminPurposeCredits = "admin.purposeCredits";
+
+    /// <summary>The overview's start credits of a product; <c>{0}</c> is the number.</summary>
+    public const string AdminStartCreditsValue = "admin.startCreditsValue";
+
+    /// <summary>The overview's word for a product with no start credits.</summary>
+    public const string AdminStartCreditsNone = "admin.startCreditsNone";
 
     /// <summary>The note on a refund the AI credits cap: <c>{0}</c> credits already used of <c>{1}</c> granted.</summary>
     public const string RefundCreditsUsed = "refund.creditsUsed";

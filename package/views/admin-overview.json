@@ -3,61 +3,42 @@
   "blocks": [
     {
       "kind": "header",
-      "title": "pages.overview"
-    },
-    {
-      "kind": "stat",
-      "label": "admin.connection",
-      "source": {
+      "title": "pages.overview",
+      "subtitleSource": {
         "route": {
           "method": "get",
           "path": "/overview"
         },
-        "field": "connection"
+        "field": "problem"
+      }
+    },
+    {
+      "kind": "text",
+      "text": "admin.intro"
+    },
+    {
+      "kind": "alert",
+      "tone": "danger",
+      "text": "admin.notConnectedHint",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/overview"
+        },
+        "field": "connected",
+        "equals": false
       }
     },
     {
       "kind": "stat",
-      "label": "admin.sitesApi",
+      "label": "admin.status",
+      "format": "badge",
       "source": {
         "route": {
           "method": "get",
           "path": "/overview"
         },
-        "field": "sitesApi"
-      }
-    },
-    {
-      "kind": "stat",
-      "label": "admin.aiApi",
-      "source": {
-        "route": {
-          "method": "get",
-          "path": "/overview"
-        },
-        "field": "aiApi"
-      }
-    },
-    {
-      "kind": "stat",
-      "label": "admin.keys",
-      "source": {
-        "route": {
-          "method": "get",
-          "path": "/overview"
-        },
-        "field": "keys"
-      }
-    },
-    {
-      "kind": "stat",
-      "label": "admin.products",
-      "source": {
-        "route": {
-          "method": "get",
-          "path": "/overview"
-        },
-        "field": "products"
+        "field": "status"
       }
     },
     {
@@ -70,6 +51,54 @@
         },
         "field": "version"
       }
+    },
+    {
+      "kind": "stat",
+      "label": "admin.hostingProducts",
+      "source": {
+        "route": {
+          "method": "get",
+          "path": "/overview"
+        },
+        "field": "hostingProducts"
+      }
+    },
+    {
+      "kind": "stat",
+      "label": "admin.creditsPacks",
+      "source": {
+        "route": {
+          "method": "get",
+          "path": "/overview"
+        },
+        "field": "creditsPacks"
+      }
+    },
+    {
+      "kind": "table",
+      "id": "products",
+      "title": "admin.productsTitle",
+      "source": {
+        "route": {
+          "method": "get",
+          "path": "/overview"
+        },
+        "field": "products"
+      },
+      "columns": [
+        {
+          "field": "product",
+          "label": "admin.colProduct"
+        },
+        {
+          "field": "purpose",
+          "label": "admin.colPurpose"
+        },
+        {
+          "field": "startCredits",
+          "label": "admin.colStartCredits"
+        }
+      ]
     }
   ]
 }

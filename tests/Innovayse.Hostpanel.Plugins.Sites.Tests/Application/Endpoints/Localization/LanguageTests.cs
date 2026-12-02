@@ -100,23 +100,26 @@ public sealed class LanguageTests
         }
     }
 
-    /// <summary>The admin overview's products line is in the caller's language, and in English for one the host does not speak.</summary>
+    /// <summary>The admin overview's status word, product purposes and start credits are in the caller's language, and in English for one the host does not speak.</summary>
     /// <param name="language">The admin's language.</param>
-    /// <param name="live">The word for the live products.</param>
-    /// <param name="credits">The word for the credits products.</param>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Theory]
-    [InlineData("en", "live ", "credits ")]
-    [InlineData("ru", "рабочий ", "кредиты ")]
-    [InlineData("hy", "աշխատող ", "կրեդիտներ ")]
-    [InlineData("de", "live ", "credits ")]
-    public async Task The_admin_overview_is_in_the_callers_language(string language, string live, string credits)
+    [InlineData("en")]
+    [InlineData("ru")]
+    [InlineData("hy")]
+    [InlineData("de")]
+    public async Task The_admin_overview_is_in_the_callers_language(string language)
     {
         var world = new Calls();
+        world.Http
+            .On(HttpMethod.Get, "/api/v1/access/whoami", HttpStatusCode.OK, "{}")
+            .On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, "{\"balance\":0,\"held\":0,\"available\":0,\"paused\":false}");
 
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null, language), CancellationToken.None));
 
-        overview.GetProperty("products").GetString().Should().StartWith(live).And.Contain(credits);
-        overview.GetProperty("keys").GetString().Should().Be(Texts.Get(TextKeys.AdminKeysConfigured, language));
+        overview.GetProperty("status").GetString().Should().Be(Texts.Get(TextKeys.AdminStatusConnected, language));
+        var first = overview.GetProperty("products").EnumerateArray().First();
+        first.GetProperty("purpose").GetString().Should().Be(Texts.Get(TextKeys.AdminPurposeHosting, language));
+        first.GetProperty("startCredits").GetString().Should().Be(Texts.Get(TextKeys.AdminStartCreditsNone, language));
     }
 }
