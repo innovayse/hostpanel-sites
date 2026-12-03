@@ -93,10 +93,14 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                     return runtime.AdminRoutes.UnboundService(call);
             }
 
-            var (route, problem) = await RouteContext.ReadAsync(call, runtime.Settings, _logger, ct);
-            if (route is null)
+            var read = await RouteContext.ReadAsync(call, runtime.Settings, _logger, ct);
+            if (read.Context is not { } route)
             {
-                return problem!;
+                // The AI site tab is shown on every service of a bound product; on one without a site its reads answer a
+                // note, never the "no such site" problem (#39).
+                return read.OutsideSites && call.Area == PluginArea.Client && call.Method == PluginRouteMethod.Get
+                    ? await runtime.SiteRoutes.OutsideAsync(call, read.Reply!, ct)
+                    : read.Reply!;
             }
 
             return (call.Area, call.Method, call.Route) switch

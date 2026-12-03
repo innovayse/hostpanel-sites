@@ -12,6 +12,9 @@ internal static class SiteStatuses
     /// <summary>The status the plugin answers while a site's creation is begun and not finished.</summary>
     public const string SettingUp = "settingUp";
 
+    /// <summary>The status the plugin answers for a service of the client that holds no AI site (the site is built elsewhere).</summary>
+    public const string Elsewhere = "elsewhere";
+
     /// <summary>The admin panel's status when the host bound no client to the admin call.</summary>
     public const string Unbound = "unbound";
 

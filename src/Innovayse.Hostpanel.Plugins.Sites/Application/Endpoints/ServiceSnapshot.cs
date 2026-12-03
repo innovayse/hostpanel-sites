@@ -10,7 +10,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 /// </summary>
 /// <param name="Prod">The route's live hosting service, or null when it is not one (answered as not found).</param>
 /// <param name="HasActiveCredits">Whether an AI credits service of the caller is active.</param>
-internal sealed record ServiceSnapshot(PluginClientService? Prod, bool HasActiveCredits)
+/// <param name="IsCallers">Whether the host lists the route's service for the caller at all, whatever its product.</param>
+internal sealed record ServiceSnapshot(PluginClientService? Prod, bool HasActiveCredits, bool IsCallers)
 {
     /// <summary>Gets a value indicating whether the live hosting service runs; a suspended one gets no AI and no publish.</summary>
     public bool ProdIsActive => Prod is { Status: PluginServiceStatus.Active };

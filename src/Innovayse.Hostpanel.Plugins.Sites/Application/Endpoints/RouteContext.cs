@@ -79,7 +79,8 @@ internal sealed class RouteContext
         var services = await new ServiceRoles(settings).ReadAsync(call.Host, serviceId, ct);
         if (services.Prod is null)
         {
-            return RouteRead.Ended(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
+            var notFound = Problem(call.Language, HttpStatusCode.NotFound, "site.notFound");
+            return services.IsCallers ? RouteRead.Outside(notFound) : RouteRead.Ended(notFound);
         }
 
         var owner = OwnerRef.FromClientRef(settings.OwnerPrefix, call.Caller.ClientRef);
