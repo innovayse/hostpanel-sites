@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
