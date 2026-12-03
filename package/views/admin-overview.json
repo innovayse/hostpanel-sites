@@ -39,7 +39,19 @@
           "path": "/overview"
         },
         "field": "status"
-      }
+      },
+      "toneWhen": [
+        {
+          "field": "connected",
+          "equals": true,
+          "tone": "success"
+        },
+        {
+          "field": "connected",
+          "equals": false,
+          "tone": "danger"
+        }
+      ]
     },
     {
       "kind": "stat",

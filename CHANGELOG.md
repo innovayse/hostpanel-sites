@@ -6,6 +6,11 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The Status tile of the admin "AI Sites overview" is coloured by the overview's `connected` field: "Connected" is a green badge and "Not connected" a red one, instead of a grey badge for both. The tile uses the stat block's `toneWhen` rules, read from the same overview reply, so the page makes no extra request.
+- Built on Hostpanel.Sdk 3.20.0, which adds `toneWhen`, and records `sdkPackageVersion` `3.20.0`. `minHostVersion` stays 0.12.0, the host release that ships it.
+
 ### Added
 
 - Select elements on the builder preview and let the AI change only those: text and images (innovayse/hostpanel#933). The builder's preview block has a second source, the private preview, framed from a fresh single-use link (`GET /services/{serviceId}/site/preview-frame`, `{ url }`, null when the preview cannot be opened), and declares `selection` on that source only, so the live site offers none; the chat sends it (`selection: true`). `POST /services/{serviceId}/site/selection` answers the chips (`{ items: [{ id, label }] }`), labelled from the site service's copy of the version on the preview, and the builder state names that release (`previewRelease`).

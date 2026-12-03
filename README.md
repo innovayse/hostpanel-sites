@@ -56,7 +56,7 @@ hosting capability makes creating a site answer one sentence and issues nothing.
 
 ### Host version
 
-The plugin needs Hostpanel 0.12.0 or later: the plugin is built on Hostpanel.Sdk 3.19.0, which that release ships, and the package records it as `sdkPackageVersion` `3.19.0`, so a host that ships an older SDK refuses the install instead of failing to load it. The SDK still offers the optional product catalog the admin overview names products from and the hosting access that reports the PHP
+The plugin needs Hostpanel 0.12.0 or later: the plugin is built on Hostpanel.Sdk 3.20.0, which that release ships, whose stat block `toneWhen` colours the admin overview's Status badge, and the package records it as `sdkPackageVersion` `3.20.0`, so a host that ships an older SDK refuses the install instead of failing to load it. The SDK still offers the optional product catalog the admin overview names products from and the hosting access that reports the PHP
 command line of a website (`PluginWebsite.PhpCliPath`). `minHostVersion` in `package/plugin.json` is `0.12.0`. When the required host release changes,
 change `minHostVersion` and the constant `RequiredHostVersion` in
 `tests/Innovayse.Hostpanel.Plugins.Sites.Tests/ReleaseMetadataTests.cs` together, and this paragraph with them.
@@ -166,8 +166,8 @@ Projects: `src/Innovayse.Hostpanel.Plugins.Sites` and `tests/Innovayse.Hostpanel
 
 The plugin references the hostpanel SDK as the NuGet package `Hostpanel.Sdk` (renamed from `Innovayse.SDK` in 3.0.0) from
 nuget.org (`nuget.config` lists no other source apart from a commented local line for an unreleased build), pinned to one
-exact version, `[3.19.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
-SDK). 3.19.0 adds nothing this plugin calls (its new members are optional and belong to other plugin kinds); 3.18.0 adds the optional `IPluginHostCatalogApi` (product names for an admin call) on top of 3.16.0, which brings the PHP command line of a website on top of `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member. The pin never goes above the SDK that released hosts ship (Hostpanel 0.12.0 and later ship 3.19.0), because a plugin built on a newer SDK does not load on a host with an older one; raise it only together with a code change that needs the newer SDK and a matching `minHostVersion`. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
+exact version, `[3.20.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
+SDK). 3.20.0 adds the stat block `toneWhen` the admin overview colours its Status badge with; 3.19.0 adds nothing this plugin calls; 3.18.0 adds the optional `IPluginHostCatalogApi` (product names for an admin call) on top of 3.16.0, which brings the PHP command line of a website on top of `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member. The pin never goes above the SDK that released hosts ship (Hostpanel 0.12.0 and later ship 3.20.0), because a plugin built on a newer SDK does not load on a host with an older one; raise it only together with a code change that needs the newer SDK and a matching `minHostVersion`. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
 referenced. Dependencies are updated by hand with the code that needs them; no bot opens pull requests here.
 
 Code layout (details in [rules/plugin.md](rules/plugin.md)): `Domain` (owner references, site and credit shapes),
