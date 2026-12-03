@@ -80,6 +80,19 @@ public sealed class RouteDispatchTests
         credits.GetProperty("available").GetDecimal().Should().Be(55m);
     }
 
+    /// <summary>A create on a service whose product the host does not bind gets the host's own reason, not a bare not found.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task A_create_on_an_unbound_service_answers_the_hosts_reason()
+    {
+        var world = new Calls();
+
+        var reply = await world.ClientAsync(HostRoutes.SiteCreate, new { slug = "bakery", name = "Bakery" }, serviceId: "12");
+
+        Calls.Problem(reply, HttpStatusCode.Conflict);
+        reply.Code.Should().NotBe("site_not_found");
+    }
+
     /// <summary>Every other call on a service without an AI site, and any call on a service that is not the caller's, stays not found.</summary>
     /// <param name="route">The host route being called.</param>
     /// <param name="serviceId">The service the call names.</param>
@@ -99,7 +112,6 @@ public sealed class RouteDispatchTests
     /// <summary>Calls that keep the not found answer: writes and other reads on a service without a site, and an unknown service.</summary>
     public static TheoryData<HostRoute, string> OutsideRefused => new()
     {
-        { HostRoutes.SiteCreate, "12" },
         { HostRoutes.SiteVersions, "12" },
         { HostRoutes.SiteState, "12" },
         { HostRoutes.SiteGet, "999" },
