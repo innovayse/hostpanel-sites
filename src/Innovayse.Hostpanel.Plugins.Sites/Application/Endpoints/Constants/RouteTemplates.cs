@@ -43,6 +43,12 @@ internal static class RouteTemplates
     /// <summary>Puts the previous version back on the preview (POST).</summary>
     public const string SiteUndo = "/services/{serviceId}/site/undo";
 
+    /// <summary>The address the builder's preview block frames (GET).</summary>
+    public const string SitePreviewFrame = "/services/{serviceId}/site/preview-frame";
+
+    /// <summary>Looks up the elements a reader selected on the preview (POST).</summary>
+    public const string SiteSelection = "/services/{serviceId}/site/selection";
+
     /// <summary>The client dashboard card (GET).</summary>
     public const string DashboardCredits = "/credits";
 

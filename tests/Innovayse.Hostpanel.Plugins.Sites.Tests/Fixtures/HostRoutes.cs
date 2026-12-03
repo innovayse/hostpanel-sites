@@ -36,6 +36,12 @@ public static class HostRoutes
     /// <summary>Issues the link that opens the private preview.</summary>
     public static readonly HostRoute SitePreviewLink = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePreviewLink);
 
+    /// <summary>The address the builder's preview block frames.</summary>
+    public static readonly HostRoute SitePreviewFrame = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SitePreviewFrame);
+
+    /// <summary>Looks up the elements selected on the preview.</summary>
+    public static readonly HostRoute SiteSelection = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteSelection);
+
     /// <summary>Sends a chat message; answers a stream.</summary>
     public static readonly HostRoute ChatSend = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat);
 

@@ -11,7 +11,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 
 /// <summary>
 /// The route that opens a site's private preview: the site service signs a short-lived, single-use link, and the builder
-/// opens it in a new tab. The preview is served in the client's own hosting account, so the plugin never frames it.
+/// opens it in a new tab; the builder's preview block also frames one, read by <see cref="FrameAsync"/>, so the reader can
+/// select elements on it. The preview is served in the client's own hosting account.
 /// </summary>
 internal sealed class PreviewRoutes
 {
@@ -45,20 +46,43 @@ internal sealed class PreviewRoutes
     /// <returns>The link and its expiry, or a problem.</returns>
     public async Task<PluginReply> LinkAsync(RouteContext route, CancellationToken ct)
     {
+        var (link, problem) = await IssueAsync(route, ct);
+        return problem ?? RouteContext.Ok(link!);
+    }
+
+    /// <summary>
+    /// The address the builder's preview block frames: a fresh single-use link, under the same checks as <see cref="LinkAsync"/>.
+    /// A preview that cannot be opened now answers a null address, which the block shows as empty, never a problem.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><c>{ url }</c>.</returns>
+    public async Task<PluginReply> FrameAsync(RouteContext route, CancellationToken ct)
+    {
+        var (link, _) = await IssueAsync(route, ct);
+        return RouteContext.Ok(new PreviewFrameView(link?.Url));
+    }
+
+    /// <summary>Issues a link to the preview after every check, or the problem that stopped it.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The link, or the problem.</returns>
+    private async Task<(PreviewLinkView? Link, PluginReply? Problem)> IssueAsync(RouteContext route, CancellationToken ct)
+    {
         if (!route.Services.ProdIsActive)
         {
-            return route.Problem(HttpStatusCode.Conflict, TextKeys.SiteSuspended);
+            return (null, route.Problem(HttpStatusCode.Conflict, TextKeys.SiteSuspended));
         }
 
         var (site, problem) = await _siteRoutes.SiteAsync(route, ct);
         if (problem is not null || site is null)
         {
-            return problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound");
+            return (null, problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound"));
         }
 
         if (site.Prod?.PreviewDomain is not { Length: > 0 } previewDomain)
         {
-            return route.Problem(HttpStatusCode.Conflict, TextKeys.PreviewNotReady);
+            return (null, route.Problem(HttpStatusCode.Conflict, TextKeys.PreviewNotReady));
         }
 
         PreviewLinkInfo link;
@@ -68,16 +92,16 @@ internal sealed class PreviewRoutes
         }
         catch (UpstreamException ex) when (ex.Code == UpstreamCodes.PreviewNotConfigured)
         {
-            return route.Problem(HttpStatusCode.Conflict, TextKeys.PreviewNotReady);
+            return (null, route.Problem(HttpStatusCode.Conflict, TextKeys.PreviewNotReady));
         }
 
         if (!Opens(link.Url, previewDomain))
         {
             _logger.LogError("The site service issued a preview link for service {ServiceId} that does not open the site's preview domain.", route.ServiceId);
-            return route.Problem(HttpStatusCode.BadGateway, TextKeys.SiteUnavailable);
+            return (null, route.Problem(HttpStatusCode.BadGateway, TextKeys.SiteUnavailable));
         }
 
-        return RouteContext.Ok(new PreviewLinkView(link.Url, link.ExpiresAt));
+        return (new PreviewLinkView(link.Url, link.ExpiresAt), null);
     }
 
     /// <summary>Whether a link opens exactly the preview domain: an absolute address of an allowed scheme and that host, with no user info.</summary>

@@ -8,6 +8,7 @@ using Hostpanel.Sdk.Plugins.Ui;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Chat;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Selection;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
@@ -26,6 +27,9 @@ internal sealed class ChatRoutes
 {
     /// <summary>The member of the send body that carries the message.</summary>
     private const string MessageProperty = "message";
+
+    /// <summary>The member of the send body that carries the elements selected on the preview, if any.</summary>
+    private const string SelectionProperty = "selection";
 
     /// <summary>
     /// What a refused start of a turn carries instead of the exception's own text, which may hold upstream detail;
@@ -48,8 +52,14 @@ internal sealed class ChatRoutes
     /// <summary>The AI service.</summary>
     private readonly IAiSitesApi _ai;
 
+    /// <summary>The site service, for the edit scope of a turn.</summary>
+    private readonly ISitesApi _sitesApi;
+
     /// <summary>Reads the site behind the service.</summary>
     private readonly SiteRoutes _sites;
+
+    /// <summary>Checks the elements selected on the preview.</summary>
+    private readonly SelectionResolver _selection;
 
     /// <summary>Writes the card closing a turn from the version's real state.</summary>
     private readonly TurnResults _results;
@@ -60,14 +70,19 @@ internal sealed class ChatRoutes
     /// <summary>Initializes a new instance of the <see cref="ChatRoutes"/> class.</summary>
     /// <param name="settings">The settings.</param>
     /// <param name="ai">The AI service.</param>
+    /// <param name="sitesApi">The site service, for the edit scope of a turn.</param>
     /// <param name="sites">Reads the site behind the service.</param>
+    /// <param name="selection">Checks the elements selected on the preview.</param>
     /// <param name="results">Writes the card closing a turn.</param>
     /// <param name="logger">Logger.</param>
-    public ChatRoutes(PluginSettings settings, IAiSitesApi ai, SiteRoutes sites, TurnResults results, ILogger logger)
+    public ChatRoutes(
+        PluginSettings settings, IAiSitesApi ai, ISitesApi sitesApi, SiteRoutes sites, SelectionResolver selection, TurnResults results, ILogger logger)
     {
         _settings = settings;
         _ai = ai;
+        _sitesApi = sitesApi;
         _sites = sites;
+        _selection = selection;
         _results = results;
         _logger = logger;
     }
@@ -78,15 +93,33 @@ internal sealed class ChatRoutes
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">The request's cancellation token, for the checks before the stream; the host ends the stream itself.</param>
-    /// <returns>The stream, or 400 for a missing or too long message.</returns>
+    /// <remarks>
+    /// A message may carry <c>selection</c>, the elements the reader selected on the preview. It comes from page script and is
+    /// checked like any untrusted input before anything changes: a malformed one or one naming an element the version on the
+    /// preview does not hold is 400, one made on a release no longer on the preview, or on a version the site's code has moved
+    /// past, is 409. The site service is then told to confine the turn's versions to those elements, and the AI is told which
+    /// they are from the site service's copy of the version (<see cref="SelectionPrompt"/>), never from the frame. A message
+    /// without a selection first ends any confinement an earlier turn left.
+    /// </remarks>
+    /// <returns>The stream, or 400 for a missing or too long message or a bad selection, 409 for a stale one.</returns>
     public async Task<PluginReply> SendAsync(RouteContext route, CancellationToken ct)
     {
-        var message = route.Body() is { } json && json.TryGetProperty(MessageProperty, out var value) && value.ValueKind == JsonValueKind.String
+        var body = route.Body();
+        var message = body is { } json && json.TryGetProperty(MessageProperty, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()!.Trim()
             : string.Empty;
         if (message.Length is 0 or > MaxMessageLength)
         {
             return route.Problem(HttpStatusCode.BadRequest, TextKeys.ChatBadMessage, MaxMessageLength);
+        }
+
+        SelectionClaim? claim = null;
+        if (body is { } sent
+            && sent.TryGetProperty(SelectionProperty, out var selection)
+            && selection.ValueKind != JsonValueKind.Null
+            && !SelectionClaim.TryParse(selection, out claim))
+        {
+            return route.Problem(HttpStatusCode.BadRequest, TextKeys.SelectionBad, SelectionClaim.MaxIds);
         }
 
         if (!route.Services.ProdIsActive)
@@ -105,7 +138,81 @@ internal sealed class ChatRoutes
             return One(Texts.Get(TextKeys.ChatOrderCredits, route.Language, _settings.OrderUrl?.ToString() ?? string.Empty));
         }
 
-        return PluginReply.Stream(TurnAsync(route, site, message, CancellationToken.None));
+        if (claim is null)
+        {
+            await EndScopeAsync(site.Id, ct);
+            return PluginReply.Stream(TurnAsync(route, site, message, message, CancellationToken.None));
+        }
+
+        return await ScopedAsync(route, site, message, claim, ct);
+    }
+
+    /// <summary>
+    /// Sends a message with a checked selection: the claim is looked up again in the site service's copy of the version on
+    /// the preview, the edit scope is set before the AI hears of the turn, and what the AI is told of the elements comes from
+    /// that lookup alone.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="site">The site.</param>
+    /// <param name="message">The customer's message.</param>
+    /// <param name="claim">The well-formed claim.</param>
+    /// <param name="ct">The request's cancellation token.</param>
+    /// <returns>The stream, or a problem; the selection stays the reader's to make again.</returns>
+    private async Task<PluginReply> ScopedAsync(RouteContext route, SiteInfo site, string message, SelectionClaim claim, CancellationToken ct)
+    {
+        var selected = await _selection.ResolveAsync(site, claim, ct);
+        switch (selected.Check)
+        {
+            case SelectionCheck.Stale:
+                return route.Problem(HttpStatusCode.Conflict, TextKeys.SelectionStale);
+            case SelectionCheck.Unknown:
+                return route.Problem(HttpStatusCode.BadRequest, TextKeys.SelectionUnknown);
+            case SelectionCheck.Unavailable:
+                return route.Problem(HttpStatusCode.ServiceUnavailable, TextKeys.SelectionUnavailable);
+        }
+
+        var version = selected.Version!.Value;
+        try
+        {
+            await _sitesApi.SetEditScopeAsync(site.Id, version, claim.Ids, ct);
+        }
+        catch (UpstreamException ex) when (ex.Code == UpstreamCodes.EditScopeBaseMoved)
+        {
+            return route.Problem(HttpStatusCode.Conflict, TextKeys.SelectionBaseMoved);
+        }
+        catch (UpstreamException ex) when (ex.Code is UpstreamCodes.EditScopeInvalid or UpstreamCodes.VersionNotFound)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, TextKeys.SelectionUnknown);
+        }
+        catch (UpstreamException ex)
+        {
+            _logger.LogWarning("The edit scope of site {SiteId} could not be set: {Code} {Status} from {Origin}", site.Id, ex.Code, ex.Status, ex.Origin);
+            return route.Problem(HttpStatusCode.ServiceUnavailable, TextKeys.SelectionUnavailable);
+        }
+
+        var prompt = SelectionPrompt.Compose(message, version, selected.Known);
+        return PluginReply.Stream(TurnAsync(route, site, message, prompt, CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Ends the edit scope an earlier selection set, before a turn without one. The scope is not ended when a scoped turn's
+    /// stream ends, because the AI service runs a turn to its end after its caller left; it is ended here, by the next
+    /// message without a selection. A failure is logged and the message still goes: a scope left
+    /// behind only confines the turn more, it never frees one.
+    /// </summary>
+    /// <param name="siteId">The site.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task EndScopeAsync(Guid siteId, CancellationToken ct)
+    {
+        try
+        {
+            await _sitesApi.ClearEditScopeAsync(siteId, ct);
+        }
+        catch (UpstreamException ex)
+        {
+            _logger.LogWarning("The edit scope of site {SiteId} could not be ended: {Code} {Status} from {Origin}", siteId, ex.Code, ex.Status, ex.Origin);
+        }
     }
 
     /// <summary>
@@ -314,17 +421,18 @@ internal sealed class ChatRoutes
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="site">The site.</param>
-    /// <param name="message">The customer's message, which the history keeps and the AI receives.</param>
+    /// <param name="message">The customer's message, which the history keeps.</param>
+    /// <param name="prompt">What the AI receives: the message, with a scoped turn's instructions around it.</param>
     /// <param name="ct">The token the host enumerates the stream with; it ends the turn when the caller leaves.</param>
     /// <returns>The chat block's events.</returns>
-    private async IAsyncEnumerable<PluginEvent> TurnAsync(RouteContext route, SiteInfo site, string message, [EnumeratorCancellation] CancellationToken ct)
+    private async IAsyncEnumerable<PluginEvent> TurnAsync(RouteContext route, SiteInfo site, string message, string prompt, [EnumeratorCancellation] CancellationToken ct)
     {
         var conversation = await route.Links.ConversationAsync(route.ServiceId, ct);
-        var turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, conversation, message, route.Language), ct);
+        var turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, conversation, prompt, route.Language), ct);
         if (turn.Failure is { Code: UpstreamCodes.ConversationNotFound } && conversation is not null)
         {
             await route.Links.ForgetConversationAsync(route.ServiceId, ct);
-            turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, null, message, route.Language), ct);
+            turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, null, prompt, route.Language), ct);
         }
 
         if (turn.Failure is { } failure)

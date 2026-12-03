@@ -97,6 +97,7 @@
       "site.openBuilder": "Open the site builder",
       "site.addCredits": "Add credits",
       "preview.live": "Live",
+      "preview.preview": "Preview",
       "pages.builder": "AI site builder",
       "publish.failed": "The last publish did not finish. Your live site still shows the earlier version.",
       "site.title": "Your website",
@@ -180,6 +181,7 @@
       "site.openBuilder": "Открыть конструктор сайта",
       "site.addCredits": "Добавить кредиты",
       "preview.live": "Рабочий сайт",
+      "preview.preview": "Предпросмотр",
       "pages.builder": "Конструктор сайта с ИИ",
       "publish.failed": "Последняя публикация не завершилась. На рабочем сайте осталась прежняя версия.",
       "site.title": "Ваш сайт",
@@ -263,6 +265,7 @@
       "site.openBuilder": "Բացել կայքի կառուցիչը",
       "site.addCredits": "Ավելացնել կրեդիտներ",
       "preview.live": "Գործող կայք",
+      "preview.preview": "Նախադիտում",
       "pages.builder": "ԱԲ կայքի կառուցիչ",
       "publish.failed": "Վերջին հրապարակումը չավարտվեց։ Գործող կայքը դեռ ցույց է տալիս նախորդ տարբերակը։",
       "site.title": "Ձեր կայքը",
@@ -402,6 +405,18 @@
       {
         "method": "post",
         "path": "/services/{serviceId}/site/preview-link",
+        "permission": "ViewProductsServices",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "get",
+        "path": "/services/{serviceId}/site/preview-frame",
+        "permission": "ViewProductsServices",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/site/selection",
         "permission": "ViewProductsServices",
         "rateLimit": "strict"
       },

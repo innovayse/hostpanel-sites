@@ -108,6 +108,8 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Site) => await runtime.SiteRoutes.GetAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Site) => await runtime.SiteCreation.CreateAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePreviewLink) => await runtime.PreviewRoutes.LinkAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SitePreviewFrame) => await runtime.PreviewRoutes.FrameAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteSelection) => await runtime.SelectionRoutes.LookupAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteVersions) => await runtime.SiteRoutes.VersionsAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePublish) => await runtime.SiteRoutes.PublishAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteVersionRemove) => await runtime.SiteRoutes.RemoveVersionAsync(route, ct),

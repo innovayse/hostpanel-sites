@@ -318,4 +318,28 @@ internal static class TextKeys
 
     /// <summary>The sentence <c>tool.workingDone</c>.</summary>
     public const string ToolWorkingDone = "tool.workingDone";
+
+    /// <summary>A selection that is not exactly <c>{ releaseId, ids }</c> with well-formed ids, at most <c>{0}</c> of them.</summary>
+    public const string SelectionBad = "selection.bad";
+
+    /// <summary>A selection made on a release that is no longer on the preview.</summary>
+    public const string SelectionStale = "selection.stale";
+
+    /// <summary>A selection naming an element the release on the preview does not have.</summary>
+    public const string SelectionUnknown = "selection.unknown";
+
+    /// <summary>The selected elements cannot be checked: the site service did not answer with the release's elements.</summary>
+    public const string SelectionUnavailable = "selection.unavailable";
+
+    /// <summary>A selection made on a version the site's code has already moved past, so it cannot confine a turn.</summary>
+    public const string SelectionBaseMoved = "selection.baseMoved";
+
+    /// <summary>The word for a text element on a selection chip.</summary>
+    public const string SelectionText = "selection.text";
+
+    /// <summary>The word for an image element on a selection chip.</summary>
+    public const string SelectionImage = "selection.image";
+
+    /// <summary>A version the site service refused because it changed more than the selected elements.</summary>
+    public const string ReasonScope = "result.reason.scope";
 }

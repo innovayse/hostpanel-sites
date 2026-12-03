@@ -21,4 +21,7 @@ internal static class BuilderStateFields
 
     /// <summary>The version on the preview now, null when there is none: <c>PreviewVersion</c>.</summary>
     public const string PreviewVersion = "previewVersion";
+
+    /// <summary>The release on the preview now, which the preview's selection names, null when there is none: <c>PreviewRelease</c>.</summary>
+    public const string PreviewRelease = "previewRelease";
 }
