@@ -4,6 +4,17 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The Status tile of the admin "AI Sites overview" is coloured by the overview's `connected` field: "Connected" is a green badge and "Not connected" a red one, instead of a grey badge for both. The tile uses the stat block's `toneWhen` rules, read from the same overview reply, so the page makes no extra request.
+- Built on Hostpanel.Sdk 3.20.0, which adds `toneWhen`; `sdkPackageVersion` is now `3.20.0`. `minHostVersion` stays 0.12.0, the first host release that ships it.
+
+### Upgrading
+
+- Requires Hostpanel 0.12.0 or later.
+
 ## [2.6.0] - 2026-12-02
 
 ### Changed
