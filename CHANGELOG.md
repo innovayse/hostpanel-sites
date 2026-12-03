@@ -15,7 +15,6 @@ All notable changes to this plugin are documented here. The format follows
 
 - The setting `prodProductIds` is removed (#43). Which hosting products a site is built on is the operator's binding of the slot widgets in the host, and the plugin no longer keeps a second list. A service is one to build on when it already holds a site, or when the host grants hosting access for it (the host refuses that access for a service whose product is not bound). The dashboard card counts the sites of all of the client's services, and the admin overview no longer shows a hosting products tile or rows; it lists the AI credits products only.
 - The two services' older word for the preview environment (the `liveStageRelease` member, the `PUBLISH_STAGE_NOT_VERIFIED_CONFLICT` code and the `deploy_stage` tool) is read in Infrastructure only and turned into the plugin's own names there.
-- Members of the `ISitesApi` and `IAiSitesApi` interfaces no longer repeat the `public` modifier.
 
 ### Upgrading
 
