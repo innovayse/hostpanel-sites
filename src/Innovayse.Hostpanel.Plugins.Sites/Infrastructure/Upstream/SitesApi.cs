@@ -112,6 +112,15 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     public Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct) =>
         SendForAsync<PreviewLinkInfo>(HttpMethod.Post, $"{SitePath(siteId)}/preview-link", null, ct);
 
+    /// <summary>Sets the one origin allowed to frame the site's private preview.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="origin">The origin, <c>https://host[:port]</c>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    public Task SetPreviewFrameOriginAsync(Guid siteId, string origin, CancellationToken ct) =>
+        SendAsync<object>(HttpMethod.Put, $"{SitePath(siteId)}/preview-frame-origin", new PreviewFrameOriginBody(origin), ct);
+
     /// <summary>A page of a site's versions, newest first.</summary>
     /// <param name="siteId">The site's id in the site service.</param>
     /// <param name="pageNumber">The 1-based page number.</param>

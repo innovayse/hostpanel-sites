@@ -22,17 +22,22 @@ internal sealed class PreviewRoutes
     /// <summary>Reads the site behind the service.</summary>
     private readonly SiteRoutes _siteRoutes;
 
+    /// <summary>The client portal's origin, the one that may frame the preview, or null when the host names no https portal.</summary>
+    private readonly string? _frameOrigin;
+
     /// <summary>Logger; never handed the link, whose token is a credential.</summary>
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new instance of the <see cref="PreviewRoutes"/> class.</summary>
     /// <param name="sites">The site service.</param>
     /// <param name="siteRoutes">Reads the site behind the service.</param>
+    /// <param name="frameOrigin">The client portal's origin (see <see cref="FrameOrigin"/>), or null to leave the site service's value as it is.</param>
     /// <param name="logger">Logger.</param>
-    public PreviewRoutes(ISitesApi sites, SiteRoutes siteRoutes, ILogger logger)
+    public PreviewRoutes(ISitesApi sites, SiteRoutes siteRoutes, string? frameOrigin, ILogger logger)
     {
         _sites = sites;
         _siteRoutes = siteRoutes;
+        _frameOrigin = frameOrigin;
         _logger = logger;
     }
 
@@ -46,28 +51,31 @@ internal sealed class PreviewRoutes
     /// <returns>The link and its expiry, or a problem.</returns>
     public async Task<PluginReply> LinkAsync(RouteContext route, CancellationToken ct)
     {
-        var (link, problem) = await IssueAsync(route, ct);
+        var (link, problem) = await IssueAsync(route, framed: false, ct);
         return problem ?? RouteContext.Ok(link!);
     }
 
     /// <summary>
     /// The address the builder's preview block frames: a fresh single-use link, under the same checks as <see cref="LinkAsync"/>.
-    /// A preview that cannot be opened now answers a null address, which the block shows as empty, never a problem.
+    /// A preview that cannot be opened now answers a null address, which the block shows as empty, never a problem. Before the
+    /// link is issued, the site service is told the client portal's origin when the site does not carry it yet, since the
+    /// preview refuses to be framed by any other.
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns><c>{ url }</c>.</returns>
     public async Task<PluginReply> FrameAsync(RouteContext route, CancellationToken ct)
     {
-        var (link, _) = await IssueAsync(route, ct);
+        var (link, _) = await IssueAsync(route, framed: true, ct);
         return RouteContext.Ok(new PreviewFrameView(link?.Url));
     }
 
     /// <summary>Issues a link to the preview after every check, or the problem that stopped it.</summary>
     /// <param name="route">The route context.</param>
+    /// <param name="framed">Whether the link is for the builder's frame, which needs the client portal allowed to frame the preview.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The link, or the problem.</returns>
-    private async Task<(PreviewLinkView? Link, PluginReply? Problem)> IssueAsync(RouteContext route, CancellationToken ct)
+    private async Task<(PreviewLinkView? Link, PluginReply? Problem)> IssueAsync(RouteContext route, bool framed, CancellationToken ct)
     {
         if (!route.Services.ProdIsActive)
         {
@@ -83,6 +91,11 @@ internal sealed class PreviewRoutes
         if (site.Prod?.PreviewDomain is not { Length: > 0 } previewDomain)
         {
             return (null, route.Problem(HttpStatusCode.Conflict, TextKeys.PreviewNotReady));
+        }
+
+        if (framed && !await AllowFramingAsync(route, site, ct))
+        {
+            return (null, route.Problem(HttpStatusCode.BadGateway, TextKeys.SiteUnavailable));
         }
 
         PreviewLinkInfo link;
@@ -102,6 +115,33 @@ internal sealed class PreviewRoutes
         }
 
         return (new PreviewLinkView(link.Url, link.ExpiresAt), null);
+    }
+
+    /// <summary>
+    /// Makes the client portal the origin allowed to frame the site's preview, when the host names one and the site carries
+    /// another (or none). Nothing is sent when they already match.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="site">The client's own site.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>False when the site service failed to take the origin; the failure is logged by its code and status only.</returns>
+    private async Task<bool> AllowFramingAsync(RouteContext route, SiteInfo site, CancellationToken ct)
+    {
+        if (_frameOrigin is null || string.Equals(site.PreviewFrameOrigin, _frameOrigin, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        try
+        {
+            await _sites.SetPreviewFrameOriginAsync(site.Id, _frameOrigin, ct);
+            return true;
+        }
+        catch (UpstreamException ex)
+        {
+            _logger.LogWarning("The preview frame origin of service {ServiceId} could not be set: {Code} {Status} from {Origin}", route.ServiceId, ex.Code, ex.Status, ex.Origin);
+            return false;
+        }
     }
 
     /// <summary>Whether a link opens exactly the preview domain: an absolute address of an allowed scheme and that host, with no user info.</summary>

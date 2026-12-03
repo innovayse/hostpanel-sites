@@ -15,6 +15,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream;
 /// <param name="LastVersionNumber">The number of the latest version; 0 before the first.</param>
 /// <param name="LiveStageRelease">The release live on the preview, or null.</param>
 /// <param name="LiveProdRelease">The release live on prod, or null.</param>
+/// <param name="PreviewFrameOrigin">The one origin allowed to frame the private preview, or null.</param>
 internal sealed record SiteBody(
     Guid Id,
     string Slug,
@@ -24,9 +25,10 @@ internal sealed record SiteBody(
     TargetInfo? Prod,
     int LastVersionNumber,
     string? LiveStageRelease,
-    string? LiveProdRelease)
+    string? LiveProdRelease,
+    string? PreviewFrameOrigin = null)
 {
     /// <summary>The site in the plugin's own vocabulary.</summary>
     /// <returns>The site.</returns>
-    public SiteInfo ToInfo() => new(Id, Slug, DisplayName, OwnerRef, Status, Prod, LastVersionNumber, LiveStageRelease, LiveProdRelease);
+    public SiteInfo ToInfo() => new(Id, Slug, DisplayName, OwnerRef, Status, Prod, LastVersionNumber, LiveStageRelease, LiveProdRelease, PreviewFrameOrigin);
 }

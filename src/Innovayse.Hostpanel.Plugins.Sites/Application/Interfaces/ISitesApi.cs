@@ -55,6 +55,15 @@ internal interface ISitesApi
     /// <returns>The link and its expiry.</returns>
     public Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct);
 
+    /// <summary>
+    /// Sets the one origin allowed to frame the site's private preview; the site service applies it to the preview at once.
+    /// </summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="origin">The origin, <c>https://host[:port]</c>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task SetPreviewFrameOriginAsync(Guid siteId, string origin, CancellationToken ct);
+
     /// <summary>A page of a site's versions, newest first.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="pageNumber">1-based page.</param>

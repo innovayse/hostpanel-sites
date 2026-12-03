@@ -5,6 +5,7 @@ using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Selection;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Fulfilment;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
+using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Microsoft.Extensions.Logging;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application;
@@ -34,7 +35,7 @@ internal sealed class SitesRuntime
         var selection = new SelectionResolver(sites, logger);
         ChatRoutes = new ChatRoutes(settings, ai, sites, SiteRoutes, selection, new TurnResults(sites, logger), logger);
         SelectionRoutes = new SelectionRoutes(SiteRoutes, selection);
-        PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, logger);
+        PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, FrameOrigin.Of(settings.ClientPortalUrl), logger);
         SiteCreation = new SiteCreation(sites, SiteRoutes, logger, time);
     }
 

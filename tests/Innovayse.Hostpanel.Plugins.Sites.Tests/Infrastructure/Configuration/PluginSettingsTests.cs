@@ -168,6 +168,8 @@ public sealed class PluginSettingsTests
     [InlineData("startCredits", "41:500, 41:600")]
     [InlineData("startCredits", "x:500")]
     [InlineData("orderUrl", "javascript:alert(1)")]
+    [InlineData("clientPortalUrl", "javascript:alert(1)")]
+    [InlineData("clientPortalUrl", "not a url")]
     [InlineData("previewPort", "0")]
     [InlineData("previewPort", "70000")]
     [InlineData("previewPort", "abc")]

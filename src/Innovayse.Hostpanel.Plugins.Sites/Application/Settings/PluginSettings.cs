@@ -18,6 +18,9 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 /// The one-time credits a product gives its client on its first paid invoice (<c>startCredits</c>, <c>productId:credits</c> pairs).
 /// </param>
 /// <param name="PreviewPort">The port the live address carries (a dev hosting stand-in that does not serve on 80/443), or null for none.</param>
+/// <param name="ClientPortalUrl">
+/// The host's client portal address, whose https origin alone may frame the private preview; null leaves the site service's value as it is.
+/// </param>
 internal sealed record PluginSettings(
     UpstreamEndpoint SitesApi,
     UpstreamEndpoint AiApi,
@@ -27,7 +30,8 @@ internal sealed record PluginSettings(
     Uri? OrderUrl,
     IReadOnlyList<string> Nameservers,
     IReadOnlyDictionary<int, long> StartCredits,
-    int? PreviewPort = null)
+    int? PreviewPort = null,
+    Uri? ClientPortalUrl = null)
 {
     /// <summary>The plugin id the host keys the settings under.</summary>
     public const string PluginId = "innovayse-sites";

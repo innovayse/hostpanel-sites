@@ -62,6 +62,7 @@
       "pages.overview": "AI Sites overview",
       "settings.aiApiBaseUrl": "AI service address",
       "settings.aiServiceKey": "AI service key",
+      "settings.clientPortalUrl": "Client portal address (https; the only site that may frame the private preview)",
       "settings.creditsAiKey": "AI key for credits (optional, paste it from the AI service)",
       "settings.creditsProductIds": "AI credits product ids (comma-separated)",
       "settings.creditsSku": "AI credits SKU",
@@ -146,6 +147,7 @@
       "pages.overview": "Обзор ИИ-сайтов",
       "settings.aiApiBaseUrl": "Адрес сервиса ИИ",
       "settings.aiServiceKey": "Ключ сервиса ИИ",
+      "settings.clientPortalUrl": "Адрес клиентского портала (https; только он может встраивать закрытый предпросмотр)",
       "settings.creditsAiKey": "ИИ-ключ для кредитов (необязательно, вставьте из сервиса ИИ)",
       "settings.creditsProductIds": "Id продуктов кредитов ИИ (через запятую)",
       "settings.creditsSku": "SKU кредитов ИИ",
@@ -230,6 +232,7 @@
       "pages.overview": "ԱԲ կայքերի ամփոփում",
       "settings.aiApiBaseUrl": "ԱԲ ծառայության հասցեն",
       "settings.aiServiceKey": "ԱԲ ծառայության բանալին",
+      "settings.clientPortalUrl": "Հաճախորդի պորտալի հասցեն (https, միայն այն կարող է ներդնել փակ նախադիտումը)",
       "settings.creditsAiKey": "ԱԲ բանալի կրեդիտների համար (ըստ ցանկության, տեղադրեք ԱԲ ծառայությունից)",
       "settings.creditsProductIds": "ԱԲ կրեդիտների ապրանքների id-ները (ստորակետով)",
       "settings.creditsSku": "ԱԲ կրեդիտների SKU",
@@ -343,6 +346,11 @@
       "key": "previewPort",
       "type": "number",
       "label": "settings.previewPort"
+    },
+    {
+      "key": "clientPortalUrl",
+      "type": "url",
+      "label": "settings.clientPortalUrl"
     },
     {
       "key": "upstreamTimeoutSeconds",
