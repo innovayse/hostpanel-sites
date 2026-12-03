@@ -25,7 +25,7 @@ public sealed class Calls
     public const string PreviewDomain = "preview.bakery.example.test";
 
     /// <summary>The host API of a client call: the live and credits services of this client.</summary>
-    public FakeHostApi Host { get; } = new FakeHostApi().With(Prod, 4, domain: "bakery.example.test").With(12, 6);
+    public FakeHostApi Host { get; } = new FakeHostApi().With(Prod, 4, domain: "bakery.example.test").With(12, 6).WithoutBinding(12);
 
     /// <summary>Whether the host of a client call offers the hosting capability; false makes it an older host with the base API only.</summary>
     public bool HostOffersHosting { get; set; } = true;
@@ -36,14 +36,20 @@ public sealed class Calls
     /// <summary>The plugin-wide store an admin call gets: the host binds no client to it.</summary>
     public FakeStore AdminStore { get; } = new();
 
-    /// <summary>The host API of an admin call: bound to no client, so it lists nothing.</summary>
+    /// <summary>Whether the host binds an admin call about a service to that service's client (it does when it knows the service).</summary>
+    public bool AdminBindsClient { get; set; } = true;
+
+    /// <summary>The host API of an admin call: it lists nothing of the client.</summary>
     public FakeHostApi AdminHost { get; } = new();
 
     /// <summary>A host to give admin calls instead of <see cref="AdminHost"/>, or null.</summary>
     public IPluginHostApi? AdminHostOverride { get; set; }
 
-    /// <summary>The fake upstreams, the site service and the AI service.</summary>
-    public FakeHttp Http { get; } = new();
+    /// <summary>
+    /// The fake upstreams, the site service and the AI service. Ending the site's edit scope, which every message without a
+    /// selection does first, answers 204 unless a test says otherwise.
+    /// </summary>
+    public FakeHttp Http { get; } = new FakeHttp().On(HttpMethod.Delete, $"/api/v1/sites/{SiteId}/edit-scope", HttpStatusCode.NoContent);
 
     /// <summary>Every line the plugin logged, for leak checks.</summary>
     public CapturingLogger Logs { get; } = new();
@@ -110,17 +116,20 @@ public sealed class Calls
             _ => JsonSerializer.SerializeToUtf8Bytes(body),
         };
         var admin = route.Area == PluginArea.Admin;
+
+        // The host resolves the client of an admin call from the service named in the query, and binds the call to it.
+        var aboutClient = admin && AdminBindsClient && serviceId is not null;
         return new PluginCall
         {
             Area = route.Area,
             Method = route.Method,
             Route = route.Template,
             Language = language,
-            Caller = new PluginCaller { ClientRef = admin ? null : ClientRef, UserRef = "user-ref" },
+            Caller = new PluginCaller { ClientRef = !admin || aboutClient ? ClientRef : null, UserRef = "user-ref" },
             Host = admin ? AdminHostOverride ?? AdminHost : ClientHost(),
-            Store = admin ? AdminStore : Store,
+            Store = admin && !aboutClient ? AdminStore : Store,
             RouteValues = values,
-            Query = query ?? [],
+            Query = query ?? (aboutClient ? new Dictionary<string, IReadOnlyList<string>> { ["serviceId"] = [serviceId!] } : []),
             Body = bytes,
             ContentType = body is null ? null : contentType,
         };

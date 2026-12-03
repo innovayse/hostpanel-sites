@@ -16,6 +16,10 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="PreviewState">The latest deployment to the preview, in the words of <paramref name="PublishState"/>.</param>
 /// <param name="PublishVersion">The version on the publish button's label, which the button sends back; null when there is none.</param>
 /// <param name="PreviewVersion">The version on the preview now, which a card's Undo is about; null when there is none.</param>
+/// <param name="PreviewRelease">
+/// The release on the preview now, which the preview block's selection names and the chat route checks a selection against;
+/// null when there is none.
+/// </param>
 internal sealed record BuilderStateView(
     string Headline,
     bool CanPublish,
@@ -31,4 +35,5 @@ internal sealed record BuilderStateView(
     IReadOnlyDictionary<string, string> PreviewNotes,
     string PreviewState,
     int? PublishVersion,
-    int? PreviewVersion = null);
+    int? PreviewVersion = null,
+    string? PreviewRelease = null);

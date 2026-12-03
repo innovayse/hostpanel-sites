@@ -4,12 +4,49 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.6.0] - Unreleased
+## [Unreleased]
 
 ### Changed
 
 - The Status tile of the admin "AI Sites overview" is coloured by the overview's `connected` field: "Connected" is a green badge and "Not connected" a red one, instead of a grey badge for both. The tile uses the stat block's `toneWhen` rules, read from the same overview reply, so the page makes no extra request.
-- Built on Hostpanel.Sdk 3.20.0, which adds `toneWhen`. `minHostVersion` is now 0.12.0, the first host release that ships it.
+- Built on Hostpanel.Sdk 3.20.0, which adds `toneWhen`, and records `sdkPackageVersion` `3.20.0`. `minHostVersion` stays 0.12.0, the host release that ships it.
+
+### Added
+
+- Select elements on the builder preview and let the AI change only those: text and images (innovayse/hostpanel#933). The builder's preview block has a second source, the private preview, framed from a fresh single-use link (`GET /services/{serviceId}/site/preview-frame`, `{ url }`, null when the preview cannot be opened), and declares `selection` on that source only, so the live site offers none; the chat sends it (`selection: true`). `POST /services/{serviceId}/site/selection` answers the chips (`{ items: [{ id, label }] }`), labelled from the site service's copy of the version on the preview, and the builder state names that release (`previewRelease`).
+- A chat message may carry `selection: { releaseId, ids }`. It is page script output and is checked again on the server before anything changes: the exact shape, ids of the site service's form (at most 20, 128 characters), the release still on the preview (409 otherwise) and each id a field of the version behind it (400 otherwise). The plugin then sets the site service's edit scope (`PUT /api/v1/sites/{id}/edit-scope`) on that version, so a version that changes anything else fails its `scoped-edit` check and is never built; the result card says so. The model is told of the elements only from the site service's copy, JSON-encoded in a delimited block named as data, never text from the frame; the history keeps the customer's own message. A version the site's code has moved past is refused with its own sentence. A message without a selection first ends any scope an earlier one left (`DELETE .../edit-scope`); a failure there is logged and the message still goes, since a scope left behind only confines a turn more.
+- The plugin tells the site service which origin may frame the private preview (innovayse/hostpanel#933). The new optional setting `clientPortalUrl` is the host's client portal address; its https origin (`https://host[:port]`, lowercase, path dropped, default port omitted) is sent with `PUT /api/v1/sites/{id}/preview-frame-origin` before the preview frame's link is issued, only when the site's `previewFrameOrigin` differs. An http address, or none, sends nothing. A failure answers a null frame address and is logged by code and status only.
+
+### Upgrading
+
+- Needs the site service with the version elements and the edit scope, and a Hostpanel build with preview selection (`selection` on the preview and chat blocks). The private preview is framed only where the preview's access cookie reaches a framed page; set `clientPortalUrl` to the client portal's https address, and run a site service with `preview-frame-origin` (innovayse-workspace !2294); without it the Preview source of the frame shows no page and selection is not offered there.
+
+## [2.7.0] - 2026-12-03
+
+### Added
+
+- Restore of any earlier version (#43). The Versions tab has a form that puts the version of the number you name on the preview, whichever it is; the live site does not change, and Publish is the separate, confirmed step that follows. A version that is not built, a deployment already under way and an unknown number each get their own sentence.
+- The admin panel of a service now shows the site of that service's client (#43). The host binds an admin call about a service to the service's client, so the panel reads the client's site and its latest versions, and has a "Roll back" action for support that puts the live site back to the version that was live before. It names the version live now as the one to undo, so a stale page cannot undo a newer publish, and it never restores the database. A call the host bound to no client, or to another service than the route names, answers not found. The notice that the host does not tell the plugin whose service it is, and the `unbound` status, are gone.
+
+### Changed
+
+- The setting `prodProductIds` is removed (#43). Which hosting products a site is built on is the operator's binding of the slot widgets in the host, and the plugin no longer keeps a second list. A service is one to build on when it already holds a site, or when the host grants hosting access for it (the host refuses that access for a service whose product is not bound). The dashboard card counts the sites of all of the client's services, and the admin overview no longer shows a hosting products tile or rows; it lists the AI credits products only.
+- The two services' older word for the preview environment (the `liveStageRelease` member, the `PUBLISH_STAGE_NOT_VERIFIED_CONFLICT` code and the `deploy_stage` tool) is read in Infrastructure only and turned into the plugin's own names there.
+
+### Upgrading
+
+- Requires Hostpanel 0.12.0 or later, as 2.6.0 does.
+- The `prodProductIds` setting is no longer read. A value still stored for it is ignored and can be left alone. Before upgrading, check on the Plugins page that the slot widgets of this plugin (the client service tab and the admin service panel) are bound to the hosting product(s) a site is built on: that binding now alone decides which services take a site.
+
+## [2.6.0] - 2026-12-02
+
+### Changed
+
+- Built on Hostpanel.Sdk 3.19.0. `minHostVersion` is now 0.12.0, the host release that ships that SDK, and the manifest records `sdkPackageVersion` `3.19.0`, so a host that ships an older SDK refuses the install with a clear reason instead of failing to load the plugin. Nothing the plugin does changes with the SDK.
+
+### Fixed
+
+- The AI site tab on a client's service that holds no AI site, such as the hosting account a site's stage deploys to, no longer shows "No such site." twice (#39). The site status says the service has no AI site and to open the AI site tab of the service the site is built on, and the AI credits card shows the client's credits. Every other call on such a service, and any call on a service that is not the caller's, still answers not found.
 
 ### Upgrading
 

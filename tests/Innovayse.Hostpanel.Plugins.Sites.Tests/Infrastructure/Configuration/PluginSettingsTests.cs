@@ -28,7 +28,6 @@ public sealed class PluginSettingsTests
         ["integration:innovayse-sites:aiApiBaseUrl"] = "https://ai.example.test/",
         ["integration:innovayse-sites:aiServiceKey"] = AiKey,
         ["integration:innovayse-sites:ownerPrefix"] = "hp1",
-        ["integration:innovayse-sites:prodProductIds"] = "4, 7",
         ["integration:innovayse-sites:creditsProductIds"] = "6",
         ["integration:innovayse-sites:creditsSku"] = "ISITES.credits",
         ["integration:innovayse-sites:orderUrl"] = "https://panel.example.test/store/ai-hosting",
@@ -52,7 +51,6 @@ public sealed class PluginSettingsTests
         settings.AiApi.Key.Should().Be(AiKey);
         settings.SitesApi.Timeout.Should().Be(TimeSpan.FromSeconds(15));
         settings.OwnerPrefix.Should().Be("hp1");
-        settings.ProdProductIds.Should().BeEquivalentTo([4, 7]);
         settings.CreditsProductIds.Should().BeEquivalentTo([6]);
         settings.CreditsSku.Should().Be("isites.credits");
         settings.OrderUrl.Should().Be(new Uri("https://panel.example.test/store/ai-hosting"));
@@ -160,8 +158,6 @@ public sealed class PluginSettingsTests
     [InlineData("aiServiceKey", null)]
     [InlineData("ownerPrefix", "HP-1")]
     [InlineData("ownerPrefix", "abcdefghijklmnopq")]
-    [InlineData("prodProductIds", "4, x")]
-    [InlineData("prodProductIds", "")]
     [InlineData("creditsProductIds", "1;2")]
     [InlineData("startCredits", "41")]
     [InlineData("startCredits", "41:")]
@@ -172,6 +168,8 @@ public sealed class PluginSettingsTests
     [InlineData("startCredits", "41:500, 41:600")]
     [InlineData("startCredits", "x:500")]
     [InlineData("orderUrl", "javascript:alert(1)")]
+    [InlineData("clientPortalUrl", "javascript:alert(1)")]
+    [InlineData("clientPortalUrl", "not a url")]
     [InlineData("previewPort", "0")]
     [InlineData("previewPort", "70000")]
     [InlineData("previewPort", "abc")]

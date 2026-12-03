@@ -22,6 +22,9 @@ internal static class RouteTemplates
     /// <summary>Removes one version the owner no longer needs; the form confirms first.</summary>
     public const string SiteVersionRemove = "/services/{serviceId}/site/versions/remove";
 
+    /// <summary>Puts any earlier version on the preview, so the owner can look at it and publish it (POST).</summary>
+    public const string SiteVersionRestore = "/services/{serviceId}/site/versions/restore";
+
     /// <summary>The caller's AI credits (GET).</summary>
     public const string SiteCredits = "/services/{serviceId}/site/credits";
 
@@ -40,6 +43,12 @@ internal static class RouteTemplates
     /// <summary>Puts the previous version back on the preview (POST).</summary>
     public const string SiteUndo = "/services/{serviceId}/site/undo";
 
+    /// <summary>The address the builder's preview block frames (GET).</summary>
+    public const string SitePreviewFrame = "/services/{serviceId}/site/preview-frame";
+
+    /// <summary>Looks up the elements a reader selected on the preview (POST).</summary>
+    public const string SiteSelection = "/services/{serviceId}/site/selection";
+
     /// <summary>The client dashboard card (GET).</summary>
     public const string DashboardCredits = "/credits";
 
@@ -48,4 +57,7 @@ internal static class RouteTemplates
 
     /// <summary>The site panel of one service (GET, admin area).</summary>
     public const string AdminService = "/services/{serviceId}";
+
+    /// <summary>Puts the live site of one service back to the version that was live before (POST, admin area).</summary>
+    public const string AdminServiceRollback = "/services/{serviceId}/rollback";
 }

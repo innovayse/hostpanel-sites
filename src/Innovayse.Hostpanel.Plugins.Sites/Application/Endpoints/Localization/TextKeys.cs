@@ -9,9 +9,6 @@ internal static class TextKeys
     /// <summary>The overview's status word when the plugin cannot use its services.</summary>
     public const string AdminStatusNotConnected = "admin.statusNotConnected";
 
-    /// <summary>The overview's purpose of a hosting product.</summary>
-    public const string AdminPurposeHosting = "admin.purposeHosting";
-
     /// <summary>The overview's purpose of an AI credits product.</summary>
     public const string AdminPurposeCredits = "admin.purposeCredits";
 
@@ -48,8 +45,23 @@ internal static class TextKeys
     /// <summary>The plugin version shown when the assembly carries no informational version.</summary>
     public const string AdminVersionUnknown = "admin.versionUnknown";
 
-    /// <summary>The admin service panel's notice when the host binds no client to the call.</summary>
-    public const string AdminServiceUnbound = "admin.serviceUnbound";
+    /// <summary>The admin rollback of a site with no earlier live version to go back to.</summary>
+    public const string AdminRollbackNothing = "admin.rollbackNothing";
+
+    /// <summary>The admin rollback of a live site that moved on from the version the page showed.</summary>
+    public const string AdminRollbackStale = "admin.rollbackStale";
+
+    /// <summary>The admin rollback that started.</summary>
+    public const string AdminRollbackStarted = "admin.rollbackStarted";
+
+    /// <summary>The restore that names no version.</summary>
+    public const string RestoreNumber = "restore.number";
+
+    /// <summary>The restore that started; <c>{0}</c> is the version.</summary>
+    public const string RestoreStarted = "restore.started";
+
+    /// <summary>The restore of a version that cannot be put on the preview.</summary>
+    public const string RestoreNotReady = "restore.notReady";
 
     /// <summary>A chat message that is missing, empty or longer than the limit; takes the limit as <c>{0}</c>.</summary>
     public const string ChatBadMessage = "chat.badMessage";
@@ -193,6 +205,9 @@ internal static class TextKeys
     /// <summary>The sentence <c>state.none</c>.</summary>
     public const string StateNone = "state.none";
 
+    /// <summary>The site status on a service that holds no AI site, such as the hosting account a site deploys to.</summary>
+    public const string SiteElsewhere = "site.elsewhere";
+
     /// <summary>The sentence <c>state.live</c>.</summary>
     public const string StateLive = "state.live";
 
@@ -303,4 +318,28 @@ internal static class TextKeys
 
     /// <summary>The sentence <c>tool.workingDone</c>.</summary>
     public const string ToolWorkingDone = "tool.workingDone";
+
+    /// <summary>A selection that is not exactly <c>{ releaseId, ids }</c> with well-formed ids, at most <c>{0}</c> of them.</summary>
+    public const string SelectionBad = "selection.bad";
+
+    /// <summary>A selection made on a release that is no longer on the preview.</summary>
+    public const string SelectionStale = "selection.stale";
+
+    /// <summary>A selection naming an element the release on the preview does not have.</summary>
+    public const string SelectionUnknown = "selection.unknown";
+
+    /// <summary>The selected elements cannot be checked: the site service did not answer with the release's elements.</summary>
+    public const string SelectionUnavailable = "selection.unavailable";
+
+    /// <summary>A selection made on a version the site's code has already moved past, so it cannot confine a turn.</summary>
+    public const string SelectionBaseMoved = "selection.baseMoved";
+
+    /// <summary>The word for a text element on a selection chip.</summary>
+    public const string SelectionText = "selection.text";
+
+    /// <summary>The word for an image element on a selection chip.</summary>
+    public const string SelectionImage = "selection.image";
+
+    /// <summary>A version the site service refused because it changed more than the selected elements.</summary>
+    public const string ReasonScope = "result.reason.scope";
 }

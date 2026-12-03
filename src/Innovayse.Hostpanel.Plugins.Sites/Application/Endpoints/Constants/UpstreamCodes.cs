@@ -15,8 +15,8 @@ internal static class UpstreamCodes
     /// <summary>The site service: the version needs a publish rule approved first.</summary>
     public const string PublishRuleRequired = "PUBLISH_RULE_REQUIRED_CONFLICT";
 
-    /// <summary>The site service: the version asked for is not the one live on the preview now; its code still says <c>STAGE</c>.</summary>
-    public const string PublishPreviewNotVerified = "PUBLISH_STAGE_NOT_VERIFIED_CONFLICT";
+    /// <summary>The site service: the version asked for is not the one live on the preview now.</summary>
+    public const string PublishPreviewNotVerified = "PUBLISH_PREVIEW_NOT_VERIFIED_CONFLICT";
 
     /// <summary>The site service: no version of the site has the number asked for.</summary>
     public const string VersionNotFound = "VERSION_NOT_FOUND";
@@ -26,6 +26,12 @@ internal static class UpstreamCodes
 
     /// <summary>The site service: the version a rollback was asked to undo is no longer live.</summary>
     public const string RollbackVersionMoved = "ROLLBACK_VERSION_MOVED_CONFLICT";
+
+    /// <summary>The site service: the site's code moved past the version a selection was made on.</summary>
+    public const string EditScopeBaseMoved = "EDIT_SCOPE_BASE_MOVED_CONFLICT";
+
+    /// <summary>The site service: a selection names an element the version does not hold.</summary>
+    public const string EditScopeInvalid = "EDIT_SCOPE_VALIDATION_FAILED";
 
     /// <summary>The AI service: the conversation is gone.</summary>
     public const string ConversationNotFound = "CONVERSATION_NOT_FOUND";

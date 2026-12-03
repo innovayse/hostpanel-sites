@@ -14,21 +14,20 @@
   "sdkVersion": "1.0",
   "license": "Proprietary",
   "minHostVersion": "0.12.0",
+  "sdkPackageVersion": "3.20.0",
   "permissions": [],
   "documentationUrl": "https://github.com/innovayse/hostpanel-sites#readme",
   "supportUrl": "https://github.com/innovayse/hostpanel-sites/issues",
   "locales": {
     "en": {
-      "admin.serviceNotice": "Notice",
       "actions.newConversation": "New conversation",
       "actions.newConversationConfirm": "Start a new conversation? The AI forgets this chat; the site stays as it is.",
       "actions.preview": "Preview",
       "actions.publish": "Publish",
       "actions.publishConfirm": "Publish the version that is on the preview to your live site?",
-      "admin.intro": "This page shows whether the AI site builder is connected to its services and which products it is bound to.",
+      "admin.intro": "This page shows whether the AI site builder is connected to its services and which AI credits products it sells.",
       "admin.status": "Status",
       "admin.version": "Plugin version",
-      "admin.hostingProducts": "Hosting products",
       "admin.creditsPacks": "AI credits packs",
       "admin.productsTitle": "Products",
       "admin.colProduct": "Product",
@@ -63,6 +62,7 @@
       "pages.overview": "AI Sites overview",
       "settings.aiApiBaseUrl": "AI service address",
       "settings.aiServiceKey": "AI service key",
+      "settings.clientPortalUrl": "Client portal address (https; the only site that may frame the private preview)",
       "settings.creditsAiKey": "AI key for credits (optional, paste it from the AI service)",
       "settings.creditsProductIds": "AI credits product ids (comma-separated)",
       "settings.creditsSku": "AI credits SKU",
@@ -70,7 +70,6 @@
       "settings.nameservers": "Name servers (one per line)",
       "settings.orderUrl": "Order page address",
       "settings.ownerPrefix": "Owner prefix",
-      "settings.prodProductIds": "Live hosting product ids (comma-separated)",
       "settings.sitesApiBaseUrl": "Sites service address",
       "settings.sitesApiKey": "Sites service key",
       "settings.previewPort": "Site address port (dev only)",
@@ -89,27 +88,31 @@
       "versions.removeTitle": "Remove a version",
       "versions.removeField": "Version number",
       "versions.removeSubmit": "Remove",
+      "versions.restoreTitle": "Restore a version",
+      "versions.restoreField": "Version number",
+      "versions.restoreSubmit": "Put on preview",
+      "admin.rollbackConfirm": "Put the live site back to the version that was live before?",
+      "admin.rollback": "Roll back",
       "versions.number": "Version",
       "versions.status": "Status",
       "site.openBuilder": "Open the site builder",
       "site.addCredits": "Add credits",
       "preview.live": "Live",
+      "preview.preview": "Preview",
       "pages.builder": "AI site builder",
       "publish.failed": "The last publish did not finish. Your live site still shows the earlier version.",
       "site.title": "Your website",
       "versions.checks": "Checks"
     },
     "ru": {
-      "admin.serviceNotice": "Примечание",
       "actions.newConversation": "Новый чат",
       "actions.newConversationConfirm": "Начать новый разговор? ИИ забудет этот чат, сайт останется как есть.",
       "actions.preview": "Предпросмотр",
       "actions.publish": "Опубликовать",
       "actions.publishConfirm": "Опубликовать версию из предпросмотра на рабочий сайт?",
-      "admin.intro": "Здесь видно, подключён ли конструктор сайтов с ИИ к своим сервисам и к каким продуктам он привязан.",
+      "admin.intro": "Здесь видно, подключён ли конструктор сайтов с ИИ к своим сервисам и какие продукты с кредитами ИИ он продаёт.",
       "admin.status": "Статус",
       "admin.version": "Версия плагина",
-      "admin.hostingProducts": "Продукты хостинга",
       "admin.creditsPacks": "Пакеты кредитов ИИ",
       "admin.productsTitle": "Продукты",
       "admin.colProduct": "Продукт",
@@ -144,6 +147,7 @@
       "pages.overview": "Обзор ИИ-сайтов",
       "settings.aiApiBaseUrl": "Адрес сервиса ИИ",
       "settings.aiServiceKey": "Ключ сервиса ИИ",
+      "settings.clientPortalUrl": "Адрес клиентского портала (https; только он может встраивать закрытый предпросмотр)",
       "settings.creditsAiKey": "ИИ-ключ для кредитов (необязательно, вставьте из сервиса ИИ)",
       "settings.creditsProductIds": "Id продуктов кредитов ИИ (через запятую)",
       "settings.creditsSku": "SKU кредитов ИИ",
@@ -151,7 +155,6 @@
       "settings.nameservers": "Серверы имён (по одному в строке)",
       "settings.orderUrl": "Адрес страницы заказа",
       "settings.ownerPrefix": "Префикс владельца",
-      "settings.prodProductIds": "Id продуктов рабочего хостинга (через запятую)",
       "settings.sitesApiBaseUrl": "Адрес сервиса сайтов",
       "settings.sitesApiKey": "Ключ сервиса сайтов",
       "settings.previewPort": "Порт адреса сайта (только для разработки)",
@@ -170,27 +173,31 @@
       "versions.removeTitle": "Удалить версию",
       "versions.removeField": "Номер версии",
       "versions.removeSubmit": "Удалить",
+      "versions.restoreTitle": "Восстановить версию",
+      "versions.restoreField": "Номер версии",
+      "versions.restoreSubmit": "Выложить в предпросмотр",
+      "admin.rollbackConfirm": "Вернуть рабочий сайт к версии, которая была опубликована раньше?",
+      "admin.rollback": "Откатить",
       "versions.number": "Версия",
       "versions.status": "Статус",
       "site.openBuilder": "Открыть конструктор сайта",
       "site.addCredits": "Добавить кредиты",
       "preview.live": "Рабочий сайт",
+      "preview.preview": "Предпросмотр",
       "pages.builder": "Конструктор сайта с ИИ",
       "publish.failed": "Последняя публикация не завершилась. На рабочем сайте осталась прежняя версия.",
       "site.title": "Ваш сайт",
       "versions.checks": "Проверки"
     },
     "hy": {
-      "admin.serviceNotice": "Ծանուցում",
       "actions.newConversation": "Նոր զրույց",
       "actions.newConversationConfirm": "Սկսե՞լ նոր զրույց։ ԱԲ-ն կմոռանա այս զրույցը, կայքը կմնա նույնը։",
       "actions.preview": "Նախադիտում",
       "actions.publish": "Հրապարակել",
       "actions.publishConfirm": "Հրապարակե՞լ նախադիտման տարբերակը ձեր գործող կայքում։",
-      "admin.intro": "Այստեղ երևում է՝ ԱԲ կայքերի կառուցիչը միացված է իր ծառայություններին, թե ոչ, և որ ապրանքներին է կապված։",
+      "admin.intro": "Այստեղ երևում է՝ ԱԲ կայքերի կառուցիչը միացված է իր ծառայություններին, թե ոչ, և ԱԲ կրեդիտների որ ապրանքներն է վաճառում։",
       "admin.status": "Կարգավիճակ",
       "admin.version": "Պլագինի տարբերակ",
-      "admin.hostingProducts": "Հոսթինգի ապրանքներ",
       "admin.creditsPacks": "ԱԲ կրեդիտների փաթեթներ",
       "admin.productsTitle": "Ապրանքներ",
       "admin.colProduct": "Ապրանք",
@@ -225,6 +232,7 @@
       "pages.overview": "ԱԲ կայքերի ամփոփում",
       "settings.aiApiBaseUrl": "ԱԲ ծառայության հասցեն",
       "settings.aiServiceKey": "ԱԲ ծառայության բանալին",
+      "settings.clientPortalUrl": "Հաճախորդի պորտալի հասցեն (https, միայն այն կարող է ներդնել փակ նախադիտումը)",
       "settings.creditsAiKey": "ԱԲ բանալի կրեդիտների համար (ըստ ցանկության, տեղադրեք ԱԲ ծառայությունից)",
       "settings.creditsProductIds": "ԱԲ կրեդիտների ապրանքների id-ները (ստորակետով)",
       "settings.creditsSku": "ԱԲ կրեդիտների SKU",
@@ -232,7 +240,6 @@
       "settings.nameservers": "Անունների սերվերներ (մեկական տողում)",
       "settings.orderUrl": "Պատվերի էջի հասցեն",
       "settings.ownerPrefix": "Սեփականատիրոջ նախածանց",
-      "settings.prodProductIds": "Գործող հոսթինգի ապրանքների id-ները (ստորակետով)",
       "settings.sitesApiBaseUrl": "Կայքերի ծառայության հասցեն",
       "settings.sitesApiKey": "Կայքերի ծառայության բանալին",
       "settings.previewPort": "Կայքի հասցեի պորտ (միայն մշակման համար)",
@@ -251,11 +258,17 @@
       "versions.removeTitle": "Ջնջել տարբերակը",
       "versions.removeField": "Տարբերակի համարը",
       "versions.removeSubmit": "Ջնջել",
+      "versions.restoreTitle": "Վերականգնել տարբերակը",
+      "versions.restoreField": "Տարբերակի համարը",
+      "versions.restoreSubmit": "Տեղադրել նախադիտման մեջ",
+      "admin.rollbackConfirm": "Գործող կայքը վերադարձնե՞լ նախկինում հրապարակված տարբերակին։",
+      "admin.rollback": "Հետ տանել",
       "versions.number": "Տարբերակ",
       "versions.status": "Կարգավիճակ",
       "site.openBuilder": "Բացել կայքի կառուցիչը",
       "site.addCredits": "Ավելացնել կրեդիտներ",
       "preview.live": "Գործող կայք",
+      "preview.preview": "Նախադիտում",
       "pages.builder": "ԱԲ կայքի կառուցիչ",
       "publish.failed": "Վերջին հրապարակումը չավարտվեց։ Գործող կայքը դեռ ցույց է տալիս նախորդ տարբերակը։",
       "site.title": "Ձեր կայքը",
@@ -305,12 +318,6 @@
       "label": "settings.ownerPrefix"
     },
     {
-      "key": "prodProductIds",
-      "type": "text",
-      "required": true,
-      "label": "settings.prodProductIds"
-    },
-    {
       "key": "creditsProductIds",
       "type": "text",
       "label": "settings.creditsProductIds"
@@ -339,6 +346,11 @@
       "key": "previewPort",
       "type": "number",
       "label": "settings.previewPort"
+    },
+    {
+      "key": "clientPortalUrl",
+      "type": "url",
+      "label": "settings.clientPortalUrl"
     },
     {
       "key": "upstreamTimeoutSeconds",
@@ -377,6 +389,12 @@
         "rateLimit": "strict"
       },
       {
+        "method": "post",
+        "path": "/services/{serviceId}/site/versions/restore",
+        "permission": "PlaceNewOrders",
+        "rateLimit": "strict"
+      },
+      {
         "method": "get",
         "path": "/services/{serviceId}/site/credits",
         "permission": "ViewProductsServices"
@@ -395,6 +413,18 @@
       {
         "method": "post",
         "path": "/services/{serviceId}/site/preview-link",
+        "permission": "ViewProductsServices",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "get",
+        "path": "/services/{serviceId}/site/preview-frame",
+        "permission": "ViewProductsServices",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/site/selection",
         "permission": "ViewProductsServices",
         "rateLimit": "strict"
       },
@@ -434,6 +464,10 @@
       {
         "method": "get",
         "path": "/services/{serviceId}"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/rollback"
       }
     ]
   },

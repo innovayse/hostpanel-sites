@@ -10,7 +10,6 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 /// <param name="SitesApi">The site service, with the Owner key.</param>
 /// <param name="AiApi">The AI service, with the Sites service key.</param>
 /// <param name="OwnerPrefix">The owner reference prefix.</param>
-/// <param name="ProdProductIds">The live hosting products.</param>
 /// <param name="CreditsProductIds">The AI credits products (besides the SKU).</param>
 /// <param name="CreditsSku">The AI credits SKU, lowercased.</param>
 /// <param name="OrderUrl">The storefront page that sells the hosting and credits products, or null.</param>
@@ -19,17 +18,20 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 /// The one-time credits a product gives its client on its first paid invoice (<c>startCredits</c>, <c>productId:credits</c> pairs).
 /// </param>
 /// <param name="PreviewPort">The port the live address carries (a dev hosting stand-in that does not serve on 80/443), or null for none.</param>
+/// <param name="ClientPortalUrl">
+/// The host's client portal address, whose https origin alone may frame the private preview; null leaves the site service's value as it is.
+/// </param>
 internal sealed record PluginSettings(
     UpstreamEndpoint SitesApi,
     UpstreamEndpoint AiApi,
     string OwnerPrefix,
-    IReadOnlySet<int> ProdProductIds,
     IReadOnlySet<int> CreditsProductIds,
     string CreditsSku,
     Uri? OrderUrl,
     IReadOnlyList<string> Nameservers,
     IReadOnlyDictionary<int, long> StartCredits,
-    int? PreviewPort = null)
+    int? PreviewPort = null,
+    Uri? ClientPortalUrl = null)
 {
     /// <summary>The plugin id the host keys the settings under.</summary>
     public const string PluginId = "innovayse-sites";
@@ -47,7 +49,7 @@ internal sealed record PluginSettings(
     public const int MaxAiKeyLength = 512;
 
     /// <summary>Describes the settings without any key.</summary>
-    /// <returns>The addresses, prefix and product ids.</returns>
+    /// <returns>The addresses and the prefix.</returns>
     public override string ToString() =>
-        $"sites {SitesApi}, ai {AiApi}, prefix {OwnerPrefix}, prod [{string.Join(',', ProdProductIds)}]";
+        $"sites {SitesApi}, ai {AiApi}, prefix {OwnerPrefix}";
 }

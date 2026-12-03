@@ -60,8 +60,7 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     /// <returns>The site the site service created.</returns>
     /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
     public Task<SiteInfo> CreateSiteAsync(string slug, string displayName, string ownerRef, CancellationToken ct) =>
-        SendForAsync<SiteInfo>(
-            HttpMethod.Post, SitesRoute, new NewSiteBody(slug, displayName, OwnerRef.Normalize(ownerRef)), ct);
+        SendSiteAsync(HttpMethod.Post, SitesRoute, new NewSiteBody(slug, displayName, OwnerRef.Normalize(ownerRef)), ct);
 
     /// <summary>An owner's sites, the first <see cref="OwnerSitesPageSize"/>.</summary>
     /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
@@ -74,7 +73,7 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
         var path = string.Create(
             CultureInfo.InvariantCulture,
             $"{SitesRoute}?ownerRef={owner}&pageNumber=1&pageSize={OwnerSitesPageSize}");
-        return (await SendForAsync<Page<SiteInfo>>(HttpMethod.Get, path, null, ct)).Items;
+        return [.. (await SendForAsync<Page<SiteBody>>(HttpMethod.Get, path, null, ct)).Items.Select(site => site.ToInfo())];
     }
 
     /// <summary>One site.</summary>
@@ -83,7 +82,7 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     /// <returns>The site.</returns>
     /// <exception cref="UpstreamException">The site service refused (404 when unknown), failed or timed out.</exception>
     public Task<SiteInfo> GetSiteAsync(Guid siteId, CancellationToken ct) =>
-        SendForAsync<SiteInfo>(HttpMethod.Get, SitePath(siteId), null, ct);
+        SendSiteAsync(HttpMethod.Get, SitePath(siteId), null, ct);
 
     /// <summary>Sets the hosting account of a site.</summary>
     /// <param name="siteId">The site's id in the site service.</param>
@@ -112,6 +111,15 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     /// <exception cref="UpstreamException">The site service refused (409 while no preview domain is set), failed or did not answer in time.</exception>
     public Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct) =>
         SendForAsync<PreviewLinkInfo>(HttpMethod.Post, $"{SitePath(siteId)}/preview-link", null, ct);
+
+    /// <summary>Sets the one origin allowed to frame the site's private preview.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="origin">The origin, <c>https://host[:port]</c>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    public Task SetPreviewFrameOriginAsync(Guid siteId, string origin, CancellationToken ct) =>
+        SendAsync<object>(HttpMethod.Put, $"{SitePath(siteId)}/preview-frame-origin", new PreviewFrameOriginBody(origin), ct);
 
     /// <summary>A page of a site's versions, newest first.</summary>
     /// <param name="siteId">The site's id in the site service.</param>
@@ -146,6 +154,43 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
         }
     }
 
+    /// <summary>The fields of a version a customer may select on the preview.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="number">The version.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The elements, or null when the site service does not know that version.</returns>
+    /// <exception cref="UpstreamException">The site service refused otherwise, failed or did not answer in time.</exception>
+    public async Task<IReadOnlyList<ElementInfo>?> ListElementsAsync(Guid siteId, int number, CancellationToken ct)
+    {
+        try
+        {
+            var path = string.Create(CultureInfo.InvariantCulture, $"{SitePath(siteId)}/versions/{number}/elements");
+            return await SendForAsync<List<ElementInfo>>(HttpMethod.Get, path, null, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Confines the versions committed from now on to elements selected on a version.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="baseVersion">The version the selection was made on.</param>
+    /// <param name="paths">The selected element ids.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    public Task SetEditScopeAsync(Guid siteId, int baseVersion, IReadOnlyList<string> paths, CancellationToken ct) =>
+        SendAsync<object>(HttpMethod.Put, $"{SitePath(siteId)}/edit-scope", new EditScopeBody(baseVersion, paths), ct);
+
+    /// <summary>Ends the confinement of a site's edits.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    public Task ClearEditScopeAsync(Guid siteId, CancellationToken ct) =>
+        SendAsync<object>(HttpMethod.Delete, $"{SitePath(siteId)}/edit-scope", null, ct);
+
     /// <summary>Publishes a version to prod.</summary>
     /// <param name="siteId">The site's id in the site service.</param>
     /// <param name="number">The number of the version to publish.</param>
@@ -179,6 +224,27 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     public Task<DeploymentInfo> RollbackPreviewAsync(Guid siteId, int expectedVersion, CancellationToken ct) =>
         SendForAsync<DeploymentInfo>(HttpMethod.Post, $"{SitePath(siteId)}/{SiteEnvironment.Preview.ToPathSegment()}/rollback", new RollbackBody(expectedVersion), ct);
 
+    /// <summary>Puts a built version on the preview.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="number">The number of the version to put on the preview.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The running deployment.</returns>
+    /// <exception cref="UpstreamException">The site service refused (404 for a version it does not hold, 409 for one not built or a deployment under way), failed or timed out.</exception>
+    public Task<DeploymentInfo> DeployPreviewAsync(Guid siteId, int number, CancellationToken ct)
+    {
+        var path = string.Create(CultureInfo.InvariantCulture, $"{SitePath(siteId)}/versions/{number}/deploy-{SiteEnvironment.Preview.ToPathSegment()}");
+        return SendForAsync<DeploymentInfo>(HttpMethod.Post, path, null, ct);
+    }
+
+    /// <summary>Puts the release that was live before the current one back on the live site.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="expectedVersion">The version the caller means to undo.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The running deployment.</returns>
+    /// <exception cref="UpstreamException">The site service refused (409 with nothing to go back to or another version live), failed or timed out.</exception>
+    public Task<DeploymentInfo> RollbackProdAsync(Guid siteId, int expectedVersion, CancellationToken ct) =>
+        SendForAsync<DeploymentInfo>(HttpMethod.Post, $"{SitePath(siteId)}/{SiteEnvironment.Prod.ToPathSegment()}/rollback", new RollbackBody(expectedVersion), ct);
+
     /// <summary>The newest deployment of an environment.</summary>
     /// <param name="siteId">The site's id in the site service.</param>
     /// <param name="environment">The preview or the live site (prod).</param>
@@ -191,6 +257,15 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
         var path = $"{SitePath(siteId)}/deployments?environment={environment.ToPathSegment()}&pageNumber=1&pageSize=1";
         return (await SendForAsync<Page<DeploymentInfo>>(HttpMethod.Get, path, null, ct)).Items.FirstOrDefault();
     }
+
+    /// <summary>Sends a request whose answer is one site and reads it in the plugin's vocabulary.</summary>
+    /// <param name="method">The method.</param>
+    /// <param name="path">The path, relative to the base address.</param>
+    /// <param name="body">The body, or null.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The site.</returns>
+    private async Task<SiteInfo> SendSiteAsync(HttpMethod method, string path, object? body, CancellationToken ct) =>
+        (await SendForAsync<SiteBody>(method, path, body, ct)).ToInfo();
 
     /// <summary>The path of one site.</summary>
     /// <param name="siteId">The site's id in the site service.</param>

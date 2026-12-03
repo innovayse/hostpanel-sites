@@ -55,6 +55,15 @@ internal interface ISitesApi
     /// <returns>The link and its expiry.</returns>
     public Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct);
 
+    /// <summary>
+    /// Sets the one origin allowed to frame the site's private preview; the site service applies it to the preview at once.
+    /// </summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="origin">The origin, <c>https://host[:port]</c>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task SetPreviewFrameOriginAsync(Guid siteId, string origin, CancellationToken ct);
+
     /// <summary>A page of a site's versions, newest first.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="pageNumber">1-based page.</param>
@@ -70,12 +79,50 @@ internal interface ISitesApi
     /// <returns>The version, or null when no version of the site holds that release.</returns>
     public Task<VersionInfo?> FindVersionByReleaseAsync(Guid siteId, string releaseId, CancellationToken ct);
 
+    /// <summary>The fields of a version a customer may select on the preview, read from that version's own commit.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="number">Version number.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The elements, or null when the site service does not know that version (404).</returns>
+    public Task<IReadOnlyList<ElementInfo>?> ListElementsAsync(Guid siteId, int number, CancellationToken ct);
+
+    /// <summary>
+    /// Confines the versions committed from now on to elements selected on a version: the site service fails the check of any
+    /// version that differs from that one outside them, so it is never built.
+    /// </summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="baseVersion">The version the selection was made on.</param>
+    /// <param name="paths">The selected element ids, each one known to that version.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task SetEditScopeAsync(Guid siteId, int baseVersion, IReadOnlyList<string> paths, CancellationToken ct);
+
+    /// <summary>Ends the confinement of a site's edits; versions committed under it stay confined.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task ClearEditScopeAsync(Guid siteId, CancellationToken ct);
+
     /// <summary>Puts the release that was live on the preview before the current one back.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="expectedVersion">The version the caller means to undo; another one live refuses the rollback.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The running deployment.</returns>
     public Task<DeploymentInfo> RollbackPreviewAsync(Guid siteId, int expectedVersion, CancellationToken ct);
+
+    /// <summary>Puts a built version on the preview, whichever it is; the live site is not touched.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="number">Version number.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The running deployment.</returns>
+    public Task<DeploymentInfo> DeployPreviewAsync(Guid siteId, int number, CancellationToken ct);
+
+    /// <summary>Puts the release that was live before the current one back on the live site, with no database restore.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="expectedVersion">The version the caller means to undo; another one live refuses the rollback.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The running deployment.</returns>
+    public Task<DeploymentInfo> RollbackProdAsync(Guid siteId, int expectedVersion, CancellationToken ct);
 
     /// <summary>The newest deployment of an environment, or null before the first.</summary>
     /// <param name="siteId">Site.</param>

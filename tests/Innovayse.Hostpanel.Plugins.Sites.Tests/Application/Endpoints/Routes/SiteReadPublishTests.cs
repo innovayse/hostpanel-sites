@@ -310,13 +310,15 @@ public sealed class SiteReadPublishTests
         credits.GetProperty("paused").GetBoolean().Should().BeFalse();
     }
 
-    /// <summary>A service that is not a positive live hosting id is not found.</summary>
+    /// <summary>
+    /// A service id that is not positive, or not one the host lists for the caller, is not found. A service of the caller
+    /// without an AI site answers a note instead (<see cref="RouteDispatchTests"/>).
+    /// </summary>
     /// <param name="serviceId">The service id the route is called with.</param>
     [Theory]
     [InlineData("abc")]
     [InlineData("-1")]
     [InlineData("0")]
-    [InlineData("12")]
     [InlineData("13")]
     public async Task A_service_that_is_not_a_positive_live_hosting_id_is_not_found(string serviceId)
     {

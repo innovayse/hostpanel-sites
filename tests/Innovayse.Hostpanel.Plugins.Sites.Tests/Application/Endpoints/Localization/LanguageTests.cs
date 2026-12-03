@@ -119,7 +119,7 @@ public sealed class LanguageTests
 
         overview.GetProperty("status").GetString().Should().Be(Texts.Get(TextKeys.AdminStatusConnected, language));
         var first = overview.GetProperty("products").EnumerateArray().First();
-        first.GetProperty("purpose").GetString().Should().Be(Texts.Get(TextKeys.AdminPurposeHosting, language));
+        first.GetProperty("purpose").GetString().Should().Be(Texts.Get(TextKeys.AdminPurposeCredits, language));
         first.GetProperty("startCredits").GetString().Should().Be(Texts.Get(TextKeys.AdminStartCreditsNone, language));
     }
 }

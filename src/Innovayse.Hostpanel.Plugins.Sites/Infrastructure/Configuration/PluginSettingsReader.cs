@@ -52,12 +52,7 @@ internal static class PluginSettingsReader
             return Invalid("ownerPrefix");
         }
 
-        if (Ids(Value("prodProductIds"), required: true) is not { } prod)
-        {
-            return Invalid("prodProductIds");
-        }
-
-        if (Ids(Value("creditsProductIds"), required: false) is not { } credits)
+        if (Ids(Value("creditsProductIds")) is not { } credits)
         {
             return Invalid("creditsProductIds");
         }
@@ -72,6 +67,13 @@ internal static class PluginSettingsReader
             && (!Uri.TryCreate(order, UriKind.Absolute, out orderUrl) || orderUrl.Scheme is not ("https" or "http")))
         {
             return Invalid("orderUrl");
+        }
+
+        Uri? clientPortalUrl = null;
+        if (Value("clientPortalUrl") is { Length: > 0 } portal
+            && (!Uri.TryCreate(portal, UriKind.Absolute, out clientPortalUrl) || clientPortalUrl.Scheme is not ("https" or "http")))
+        {
+            return Invalid("clientPortalUrl");
         }
 
         var seconds = PluginSettings.DefaultTimeoutSeconds;
@@ -103,13 +105,13 @@ internal static class PluginSettingsReader
                 new UpstreamEndpoint(sitesUrl, sitesKey, limit),
                 new UpstreamEndpoint(aiUrl, aiServiceKey, limit, creditsAiKey),
                 prefix!,
-                prod,
                 credits,
                 sku,
                 orderUrl,
                 nameservers,
                 startCredits,
-                previewPort),
+                previewPort,
+                clientPortalUrl),
             null);
     }
 
@@ -166,9 +168,8 @@ internal static class PluginSettingsReader
 
     /// <summary>A comma-separated list of positive product ids.</summary>
     /// <param name="value">The setting.</param>
-    /// <param name="required">Whether an empty list is refused.</param>
-    /// <returns>The ids, or null when an item is not one or a required list is empty.</returns>
-    private static HashSet<int>? Ids(string? value, bool required)
+    /// <returns>The ids (none for an empty setting), or null when an item is not one.</returns>
+    private static HashSet<int>? Ids(string? value)
     {
         var ids = new HashSet<int>();
         foreach (var item in (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -181,6 +182,6 @@ internal static class PluginSettingsReader
             ids.Add(id);
         }
 
-        return required && ids.Count == 0 ? null : ids;
+        return ids;
     }
 }

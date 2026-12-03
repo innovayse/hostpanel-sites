@@ -1,9 +1,11 @@
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Chat;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Hosting;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Selection;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Fulfilment;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
+using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Microsoft.Extensions.Logging;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application;
@@ -30,8 +32,10 @@ internal sealed class SitesRuntime
         SiteRoutes = new SiteRoutes(settings, sites, ai, logger);
         AdminRoutes = new AdminRoutes(settings, sites, ai, SiteRoutes, logger);
         BuilderRoutes = new BuilderRoutes(settings, sites, ai, SiteRoutes, logger);
-        ChatRoutes = new ChatRoutes(settings, ai, SiteRoutes, new TurnResults(sites, logger), logger);
-        PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, logger);
+        var selection = new SelectionResolver(sites, logger);
+        ChatRoutes = new ChatRoutes(settings, ai, sites, SiteRoutes, selection, new TurnResults(sites, logger), logger);
+        SelectionRoutes = new SelectionRoutes(SiteRoutes, selection);
+        PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, FrameOrigin.Of(settings.ClientPortalUrl), logger);
         SiteCreation = new SiteCreation(sites, SiteRoutes, logger, time);
     }
 
@@ -61,6 +65,9 @@ internal sealed class SitesRuntime
 
     /// <summary>Gets the preview link route.</summary>
     public PreviewRoutes PreviewRoutes { get; }
+
+    /// <summary>Gets the lookup behind the preview's selection chips.</summary>
+    public SelectionRoutes SelectionRoutes { get; }
 
     /// <summary>Gets the site creation.</summary>
     public SiteCreation SiteCreation { get; }

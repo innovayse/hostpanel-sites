@@ -21,6 +21,9 @@ public static class HostRoutes
     /// <summary>The client's version removal.</summary>
     public static readonly HostRoute SiteVersionRemove = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteVersionRemove);
 
+    /// <summary>Puts any earlier version on the preview.</summary>
+    public static readonly HostRoute SiteVersionRestore = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteVersionRestore);
+
     /// <summary>Reads the caller's AI credits on the service tab.</summary>
     public static readonly HostRoute SiteCredits = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteCredits);
 
@@ -32,6 +35,12 @@ public static class HostRoutes
 
     /// <summary>Issues the link that opens the private preview.</summary>
     public static readonly HostRoute SitePreviewLink = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePreviewLink);
+
+    /// <summary>The address the builder's preview block frames.</summary>
+    public static readonly HostRoute SitePreviewFrame = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SitePreviewFrame);
+
+    /// <summary>Looks up the elements selected on the preview.</summary>
+    public static readonly HostRoute SiteSelection = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteSelection);
 
     /// <summary>Sends a chat message; answers a stream.</summary>
     public static readonly HostRoute ChatSend = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat);
@@ -53,4 +62,7 @@ public static class HostRoutes
 
     /// <summary>Reads the admin site panel of one service.</summary>
     public static readonly HostRoute AdminService = new(PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService);
+
+    /// <summary>Rolls the live site of one service back to the version live before.</summary>
+    public static readonly HostRoute AdminServiceRollback = new(PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminServiceRollback);
 }

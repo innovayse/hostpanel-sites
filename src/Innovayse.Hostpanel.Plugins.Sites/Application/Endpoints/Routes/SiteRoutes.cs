@@ -71,6 +71,30 @@ internal sealed class SiteRoutes
     /// <returns>The site, or <c>hasSite: false</c>.</returns>
     public Task<PluginReply> GetAsync(RouteContext route, CancellationToken ct) => ReadAsync(route, ct, null);
 
+    /// <summary>
+    /// A read the AI site tab makes on a service of the caller that holds no AI site, such as the hosting account a site's
+    /// stage is deployed to: the site status is a note that names where the site is built, the credits are the client's
+    /// own, and any other read keeps <paramref name="otherwise"/>.
+    /// </summary>
+    /// <param name="call">The call, a client read whose service the plugin builds no site on.</param>
+    /// <param name="otherwise">The reply for a route without a neutral answer.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The reply.</returns>
+    public async Task<PluginReply> OutsideAsync(PluginCall call, PluginReply otherwise, CancellationToken ct)
+    {
+        switch (call.Route)
+        {
+            case RouteTemplates.Site:
+                return RouteContext.Ok(new NoSiteView(
+                    false, SiteStatuses.Elsewhere, Texts.Get(TextKeys.SiteElsewhere, call.Language), _settings.Nameservers.ToViews(), false));
+            case RouteTemplates.SiteCredits when call.Caller.ClientRef is { Length: > 0 } clientRef:
+                var credits = await _ai.GetCreditsAsync(OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
+                return RouteContext.Ok(credits.ToView());
+            default:
+                return otherwise;
+        }
+    }
+
     /// <summary>The site of the service, with the sentence a form shows after it changed the site.</summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -175,6 +199,51 @@ internal sealed class SiteRoutes
         }
 
         return RouteContext.Ok(new { message = Texts.Get("versions.removed", route.Language) });
+    }
+
+    /// <summary>
+    /// Puts an earlier version, whichever it is, on the preview, so the owner can look at it and publish it. The live site never
+    /// changes: restoring is a preview deployment, and the publish that follows is the owner's own confirmed step.
+    /// </summary>
+    /// <param name="route">The route context; the body names the version under <c>number</c>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The confirmation, or why the version cannot be put on the preview.</returns>
+    public async Task<PluginReply> RestoreVersionAsync(RouteContext route, CancellationToken ct)
+    {
+        if (!route.Services.ProdIsActive)
+        {
+            return route.Problem(HttpStatusCode.Conflict, TextKeys.SiteSuspended);
+        }
+
+        var (site, problem) = await SiteAsync(route, ct);
+        if (problem is not null || site is null)
+        {
+            return problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound");
+        }
+
+        if (route.VersionNumber() is not { } number)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, TextKeys.RestoreNumber);
+        }
+
+        try
+        {
+            await _sites.DeployPreviewAsync(site.Id, number, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status is (int)HttpStatusCode.NotFound or (int)HttpStatusCode.Conflict)
+        {
+            return ex switch
+            {
+                { Code: UpstreamCodes.VersionNotFound } or { Status: (int)HttpStatusCode.NotFound } =>
+                    route.Problem(HttpStatusCode.NotFound, "versions.removeNotFound"),
+                { Code: UpstreamCodes.DeploymentInProgress } => route.Problem(HttpStatusCode.Conflict, "publish.inProgress"),
+                { Code: UpstreamCodes.PreviewNotConfigured } => route.Problem(HttpStatusCode.Conflict, TextKeys.PreviewNotReady),
+                _ => route.Problem(HttpStatusCode.Conflict, TextKeys.RestoreNotReady),
+            };
+        }
+
+        _logger.LogInformation("Version {Number} of the site of service {ServiceId} is going back on the preview.", number, route.ServiceId);
+        return RouteContext.Ok(new MessageView(Texts.Get(TextKeys.RestoreStarted, route.Language, number)));
     }
 
     /// <summary>Publishes the version on the preview to the live site, once the owner confirmed it.</summary>

@@ -4,6 +4,8 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
+using Hostpanel.Sdk.Plugins.Enums;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Hosting;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
@@ -12,13 +14,16 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 
 /// <summary>
-/// What every client route of a service needs, read once: the verified service id, the caller's owner, the plugin's
+/// What every route of a service needs, read once: the verified service id, the caller's owner, the plugin's
 /// records, the caller's services, and replies in the caller's language.
 /// </summary>
 internal sealed class RouteContext
 {
     /// <summary>The largest body a route reads; the host allows more, the plugin needs far less.</summary>
     public const int MaxBodyBytes = 64 * 1024;
+
+    /// <summary>The name of the service in a route and in the query the host resolves an admin call's client from.</summary>
+    private const string ServiceIdMember = "serviceId";
 
     /// <summary>The body member naming the version an action's caller saw.</summary>
     private const string ExpectedVersionMember = "expectedVersion";
@@ -57,8 +62,9 @@ internal sealed class RouteContext
     public string Language => Call.Language;
 
     /// <summary>
-    /// Reads the context, or the reply that ends the call: a service id that is not a positive integer, a caller without
-    /// a client, or a service that is not live hosting all answer not found, alike.
+    /// Reads the context of a client call, or the reply that ends it: a service id that is not a positive integer, a caller
+    /// without a client, or a service the host does not list for the caller all answer not found, alike. A service of the
+    /// caller that holds no site and that the host does not bind to the plugin ends a read as <see cref="RouteRead.Outside"/>.
     /// </summary>
     /// <param name="call">The call.</param>
     /// <param name="settings">The settings.</param>
@@ -68,10 +74,7 @@ internal sealed class RouteContext
     public static async Task<RouteRead> ReadAsync(
         PluginCall call, PluginSettings settings, ILogger logger, CancellationToken ct)
     {
-        if (!call.RouteValues.TryGetValue("serviceId", out var raw)
-            || !int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var serviceId)
-            || serviceId <= 0
-            || string.IsNullOrWhiteSpace(call.Caller.ClientRef))
+        if (ServiceIdOf(call) is not { } serviceId || string.IsNullOrWhiteSpace(call.Caller.ClientRef))
         {
             return RouteRead.Ended(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
         }
@@ -82,9 +85,55 @@ internal sealed class RouteContext
             return RouteRead.Ended(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
         }
 
+        var links = new SiteLinks(call.Store, logger);
+
+        // A read of a service with a record is one the plugin built on; any other read is of one only when the host binds its
+        // product. A write is never gated here: creating a site asks the host itself and answers its reason in a sentence.
+        if (call.Method == PluginRouteMethod.Get
+            && await links.SiteAsync(serviceId, ct) is null
+            && !await SiteServiceBinding.IsBoundAsync(call.Host, serviceId, ct))
+        {
+            return RouteRead.Outside(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
+        }
+
         var owner = OwnerRef.FromClientRef(settings.OwnerPrefix, call.Caller.ClientRef);
-        return RouteRead.Verified(new RouteContext(call, serviceId, owner, new SiteLinks(call.Store, logger), services));
+        return RouteRead.Verified(new RouteContext(call, serviceId, owner, links, services));
     }
+
+    /// <summary>
+    /// Reads the context of an admin call about one service, or the reply that ends it. The host binds the call to the
+    /// service's client from the service named in the query (<c>serviceId</c>) and gives the plugin that client's reference
+    /// and store, but lists nothing of the account; so the route's service is accepted only when it is the one the host
+    /// resolved, and a call the host bound to no client (a service it does not know) answers not found.
+    /// </summary>
+    /// <param name="call">The admin call.</param>
+    /// <param name="settings">The settings.</param>
+    /// <param name="logger">Logger.</param>
+    /// <returns>The context, or the reply.</returns>
+    public static RouteRead ReadAdmin(PluginCall call, PluginSettings settings, ILogger logger)
+    {
+        if (ServiceIdOf(call) is not { } serviceId
+            || string.IsNullOrWhiteSpace(call.Caller.ClientRef)
+            || !call.Query.TryGetValue(ServiceIdMember, out var named)
+            || named.Count != 1
+            || named[0] != call.RouteValues[ServiceIdMember])
+        {
+            return RouteRead.Ended(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
+        }
+
+        var owner = OwnerRef.FromClientRef(settings.OwnerPrefix, call.Caller.ClientRef);
+        return RouteRead.Verified(new RouteContext(call, serviceId, owner, new SiteLinks(call.Store, logger), ServiceSnapshot.Unlisted));
+    }
+
+    /// <summary>The service a route names.</summary>
+    /// <param name="call">The call.</param>
+    /// <returns>The service id, or null when the route names none or one that is not a positive whole number.</returns>
+    private static int? ServiceIdOf(PluginCall call) =>
+        call.RouteValues.TryGetValue(ServiceIdMember, out var raw)
+        && int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var serviceId)
+        && serviceId > 0
+            ? serviceId
+            : null;
 
     /// <summary>
     /// A problem reply: the sentence key as the stable machine code in snake_case (<c>create.noHosting</c> is

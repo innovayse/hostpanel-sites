@@ -33,6 +33,6 @@ internal static class AiToolNames
     /// <summary>Checks a version builds.</summary>
     public const string CheckVersion = "check_version";
 
-    /// <summary>Puts a version on the preview address; the AI service still names the tool <c>deploy_stage</c>.</summary>
-    public const string DeployPreview = "deploy_stage";
+    /// <summary>Puts a version on the preview address.</summary>
+    public const string DeployPreview = "deploy_preview";
 }

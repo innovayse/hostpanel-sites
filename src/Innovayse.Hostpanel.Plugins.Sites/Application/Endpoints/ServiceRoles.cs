@@ -4,10 +4,10 @@ using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 
-/// <summary>Reads a <see cref="ServiceSnapshot"/> by the product ids in the settings.</summary>
+/// <summary>Reads a <see cref="ServiceSnapshot"/> of the caller's services; the AI credits products come from the settings.</summary>
 internal sealed class ServiceRoles
 {
-    /// <summary>The settings that name the products.</summary>
+    /// <summary>The settings that name the AI credits products.</summary>
     private readonly PluginSettings _settings;
 
     /// <summary>Initializes a new instance of the <see cref="ServiceRoles"/> class.</summary>
@@ -26,7 +26,7 @@ internal sealed class ServiceRoles
     {
         var services = await host.ListServicesAsync(ct);
         return new ServiceSnapshot(
-            services.FirstOrDefault(service => service.Id == serviceId && _settings.ProdProductIds.Contains(service.ProductId)),
+            services.FirstOrDefault(service => service.Id == serviceId),
             services.Any(service => _settings.CreditsProductIds.Contains(service.ProductId) && service.Status == PluginServiceStatus.Active));
     }
 }
