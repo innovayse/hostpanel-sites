@@ -9,9 +9,6 @@ internal static class TextKeys
     /// <summary>The overview's status word when the plugin cannot use its services.</summary>
     public const string AdminStatusNotConnected = "admin.statusNotConnected";
 
-    /// <summary>The overview's purpose of a hosting product.</summary>
-    public const string AdminPurposeHosting = "admin.purposeHosting";
-
     /// <summary>The overview's purpose of an AI credits product.</summary>
     public const string AdminPurposeCredits = "admin.purposeCredits";
 
@@ -48,8 +45,23 @@ internal static class TextKeys
     /// <summary>The plugin version shown when the assembly carries no informational version.</summary>
     public const string AdminVersionUnknown = "admin.versionUnknown";
 
-    /// <summary>The admin service panel's notice when the host binds no client to the call.</summary>
-    public const string AdminServiceUnbound = "admin.serviceUnbound";
+    /// <summary>The admin rollback of a site with no earlier live version to go back to.</summary>
+    public const string AdminRollbackNothing = "admin.rollbackNothing";
+
+    /// <summary>The admin rollback of a live site that moved on from the version the page showed.</summary>
+    public const string AdminRollbackStale = "admin.rollbackStale";
+
+    /// <summary>The admin rollback that started.</summary>
+    public const string AdminRollbackStarted = "admin.rollbackStarted";
+
+    /// <summary>The restore that names no version.</summary>
+    public const string RestoreNumber = "restore.number";
+
+    /// <summary>The restore that started; <c>{0}</c> is the version.</summary>
+    public const string RestoreStarted = "restore.started";
+
+    /// <summary>The restore of a version that cannot be put on the preview.</summary>
+    public const string RestoreNotReady = "restore.notReady";
 
     /// <summary>A chat message that is missing, empty or longer than the limit; takes the limit as <c>{0}</c>.</summary>
     public const string ChatBadMessage = "chat.badMessage";

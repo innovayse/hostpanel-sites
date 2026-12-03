@@ -77,6 +77,20 @@ internal interface ISitesApi
     /// <returns>The running deployment.</returns>
     public Task<DeploymentInfo> RollbackPreviewAsync(Guid siteId, int expectedVersion, CancellationToken ct);
 
+    /// <summary>Puts a built version on the preview, whichever it is; the live site is not touched.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="number">Version number.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The running deployment.</returns>
+    public Task<DeploymentInfo> DeployPreviewAsync(Guid siteId, int number, CancellationToken ct);
+
+    /// <summary>Puts the release that was live before the current one back on the live site, with no database restore.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="expectedVersion">The version the caller means to undo; another one live refuses the rollback.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The running deployment.</returns>
+    public Task<DeploymentInfo> RollbackProdAsync(Guid siteId, int expectedVersion, CancellationToken ct);
+
     /// <summary>The newest deployment of an environment, or null before the first.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="environment">The preview or the live site (prod).</param>

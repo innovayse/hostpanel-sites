@@ -51,7 +51,7 @@ public sealed class ChatEventMapperTests
     /// <param name="expected">A fragment of the label the tool must be shown with.</param>
     [Theory]
     [InlineData("write_file", "en", "Editing")]
-    [InlineData("deploy_stage", "ru", "предпросмотр")]
+    [InlineData("deploy_preview", "ru", "предпросмотр")]
     [InlineData("rm_rf_everything", "en", "Working on your site")]
     public void A_tool_call_names_the_tool_from_a_fixed_vocabulary(string tool, string language, string expected)
     {

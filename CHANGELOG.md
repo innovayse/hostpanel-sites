@@ -4,6 +4,23 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.0] - 2026-12-03
+
+### Added
+
+- Restore of any earlier version (#43). The Versions tab has a form that puts the version of the number you name on the preview, whichever it is; the live site does not change, and Publish is the separate, confirmed step that follows. A version that is not built, a deployment already under way and an unknown number each get their own sentence.
+- The admin panel of a service now shows the site of that service's client (#43). The host binds an admin call about a service to the service's client, so the panel reads the client's site and its latest versions, and has a "Roll back" action for support that puts the live site back to the version that was live before. It names the version live now as the one to undo, so a stale page cannot undo a newer publish, and it never restores the database. A call the host bound to no client, or to another service than the route names, answers not found. The notice that the host does not tell the plugin whose service it is, and the `unbound` status, are gone.
+
+### Changed
+
+- The setting `prodProductIds` is removed (#43). Which hosting products a site is built on is the operator's binding of the slot widgets in the host, and the plugin no longer keeps a second list. A service is one to build on when it already holds a site, or when the host grants hosting access for it (the host refuses that access for a service whose product is not bound). The dashboard card counts the sites of all of the client's services, and the admin overview no longer shows a hosting products tile or rows; it lists the AI credits products only.
+- The two services' older word for the preview environment (the `liveStageRelease` member, the `PUBLISH_STAGE_NOT_VERIFIED_CONFLICT` code and the `deploy_stage` tool) is read in Infrastructure only and turned into the plugin's own names there.
+
+### Upgrading
+
+- Requires Hostpanel 0.12.0 or later, as 2.6.0 does.
+- The `prodProductIds` setting is no longer read. A value still stored for it is ignored and can be left alone. Before upgrading, check on the Plugins page that the slot widgets of this plugin (the client service tab and the admin service panel) are bound to the hosting product(s) a site is built on: that binding now alone decides which services take a site.
+
 ## [2.6.0] - 2026-12-02
 
 ### Changed

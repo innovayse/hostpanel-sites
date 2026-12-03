@@ -42,6 +42,9 @@ public sealed class FakeHostApi : IPluginHostHostingApi
     /// <summary>A refusal the next issue throws, or null.</summary>
     public PluginHostAccessFailure? IssueFailure { get; set; }
 
+    /// <summary>Services whose product the operator did not bind to the plugin: the host refuses them every hosting call.</summary>
+    public HashSet<int> NotBound { get; } = [];
+
     /// <summary>A refusal the capability check throws, or null.</summary>
     public PluginHostAccessFailure? CapabilitiesFailure { get; set; }
 
@@ -60,6 +63,15 @@ public sealed class FakeHostApi : IPluginHostHostingApi
     public FakeHostApi With(int id, int productId, PluginServiceStatus status = PluginServiceStatus.Active, string? domain = null)
     {
         Services.Add(new PluginClientService(id, productId, status, domain ?? $"s{id}.example.test", DateTimeOffset.UnixEpoch, null));
+        return this;
+    }
+
+    /// <summary>Marks a service as one whose product the operator did not bind to the plugin.</summary>
+    /// <param name="id">Service id.</param>
+    /// <returns>This fake.</returns>
+    public FakeHostApi WithoutBinding(int id)
+    {
+        NotBound.Add(id);
         return this;
     }
 
@@ -117,6 +129,11 @@ public sealed class FakeHostApi : IPluginHostHostingApi
     public Task<PluginHostingCapabilities> GetHostingCapabilitiesAsync(int serviceId, CancellationToken ct)
     {
         Calls.Add($"capabilities:{serviceId}");
+        if (NotBound.Contains(serviceId))
+        {
+            throw new PluginHostAccessException(PluginHostAccessFailure.NotAllowed);
+        }
+
         return CapabilitiesFailure is { } failure
             ? throw new PluginHostAccessException(failure)
             : Task.FromResult(Capabilities);

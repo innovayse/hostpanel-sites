@@ -3,17 +3,6 @@
   "blocks": [
     {
       "kind": "stat",
-      "label": "admin.serviceNotice",
-      "source": {
-        "route": {
-          "method": "get",
-          "path": "/services/{serviceId}"
-        },
-        "field": "notice"
-      }
-    },
-    {
-      "kind": "stat",
       "label": "site.status",
       "source": {
         "route": {
@@ -59,6 +48,20 @@
           "label": "versions.createdAt",
           "format": "datetime"
         }
+      ]
+    },
+    {
+      "kind": "action",
+      "id": "rollback",
+      "label": "admin.rollback",
+      "route": {
+        "method": "post",
+        "path": "/services/{serviceId}/rollback"
+      },
+      "confirm": "admin.rollbackConfirm",
+      "style": "neutral",
+      "refresh": [
+        "adminVersions"
       ]
     }
   ]

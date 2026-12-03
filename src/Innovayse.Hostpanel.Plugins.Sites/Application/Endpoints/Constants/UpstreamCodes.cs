@@ -15,8 +15,8 @@ internal static class UpstreamCodes
     /// <summary>The site service: the version needs a publish rule approved first.</summary>
     public const string PublishRuleRequired = "PUBLISH_RULE_REQUIRED_CONFLICT";
 
-    /// <summary>The site service: the version asked for is not the one live on the preview now; its code still says <c>STAGE</c>.</summary>
-    public const string PublishPreviewNotVerified = "PUBLISH_STAGE_NOT_VERIFIED_CONFLICT";
+    /// <summary>The site service: the version asked for is not the one live on the preview now.</summary>
+    public const string PublishPreviewNotVerified = "PUBLISH_PREVIEW_NOT_VERIFIED_CONFLICT";
 
     /// <summary>The site service: no version of the site has the number asked for.</summary>
     public const string VersionNotFound = "VERSION_NOT_FOUND";

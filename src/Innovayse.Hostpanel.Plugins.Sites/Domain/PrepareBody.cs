@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 
-/// <summary>The body of <c>POST .../{stage|prod}/prepare</c>: the database the host created for one environment.</summary>
+/// <summary>The body of <c>POST .../{environment}/prepare</c>: the database the host created for one environment.</summary>
 /// <param name="DatabaseHost">The database host, as the host reports it.</param>
 /// <param name="DatabasePort">The database port.</param>
 /// <param name="DatabaseName">The database name.</param>

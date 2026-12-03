@@ -31,7 +31,7 @@ lives here.
 | `POST /services/{serviceId}/site/preview-link` | Asks the site service for a short-lived, single-use link to the private preview and answers `{ "url", "expiresAt" }`; the builder's Preview action opens it in a new tab (`openUrlFrom: "url"`). The address is handed on only when its host is the site's own preview domain, its scheme is https (or the http of a dev domain) and it carries no user info. The link is a credential and is never logged (`strict` rate limit, `ViewProductsServices`). |
 | `POST /services/{serviceId}/site/publish` | Publishes the version live on the preview to the live site (client button only; `strict` rate limit, `PlaceNewOrders`; the builder sends the `expectedVersion` it showed, from `publishVersion`). |
 | `POST` / `GET /services/{serviceId}/site/chat`, `GET …/site/chat/status`, `POST …/site/chat/reset` | Streams an AI turn (a message of at most 8000 characters; `heavy` rate limit) into the host's chat block, which then reads the credits, the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; after a turn whose stream was cut off (a reload), the history and the status read the conversation from the AI service, show that it still runs and keep its answer once it has ended; starts a new conversation. |
-| `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}` | Dashboard card, admin overview (status, version and the bound products, named from the host's catalog when the host offers it, else `#id`; the status and its fix-it sentence are the status check in the admin's language, keys are never shown), admin service panel. |
+| `GET /credits`; admin `GET /overview`, `GET /services/{serviceId}`, `POST /services/{serviceId}/rollback`; client `POST /services/{serviceId}/site/versions/restore` | Dashboard card, admin overview (status, version and the AI credits products, named from the host's catalog when the host offers it, else `#id`; the status and its fix-it sentence are the status check in the admin's language, keys are never shown), admin service panel of the service's client with a rollback of the live site; restore puts any earlier version on the preview. |
 | Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. It asks each service whether it takes the plugin's key and reads no client's data; its sentences name the "site service" and the "AI service", never the services behind them. |
 
 The client area also gets a full-width builder page, `/services/{serviceId}/builder` (`ui.client.pages`, layout `workspace`, permission `ViewProductsServices`), drawn from `package/views/builder.json`: a header with the state badges, Preview (opens the private preview in a new tab) and Publish, then a split of the chat, versions and domain tabs beside a frame of the live site.
@@ -98,7 +98,6 @@ The plugin icon (`package/icon.svg`), the cover and the screenshots use the Inno
 | `aiServiceKey` | secret, required | The Sites service key of the AI service (`AI_SITES_SERVICE_KEY`). |
 | `creditsAiKey` | secret | Optional. An AI key generated in the AI service (`aik_` followed by 43 characters). When set, the chat and the reads of its conversations go to the AI service key routes (`POST /v1/key/sites/chat`, `GET /v1/key/sites/conversations/{id}`) with the key in the `X-AI-Key` header instead of the service key, so the AI credits of the key's organization are spent. Every other call, the credit hooks included, still uses `aiServiceKey`; the site service never receives the key. Leave it empty to keep the sign-in based flow. A missing, invalid, revoked or expired key is explained in the chat in English, Russian and Armenian; at most 512 visible ASCII characters. The plugin never logs, echoes or stores it. |
 | `ownerPrefix` | text, required | 1-16 lowercase letters or digits, e.g. `hp1`; never change it once credits were sold. |
-| `prodProductIds` | text, required | Comma-separated hostpanel product ids of the hosting products a site is built on. |
 | `creditsProductIds`, `creditsSku` | text | The AI credits product(s); SKU defaults to `isites.credits`. |
 | `startCredits` | text | Optional one-time AI credits per product, `productId:credits` comma-separated (e.g. `41:500`): granted on the client's first paid invoice of that product (a $0 one included), never on renewals; once per client and product. |
 | `orderUrl` | url | The storefront page that sells the products; shown when something is missing. |
@@ -113,9 +112,10 @@ because the host issues SSH access and creates websites and databases (`IssueSsh
 private preview are both on the customer's own hosting service, and Hostpanel opens links and the frame on the reader's own
 service domains, so the package declares no fixed origins. This needs a Hostpanel version that accepts service domains for
 plugin links; an older one shows blank links. A widget never bound falls back to the manifest's `productIds`, which this manifest leaves empty (every
-product). The plugin keeps one check of its own that the host binding cannot replace: `prodProductIds` decides which of
-the caller's services a site can be built on, and a route refuses a service that is none. An older install's
-`bound_products` value is no longer read.
+product). The plugin keeps no list of its own: a route accepts a service of the caller that already holds a site, or one for
+which the host grants hosting access (the host refuses it for a service whose product is not bound), and answers a note
+on the AI site tab for any other. The `prodProductIds` setting of 2.6.0 and earlier is no longer read. An older install's
+`bound_products` value is no longer read either.
 
 **There is no stage product any more.** The 1.x setting `stageProductIds` and the AI Hosting stage product are gone: remove
 the stage product from the storefront group, and the setting is ignored where it is still stored.
@@ -128,7 +128,7 @@ to another website of the account (409).
 ## Products to create in hostpanel
 
 The product names and SKUs below are examples. Any hosting product and any SKU works: the admin binds them to the plugin
-through the `prodProductIds`, `creditsProductIds` and `creditsSku` settings.
+through the `creditsProductIds` and `creditsSku` settings and the host binding of the slot widgets.
 
 - **AI Hosting**: shared hosting (live), SKU `isites.prod`.
 - **AI credits monthly**: Digital, SKU `isites.credits`, metadata `{"credits": 1000}`, a grace period. Credits do not roll

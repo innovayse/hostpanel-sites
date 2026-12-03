@@ -28,13 +28,12 @@ public sealed class ServiceRolesTests
         snapshot.HasActiveCredits.Should().BeTrue();
     }
 
-    /// <summary>A service that is not live hosting or not the callers is not found.</summary>
+    /// <summary>A service the host does not list for the caller is not found; which products a site builds on is the host's binding, not read here.</summary>
     /// <param name="serviceId">The service id the route is called with.</param>
     [Theory]
     [InlineData(11)]
-    [InlineData(12)]
     [InlineData(99)]
-    public async Task A_service_that_is_not_live_hosting_or_not_the_callers_is_not_found(int serviceId)
+    public async Task A_service_that_is_not_the_callers_is_not_found(int serviceId)
     {
         var host = new FakeHostApi().With(10, 4).With(12, 6);
 

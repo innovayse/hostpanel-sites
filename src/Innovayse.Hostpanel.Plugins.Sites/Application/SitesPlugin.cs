@@ -87,10 +87,10 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                     return await runtime.AdminRoutes.DashboardAsync(call, ct);
                 case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminOverview):
                     return await runtime.AdminRoutes.OverviewAsync(call, await CheckAsync(call.Language, ct), ct);
-                case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService) when string.IsNullOrWhiteSpace(call.Caller.ClientRef):
-                    // Today's host binds no client to an admin call, so whose service this is cannot be verified and the
-                    // client's records cannot be read; the panel says so instead of answering "not found" (rules/project.md).
-                    return runtime.AdminRoutes.UnboundService(call);
+                case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService):
+                    return await AdminServiceAsync(call, runtime, runtime.AdminRoutes.ServiceAsync, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminServiceRollback):
+                    return await AdminServiceAsync(call, runtime, runtime.AdminRoutes.RollbackAsync, ct);
             }
 
             var read = await RouteContext.ReadAsync(call, runtime.Settings, _logger, ct);
@@ -111,6 +111,7 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteVersions) => await runtime.SiteRoutes.VersionsAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePublish) => await runtime.SiteRoutes.PublishAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteVersionRemove) => await runtime.SiteRoutes.RemoveVersionAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteVersionRestore) => await runtime.SiteRoutes.RestoreVersionAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteCredits) => await runtime.SiteRoutes.CreditsAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteState) => await runtime.BuilderRoutes.StateAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteUndo) => await runtime.BuilderRoutes.UndoAsync(route, ct),
@@ -118,7 +119,6 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Chat) => await runtime.ChatRoutes.HistoryAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.ChatReset) => await runtime.ChatRoutes.ResetAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.ChatStatus) => await runtime.ChatRoutes.StatusAsync(route, ct),
-                (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService) => await runtime.AdminRoutes.ServiceAsync(route, ct),
                 _ => RouteContext.Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"),
             };
         }
@@ -127,6 +127,22 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
             _logger.LogWarning("{Area} {Method} {Route} failed upstream: {Code} {Status} from {Origin}", call.Area, call.Method, call.Route, ex.Code, ex.Status, ex.Origin);
             return RouteContext.Problem(call.Language, HttpStatusCode.BadGateway, "site.unavailable");
         }
+    }
+
+    /// <summary>
+    /// Runs an admin route about one service: the host has bound the call to the service's client, so the route reads that
+    /// client's records; a call the host bound to no client, or to another service than the route names, is answered not found.
+    /// </summary>
+    /// <param name="call">The admin call.</param>
+    /// <param name="runtime">What the configured plugin works with.</param>
+    /// <param name="handle">The route.</param>
+    /// <param name="ct">The request's cancellation token.</param>
+    /// <returns>The reply.</returns>
+    private async Task<PluginReply> AdminServiceAsync(
+        PluginCall call, SitesRuntime runtime, Func<RouteContext, CancellationToken, Task<PluginReply>> handle, CancellationToken ct)
+    {
+        var read = RouteContext.ReadAdmin(call, runtime.Settings, _logger);
+        return read.Context is { } route ? await handle(route, ct) : read.Reply!;
     }
 
     /// <summary>The administrator's status line, in English: <see cref="CheckAsync"/> read for the plugins page.</summary>

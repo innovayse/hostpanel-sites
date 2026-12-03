@@ -10,7 +10,6 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 /// <param name="SitesApi">The site service, with the Owner key.</param>
 /// <param name="AiApi">The AI service, with the Sites service key.</param>
 /// <param name="OwnerPrefix">The owner reference prefix.</param>
-/// <param name="ProdProductIds">The live hosting products.</param>
 /// <param name="CreditsProductIds">The AI credits products (besides the SKU).</param>
 /// <param name="CreditsSku">The AI credits SKU, lowercased.</param>
 /// <param name="OrderUrl">The storefront page that sells the hosting and credits products, or null.</param>
@@ -23,7 +22,6 @@ internal sealed record PluginSettings(
     UpstreamEndpoint SitesApi,
     UpstreamEndpoint AiApi,
     string OwnerPrefix,
-    IReadOnlySet<int> ProdProductIds,
     IReadOnlySet<int> CreditsProductIds,
     string CreditsSku,
     Uri? OrderUrl,
@@ -47,7 +45,7 @@ internal sealed record PluginSettings(
     public const int MaxAiKeyLength = 512;
 
     /// <summary>Describes the settings without any key.</summary>
-    /// <returns>The addresses, prefix and product ids.</returns>
+    /// <returns>The addresses and the prefix.</returns>
     public override string ToString() =>
-        $"sites {SitesApi}, ai {AiApi}, prefix {OwnerPrefix}, prod [{string.Join(',', ProdProductIds)}]";
+        $"sites {SitesApi}, ai {AiApi}, prefix {OwnerPrefix}";
 }

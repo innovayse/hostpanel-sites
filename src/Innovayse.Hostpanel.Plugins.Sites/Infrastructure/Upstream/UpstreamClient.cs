@@ -201,7 +201,7 @@ internal abstract class UpstreamClient
                     && value.GetString() is { Length: > 0 and <= MaxCodeLength } code
                     && code.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_'))
                 {
-                    return code;
+                    return UpstreamVocabulary.Code(code);
                 }
             }
         }
