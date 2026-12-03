@@ -50,7 +50,7 @@ public sealed class AdminRoutesTests
     public async Task The_admin_overview_shows_status_version_and_products_and_never_an_address_or_a_key()
     {
         var world = World();
-        world.Settings["integration:innovayse-sites:startCredits"] = "4:120";
+        world.Settings["integration:innovayse-sites:startCredits"] = "6:120";
 
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
 
@@ -58,12 +58,12 @@ public sealed class AdminRoutesTests
         overview.GetProperty("connected").GetBoolean().Should().BeTrue();
         overview.GetProperty("problem").GetString().Should().BeEmpty();
         overview.GetProperty("version").GetString().Should().NotBeNullOrEmpty().And.NotContain("+");
-        overview.GetProperty("hostingProducts").GetInt32().Should().Be(2);
+        overview.TryGetProperty("hostingProducts", out _).Should().BeFalse();
         overview.GetProperty("creditsPacks").GetInt32().Should().Be(1);
         var rows = overview.GetProperty("products").EnumerateArray()
             .Select(row => (row.GetProperty("product").GetString(), row.GetProperty("purpose").GetString(), row.GetProperty("startCredits").GetString()))
             .ToList();
-        rows.Should().Equal(("#4", "Website hosting", "120 credits"), ("#7", "Website hosting", "None"), ("#6", "AI credits pack", "None"));
+        rows.Should().Equal(("#6", "AI credits pack", "120 credits"));
         overview.GetRawText().Should().NotContain("example.test").And.NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
     }
 
@@ -73,12 +73,12 @@ public sealed class AdminRoutesTests
     public async Task The_admin_overview_names_products_by_the_host_catalog()
     {
         var world = World();
-        var catalog = new CatalogHostApi { Products = { [4] = "Business Hosting", [6] = "AI credits 100" } };
+        var catalog = new CatalogHostApi { Products = { [6] = "AI credits 100" } };
         world.AdminHostOverride = catalog;
 
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
 
-        ProductColumn(overview).Should().Equal("Business Hosting", "#7", "AI credits 100");
+        ProductColumn(overview).Should().Equal("AI credits 100");
     }
 
     /// <summary>A host without the catalog gives no names, so every product is shown as <c>#id</c>.</summary>
@@ -91,7 +91,7 @@ public sealed class AdminRoutesTests
 
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
 
-        ProductColumn(overview).Should().Equal("#4", "#7", "#6");
+        ProductColumn(overview).Should().Equal("#6");
     }
 
     /// <summary>A product the catalog does not return, or returns with a blank name, is shown as <c>#id</c>.</summary>
@@ -100,11 +100,11 @@ public sealed class AdminRoutesTests
     public async Task The_admin_overview_shows_the_id_of_a_product_the_catalog_does_not_name()
     {
         var world = World();
-        world.AdminHostOverride = new CatalogHostApi { Products = { [4] = "Business Hosting", [7] = " " } };
+        world.AdminHostOverride = new CatalogHostApi { Products = { [6] = " " } };
 
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
 
-        ProductColumn(overview).Should().Equal("Business Hosting", "#7", "#6");
+        ProductColumn(overview).Should().Equal("#6");
     }
 
     /// <summary>More than 50 products are asked for in batches of at most 50 distinct ids, each product once.</summary>
@@ -114,16 +114,16 @@ public sealed class AdminRoutesTests
     {
         var world = World();
         var ids = Enumerable.Range(100, 120).ToList();
-        world.Settings["integration:innovayse-sites:prodProductIds"] = string.Join(',', ids);
+        world.Settings["integration:innovayse-sites:creditsProductIds"] = string.Join(',', ids);
         var catalog = new CatalogHostApi();
         ids.ForEach(id => catalog.Products[id] = $"Plan {id}");
         world.AdminHostOverride = catalog;
 
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
 
-        catalog.Batches.Select(batch => batch.Length).Should().Equal(50, 50, 21);
-        catalog.Batches.SelectMany(batch => batch).Should().BeEquivalentTo([.. ids, 6]);
-        ProductColumn(overview).Take(120).Should().Equal(ids.Select(id => $"Plan {id}"));
+        catalog.Batches.Select(batch => batch.Length).Should().Equal(50, 50, 20);
+        catalog.Batches.SelectMany(batch => batch).Should().BeEquivalentTo(ids);
+        ProductColumn(overview).Should().Equal(ids.Select(id => $"Plan {id}"));
     }
 
     /// <summary>The product column of the overview, in row order.</summary>
@@ -161,41 +161,77 @@ public sealed class AdminRoutesTests
         AdminRoutes.SemanticVersion(informational, "unknown").Should().Be(expected);
     }
 
-    /// <summary>
-    /// Today's host binds no client to an admin call, so the service panel says so in the caller's language instead of
-    /// answering "not found", and shows no site even though the client's own store records one.
-    /// </summary>
-    /// <param name="language">The admin's language.</param>
-    /// <param name="notice">A fragment of the notice in that language.</param>
-    /// <returns>A task that completes when the assertions have run.</returns>
-    [Theory]
-    [InlineData("en", "does not tell the plugin whose service")]
-    [InlineData("ru", "не сообщает плагину")]
-    [InlineData("hy", "չի հայտնում պլագինին")]
-    public async Task The_admin_service_panel_without_a_client_bound_by_the_host_answers_unbound_with_a_notice(string language, string notice)
-    {
-        var world = World();
-
-        var reply = await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminService, null, "10", language), CancellationToken.None);
-
-        var panel = Calls.Json(reply);
-        panel.GetProperty("status").GetString().Should().Be(SiteStatuses.Unbound);
-        panel.GetProperty("notice").GetString().Should().Contain(notice);
-        panel.GetProperty("versions").EnumerateArray().Should().BeEmpty();
-        panel.TryGetProperty("domain", out _).Should().BeFalse();
-    }
-
-    /// <summary>The unbound panel reads nothing: no upstream call and no store read can leak another client's site into it.</summary>
+    /// <summary>The admin service panel reads the site of the service's own client, whom the host binds to the call.</summary>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]
-    public async Task The_unbound_admin_service_panel_calls_no_upstream_and_writes_no_store()
+    public async Task The_admin_service_panel_shows_the_site_of_the_services_client()
     {
         var world = World();
-        var before = world.AdminStore.Dump();
 
-        await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminService, null, "10"), CancellationToken.None);
+        var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminService, null, "10"), CancellationToken.None));
 
+        panel.GetProperty("status").GetString().Should().Be("Active");
+        panel.GetProperty("domain").GetString().Should().Be("bakery.example.test");
+        panel.GetProperty("versions").EnumerateArray().Should().HaveCount(1);
+    }
+
+    /// <summary>A call the host bound to no client (a service it does not know) is not found, and reads nothing.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task The_admin_service_panel_without_a_client_is_not_found_and_reads_nothing()
+    {
+        var world = World();
+        world.AdminBindsClient = false;
+
+        var reply = await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminService, null, "10"), CancellationToken.None);
+
+        Calls.Problem(reply, HttpStatusCode.NotFound);
         world.Http.Requests.Should().BeEmpty();
-        world.AdminStore.Dump().Should().Be(before);
+    }
+
+    /// <summary>A route naming another service than the one the host bound the call to is not found.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task The_admin_service_panel_refuses_a_route_that_names_another_service_than_the_bound_one()
+    {
+        var world = World();
+        var query = new Dictionary<string, IReadOnlyList<string>> { ["serviceId"] = ["11"] };
+
+        var reply = await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminService, null, "10", query: query), CancellationToken.None);
+
+        Calls.Problem(reply, HttpStatusCode.NotFound);
+        world.Http.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>The rollback names the version live now as the one to undo, and asks for no database restore.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task The_admin_rollback_undoes_the_live_version_and_only_that_one()
+    {
+        var world = World();
+        world.Http
+            .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r3\""))
+            .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.OK,
+                "{\"number\":3,\"message\":\"m\",\"status\":\"Built\",\"releaseId\":\"r3\",\"createdAt\":\"2026-10-31T10:00:00Z\"}")
+            .On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/prod/rollback", HttpStatusCode.Created, "{\"id\":\"" + Guid.NewGuid() + "\",\"status\":\"Running\"}");
+
+        var reply = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminServiceRollback, null, "10"), CancellationToken.None));
+
+        reply.GetProperty("message").GetString().Should().Contain("going back");
+        var sent = world.Http.Requests.Single(request => request.Url.AbsolutePath.EndsWith("/prod/rollback", StringComparison.Ordinal));
+        sent.Body.Should().Contain("\"expectedVersion\":3").And.NotContain("withDatabase");
+    }
+
+    /// <summary>A site with nothing live has nothing to roll back to, and nothing is sent upstream.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task The_admin_rollback_of_a_site_with_nothing_live_is_refused()
+    {
+        var world = World();
+
+        var reply = await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminServiceRollback, null, "10"), CancellationToken.None);
+
+        Calls.Problem(reply, HttpStatusCode.Conflict).Should().Contain("no earlier live version");
+        world.Http.Requests.Should().NotContain(request => request.Url.AbsolutePath.EndsWith("/prod/rollback", StringComparison.Ordinal));
     }
 }

@@ -450,6 +450,33 @@
                     },
                     {
                       "kind": "form",
+                      "id": "restoreVersion",
+                      "title": "versions.restoreTitle",
+                      "fields": [
+                        {
+                          "key": "number",
+                          "label": "versions.restoreField",
+                          "type": "number",
+                          "required": true
+                        }
+                      ],
+                      "submit": {
+                        "route": {
+                          "method": "post",
+                          "path": "/services/{serviceId}/site/versions/restore"
+                        },
+                        "label": "versions.restoreSubmit",
+                        "refresh": [
+                          "top",
+                          "preview",
+                          "publish",
+                          "sitePreview",
+                          "versions"
+                        ]
+                      }
+                    },
+                    {
+                      "kind": "form",
                       "id": "removeVersion",
                       "title": "versions.removeTitle",
                       "fields": [

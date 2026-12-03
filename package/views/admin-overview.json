@@ -54,17 +54,6 @@
     },
     {
       "kind": "stat",
-      "label": "admin.hostingProducts",
-      "source": {
-        "route": {
-          "method": "get",
-          "path": "/overview"
-        },
-        "field": "hostingProducts"
-      }
-    },
-    {
-      "kind": "stat",
       "label": "admin.creditsPacks",
       "source": {
         "route": {

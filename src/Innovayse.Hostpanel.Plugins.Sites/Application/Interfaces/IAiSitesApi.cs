@@ -17,13 +17,13 @@ internal interface IAiSitesApi
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
     /// <exception cref="UpstreamException">The service refused the key, failed or did not answer in time.</exception>
-    public Task CheckAccessAsync(CancellationToken ct);
+    Task CheckAccessAsync(CancellationToken ct);
 
     /// <summary>An owner's credits; zero for an owner that never bought any.</summary>
     /// <param name="ownerRef">The owner.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The credits.</returns>
-    public Task<CreditsInfo> GetCreditsAsync(string ownerRef, CancellationToken ct);
+    Task<CreditsInfo> GetCreditsAsync(string ownerRef, CancellationToken ct);
 
     /// <summary>Grants an invoice's credits; a replay of the same purchase answers the same.</summary>
     /// <param name="ownerRef">The owner.</param>
@@ -32,7 +32,7 @@ internal interface IAiSitesApi
     /// <param name="packageCode">The package.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The grant.</returns>
-    public Task<GrantInfo> GrantAsync(string ownerRef, decimal credits, string externalRef, string packageCode, CancellationToken ct);
+    Task<GrantInfo> GrantAsync(string ownerRef, decimal credits, string externalRef, string packageCode, CancellationToken ct);
 
     /// <summary>Takes back an invoice's credits up to a cumulative target.</summary>
     /// <param name="ownerRef">The owner.</param>
@@ -40,28 +40,28 @@ internal interface IAiSitesApi
     /// <param name="refundedCredits">The credits that should have been taken back in total.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The grant after it.</returns>
-    public Task<GrantInfo> RevokeAsync(string ownerRef, string externalRef, decimal refundedCredits, CancellationToken ct);
+    Task<GrantInfo> RevokeAsync(string ownerRef, string externalRef, decimal refundedCredits, CancellationToken ct);
 
     /// <summary>One purchase of an owner, or null when the owner has none under that reference.</summary>
     /// <param name="ownerRef">The owner.</param>
     /// <param name="externalRef">The invoice reference.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The grant, or null.</returns>
-    public Task<GrantInfo?> GetGrantAsync(string ownerRef, string externalRef, CancellationToken ct);
+    Task<GrantInfo?> GetGrantAsync(string ownerRef, string externalRef, CancellationToken ct);
 
     /// <summary>Pauses an owner after a lapsed renewal.</summary>
     /// <param name="ownerRef">The owner.</param>
     /// <param name="externalRef">The lapsed invoice.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task PauseAsync(string ownerRef, string externalRef, CancellationToken ct);
+    Task PauseAsync(string ownerRef, string externalRef, CancellationToken ct);
 
     /// <summary>Resumes an owner after a payment.</summary>
     /// <param name="ownerRef">The owner.</param>
     /// <param name="externalRef">The paid invoice.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task ResumeAsync(string ownerRef, string externalRef, CancellationToken ct);
+    Task ResumeAsync(string ownerRef, string externalRef, CancellationToken ct);
 
     /// <summary>
     /// Starts a chat turn: the frames as they arrive, or the refusal that came before any. Call it from where the frames
@@ -71,7 +71,7 @@ internal interface IAiSitesApi
     /// <param name="ct">Cancels the turn, while starting and while its frames are read.</param>
     /// <returns>The turn.</returns>
     /// <exception cref="UpstreamException">The service could not be reached.</exception>
-    public Task<ChatTurn> StartChatAsync(ChatInstruction request, CancellationToken ct);
+    Task<ChatTurn> StartChatAsync(ChatInstruction request, CancellationToken ct);
 
     /// <summary>
     /// A conversation of an owner's site: whether a turn still runs and its messages. Null when the AI service does not know
@@ -83,5 +83,5 @@ internal interface IAiSitesApi
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The conversation, or null.</returns>
     /// <exception cref="UpstreamException">The AI service refused otherwise, failed or did not answer in time.</exception>
-    public Task<ConversationInfo?> GetConversationAsync(string ownerRef, Guid siteId, Guid conversationId, CancellationToken ct);
+    Task<ConversationInfo?> GetConversationAsync(string ownerRef, Guid siteId, Guid conversationId, CancellationToken ct);
 }

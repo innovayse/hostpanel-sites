@@ -15,9 +15,6 @@ internal static class SiteStatuses
     /// <summary>The status the plugin answers for a service of the client that holds no AI site (the site is built elsewhere).</summary>
     public const string Elsewhere = "elsewhere";
 
-    /// <summary>The admin panel's status when the host bound no client to the admin call.</summary>
-    public const string Unbound = "unbound";
-
     /// <summary>No publish has happened.</summary>
     public const string PublishNone = "none";
 

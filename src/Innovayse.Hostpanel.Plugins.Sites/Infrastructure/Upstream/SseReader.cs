@@ -223,7 +223,7 @@ internal static class SseReader
             try
             {
                 using var document = JsonDocument.Parse(data);
-                return new SseFrame(name, document.RootElement.Clone());
+                return UpstreamVocabulary.Frame(new SseFrame(name, document.RootElement.Clone()));
             }
             catch (JsonException)
             {

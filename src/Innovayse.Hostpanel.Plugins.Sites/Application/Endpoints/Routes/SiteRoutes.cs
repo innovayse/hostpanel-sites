@@ -201,6 +201,51 @@ internal sealed class SiteRoutes
         return RouteContext.Ok(new { message = Texts.Get("versions.removed", route.Language) });
     }
 
+    /// <summary>
+    /// Puts an earlier version, whichever it is, on the preview, so the owner can look at it and publish it. The live site never
+    /// changes: restoring is a preview deployment, and the publish that follows is the owner's own confirmed step.
+    /// </summary>
+    /// <param name="route">The route context; the body names the version under <c>number</c>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The confirmation, or why the version cannot be put on the preview.</returns>
+    public async Task<PluginReply> RestoreVersionAsync(RouteContext route, CancellationToken ct)
+    {
+        if (!route.Services.ProdIsActive)
+        {
+            return route.Problem(HttpStatusCode.Conflict, TextKeys.SiteSuspended);
+        }
+
+        var (site, problem) = await SiteAsync(route, ct);
+        if (problem is not null || site is null)
+        {
+            return problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound");
+        }
+
+        if (route.VersionNumber() is not { } number)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, TextKeys.RestoreNumber);
+        }
+
+        try
+        {
+            await _sites.DeployPreviewAsync(site.Id, number, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status is (int)HttpStatusCode.NotFound or (int)HttpStatusCode.Conflict)
+        {
+            return ex switch
+            {
+                { Code: UpstreamCodes.VersionNotFound } or { Status: (int)HttpStatusCode.NotFound } =>
+                    route.Problem(HttpStatusCode.NotFound, "versions.removeNotFound"),
+                { Code: UpstreamCodes.DeploymentInProgress } => route.Problem(HttpStatusCode.Conflict, "publish.inProgress"),
+                { Code: UpstreamCodes.PreviewNotConfigured } => route.Problem(HttpStatusCode.Conflict, TextKeys.PreviewNotReady),
+                _ => route.Problem(HttpStatusCode.Conflict, TextKeys.RestoreNotReady),
+            };
+        }
+
+        _logger.LogInformation("Version {Number} of the site of service {ServiceId} is going back on the preview.", number, route.ServiceId);
+        return RouteContext.Ok(new MessageView(Texts.Get(TextKeys.RestoreStarted, route.Language, number)));
+    }
+
     /// <summary>Publishes the version on the preview to the live site, once the owner confirmed it.</summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>

@@ -12,7 +12,7 @@ internal interface ISitesApi
     /// <summary>Checks the key.</summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task WhoAmIAsync(CancellationToken ct);
+    Task WhoAmIAsync(CancellationToken ct);
 
     /// <summary>Creates a site.</summary>
     /// <param name="slug">Slug.</param>
@@ -20,26 +20,26 @@ internal interface ISitesApi
     /// <param name="ownerRef">Owner.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The site.</returns>
-    public Task<SiteInfo> CreateSiteAsync(string slug, string displayName, string ownerRef, CancellationToken ct);
+    Task<SiteInfo> CreateSiteAsync(string slug, string displayName, string ownerRef, CancellationToken ct);
 
     /// <summary>An owner's sites, the first hundred.</summary>
     /// <param name="ownerRef">Owner.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The sites.</returns>
-    public Task<IReadOnlyList<SiteInfo>> ListSitesAsync(string ownerRef, CancellationToken ct);
+    Task<IReadOnlyList<SiteInfo>> ListSitesAsync(string ownerRef, CancellationToken ct);
 
     /// <summary>One site.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The site.</returns>
-    public Task<SiteInfo> GetSiteAsync(Guid siteId, CancellationToken ct);
+    Task<SiteInfo> GetSiteAsync(Guid siteId, CancellationToken ct);
 
     /// <summary>Sets the hosting account of a site: both environments, the preview and the live site, live in it.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="body">The account, its key and the preview domain.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task SetTargetAsync(Guid siteId, TargetBody body, CancellationToken ct);
+    Task SetTargetAsync(Guid siteId, TargetBody body, CancellationToken ct);
 
     /// <summary>Sets up one environment in the site's hosting account with the database the host created for it.</summary>
     /// <param name="siteId">Site.</param>
@@ -47,13 +47,13 @@ internal interface ISitesApi
     /// <param name="body">The database; its password is handed on and never kept.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task PrepareAsync(Guid siteId, SiteEnvironment environment, PrepareBody body, CancellationToken ct);
+    Task PrepareAsync(Guid siteId, SiteEnvironment environment, PrepareBody body, CancellationToken ct);
 
     /// <summary>Issues a short-lived, single-use link that opens the site's private preview.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The link and its expiry.</returns>
-    public Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct);
+    Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct);
 
     /// <summary>A page of a site's versions, newest first.</summary>
     /// <param name="siteId">Site.</param>
@@ -61,40 +61,54 @@ internal interface ISitesApi
     /// <param name="pageSize">Page size.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The page.</returns>
-    public Task<Page<VersionInfo>> ListVersionsAsync(Guid siteId, int pageNumber, int pageSize, CancellationToken ct);
+    Task<Page<VersionInfo>> ListVersionsAsync(Guid siteId, int pageNumber, int pageSize, CancellationToken ct);
 
     /// <summary>The version that produced a release, however old it is.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="releaseId">The release.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The version, or null when no version of the site holds that release.</returns>
-    public Task<VersionInfo?> FindVersionByReleaseAsync(Guid siteId, string releaseId, CancellationToken ct);
+    Task<VersionInfo?> FindVersionByReleaseAsync(Guid siteId, string releaseId, CancellationToken ct);
 
     /// <summary>Puts the release that was live on the preview before the current one back.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="expectedVersion">The version the caller means to undo; another one live refuses the rollback.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The running deployment.</returns>
-    public Task<DeploymentInfo> RollbackPreviewAsync(Guid siteId, int expectedVersion, CancellationToken ct);
+    Task<DeploymentInfo> RollbackPreviewAsync(Guid siteId, int expectedVersion, CancellationToken ct);
+
+    /// <summary>Puts a built version on the preview, whichever it is; the live site is not touched.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="number">Version number.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The running deployment.</returns>
+    Task<DeploymentInfo> DeployPreviewAsync(Guid siteId, int number, CancellationToken ct);
+
+    /// <summary>Puts the release that was live before the current one back on the live site, with no database restore.</summary>
+    /// <param name="siteId">Site.</param>
+    /// <param name="expectedVersion">The version the caller means to undo; another one live refuses the rollback.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The running deployment.</returns>
+    Task<DeploymentInfo> RollbackProdAsync(Guid siteId, int expectedVersion, CancellationToken ct);
 
     /// <summary>The newest deployment of an environment, or null before the first.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="environment">The preview or the live site (prod).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The deployment, or null.</returns>
-    public Task<DeploymentInfo?> LatestDeploymentAsync(Guid siteId, SiteEnvironment environment, CancellationToken ct);
+    Task<DeploymentInfo?> LatestDeploymentAsync(Guid siteId, SiteEnvironment environment, CancellationToken ct);
 
     /// <summary>Publishes a version to prod.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="number">Version number.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The running deployment.</returns>
-    public Task<DeploymentInfo> PublishAsync(Guid siteId, int number, CancellationToken ct);
+    Task<DeploymentInfo> PublishAsync(Guid siteId, int number, CancellationToken ct);
 
     /// <summary>Removes a version the site no longer needs; its commit stays in the history.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="number">Version number.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task RemoveVersionAsync(Guid siteId, int number, CancellationToken ct);
+    Task RemoveVersionAsync(Guid siteId, int number, CancellationToken ct);
 }
