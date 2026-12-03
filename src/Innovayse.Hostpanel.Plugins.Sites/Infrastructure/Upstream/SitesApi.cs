@@ -112,6 +112,15 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     public Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct) =>
         SendForAsync<PreviewLinkInfo>(HttpMethod.Post, $"{SitePath(siteId)}/preview-link", null, ct);
 
+    /// <summary>Sets the one origin allowed to frame the site's private preview.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="origin">The origin, <c>https://host[:port]</c>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    public Task SetPreviewFrameOriginAsync(Guid siteId, string origin, CancellationToken ct) =>
+        SendAsync<object>(HttpMethod.Put, $"{SitePath(siteId)}/preview-frame-origin", new PreviewFrameOriginBody(origin), ct);
+
     /// <summary>A page of a site's versions, newest first.</summary>
     /// <param name="siteId">The site's id in the site service.</param>
     /// <param name="pageNumber">The 1-based page number.</param>
@@ -144,6 +153,43 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
             return null;
         }
     }
+
+    /// <summary>The fields of a version a customer may select on the preview.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="number">The version.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The elements, or null when the site service does not know that version.</returns>
+    /// <exception cref="UpstreamException">The site service refused otherwise, failed or did not answer in time.</exception>
+    public async Task<IReadOnlyList<ElementInfo>?> ListElementsAsync(Guid siteId, int number, CancellationToken ct)
+    {
+        try
+        {
+            var path = string.Create(CultureInfo.InvariantCulture, $"{SitePath(siteId)}/versions/{number}/elements");
+            return await SendForAsync<List<ElementInfo>>(HttpMethod.Get, path, null, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Confines the versions committed from now on to elements selected on a version.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="baseVersion">The version the selection was made on.</param>
+    /// <param name="paths">The selected element ids.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    public Task SetEditScopeAsync(Guid siteId, int baseVersion, IReadOnlyList<string> paths, CancellationToken ct) =>
+        SendAsync<object>(HttpMethod.Put, $"{SitePath(siteId)}/edit-scope", new EditScopeBody(baseVersion, paths), ct);
+
+    /// <summary>Ends the confinement of a site's edits.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    public Task ClearEditScopeAsync(Guid siteId, CancellationToken ct) =>
+        SendAsync<object>(HttpMethod.Delete, $"{SitePath(siteId)}/edit-scope", null, ct);
 
     /// <summary>Publishes a version to prod.</summary>
     /// <param name="siteId">The site's id in the site service.</param>

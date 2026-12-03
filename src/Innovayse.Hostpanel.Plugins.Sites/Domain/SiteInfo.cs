@@ -10,6 +10,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 /// <param name="LastVersionNumber">The number of the latest version; 0 before the first.</param>
 /// <param name="LivePreviewRelease">The release live on the preview, or null.</param>
 /// <param name="LiveProdRelease">The release live on prod, or null.</param>
+/// <param name="PreviewFrameOrigin">The one origin the site service lets frame the private preview, or null for none.</param>
 internal sealed record SiteInfo(
     Guid Id,
     string Slug,
@@ -19,4 +20,5 @@ internal sealed record SiteInfo(
     TargetInfo? Prod,
     int LastVersionNumber,
     string? LivePreviewRelease,
-    string? LiveProdRelease);
+    string? LiveProdRelease,
+    string? PreviewFrameOrigin = null);

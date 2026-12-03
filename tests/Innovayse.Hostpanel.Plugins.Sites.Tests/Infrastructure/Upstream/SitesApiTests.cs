@@ -309,6 +309,50 @@ public sealed class SitesApiTests
         new PreviewLinkInfo("https://preview.st.example.test/?t=SECRET-TOKEN", DateTimeOffset.UnixEpoch).ToString().Should().NotContain("SECRET-TOKEN");
     }
 
+
+    /// <summary>The frame origin is a PUT to the site's preview-frame-origin route with the origin alone in the body.</summary>
+    [Fact]
+    public async Task The_frame_origin_is_put_with_the_origin_alone()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Put, $"/api/v1/sites/{SiteId}/preview-frame-origin", HttpStatusCode.NoContent);
+
+        await api.SetPreviewFrameOriginAsync(SiteId, "https://portal.example.test", CancellationToken.None);
+
+        var request = http.Requests.Single();
+        request.Method.Should().Be(HttpMethod.Put);
+        request.Url.ToString().Should().Be($"https://sites.example.test/api/v1/sites/{SiteId}/preview-frame-origin");
+        request.Headers["X-Api-Key"].Should().Be(Key);
+        request.Body.Should().Be("{\"origin\":\"https://portal.example.test\"}");
+    }
+
+    /// <summary>A refused frame origin surfaces as the plugin's own exception, with the status and no service text.</summary>
+    [Fact]
+    public async Task A_refused_frame_origin_is_an_upstream_exception()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Put, $"/api/v1/sites/{SiteId}/preview-frame-origin", HttpStatusCode.BadRequest, "{\"type\":\"BAD\",\"detail\":\"/srv/secret\"}");
+
+        var act = () => api.SetPreviewFrameOriginAsync(SiteId, "https://portal.example.test", CancellationToken.None);
+
+        var thrown = (await act.Should().ThrowAsync<UpstreamException>()).Which;
+        thrown.Status.Should().Be(400);
+        thrown.Message.Should().NotContain("/srv/secret");
+    }
+
+    /// <summary>The site's frame origin is read, and is null when the site service does not write it.</summary>
+    [Fact]
+    public async Task The_frame_origin_of_a_site_is_read()
+    {
+        var (api, http) = Create();
+        http.On(HttpMethod.Get, $"/api/v1/sites/{SiteId}", HttpStatusCode.OK,
+            SiteJson.Replace("\"liveProdRelease\":null", "\"liveProdRelease\":null,\"previewFrameOrigin\":\"https://portal.example.test\"", StringComparison.Ordinal));
+
+        (await api.GetSiteAsync(SiteId, CancellationToken.None)).PreviewFrameOrigin.Should().Be("https://portal.example.test");
+
+        http.On(HttpMethod.Get, $"/api/v1/sites/{SiteId}", HttpStatusCode.OK, SiteJson);
+        (await api.GetSiteAsync(SiteId, CancellationToken.None)).PreviewFrameOrigin.Should().BeNull();
+    }
     /// <summary>A stream that reports no length, as a chunked body does.</summary>
     /// <param name="data">The whole body the stream hands out.</param>
     private sealed class UnknownLengthStream(byte[] data) : MemoryStream(data)

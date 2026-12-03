@@ -45,8 +45,11 @@ public sealed class Calls
     /// <summary>A host to give admin calls instead of <see cref="AdminHost"/>, or null.</summary>
     public IPluginHostApi? AdminHostOverride { get; set; }
 
-    /// <summary>The fake upstreams, the site service and the AI service.</summary>
-    public FakeHttp Http { get; } = new();
+    /// <summary>
+    /// The fake upstreams, the site service and the AI service. Ending the site's edit scope, which every message without a
+    /// selection does first, answers 204 unless a test says otherwise.
+    /// </summary>
+    public FakeHttp Http { get; } = new FakeHttp().On(HttpMethod.Delete, $"/api/v1/sites/{SiteId}/edit-scope", HttpStatusCode.NoContent);
 
     /// <summary>Every line the plugin logged, for leak checks.</summary>
     public CapturingLogger Logs { get; } = new();

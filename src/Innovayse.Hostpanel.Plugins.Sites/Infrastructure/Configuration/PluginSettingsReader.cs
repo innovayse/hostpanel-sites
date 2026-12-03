@@ -69,6 +69,13 @@ internal static class PluginSettingsReader
             return Invalid("orderUrl");
         }
 
+        Uri? clientPortalUrl = null;
+        if (Value("clientPortalUrl") is { Length: > 0 } portal
+            && (!Uri.TryCreate(portal, UriKind.Absolute, out clientPortalUrl) || clientPortalUrl.Scheme is not ("https" or "http")))
+        {
+            return Invalid("clientPortalUrl");
+        }
+
         var seconds = PluginSettings.DefaultTimeoutSeconds;
         if (Value("upstreamTimeoutSeconds") is { Length: > 0 } timeout
             && (!int.TryParse(timeout, NumberStyles.None, CultureInfo.InvariantCulture, out seconds) || seconds is < 1 or > PluginSettings.MaxTimeoutSeconds))
@@ -103,7 +110,8 @@ internal static class PluginSettingsReader
                 orderUrl,
                 nameservers,
                 startCredits,
-                previewPort),
+                previewPort,
+                clientPortalUrl),
             null);
     }
 

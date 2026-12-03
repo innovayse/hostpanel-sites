@@ -440,6 +440,8 @@ public sealed partial class PackageManifestTests
         routes[HostRoutes.SitePublish].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.SitePreviewLink].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.SitePreviewLink].Permission.Should().Be("ViewProductsServices");
+        routes[HostRoutes.SitePreviewFrame].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[HostRoutes.SiteSelection].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.SiteCreate].Permission.Should().Be("PlaceNewOrders");
         routes[HostRoutes.SitePublish].Permission.Should().Be("PlaceNewOrders");
         routes[HostRoutes.ChatSend].Permission.Should().Be("PlaceNewOrders");
@@ -689,16 +691,30 @@ public sealed partial class PackageManifestTests
             .And.Contain(ReadersOf(view, HostRoutes.SiteGet, HostRoutes.SiteVersions));
     }
 
-    /// <summary>The builder is a workspace page whose frame shows the live site; the private preview opens in a new tab.</summary>
+    /// <summary>
+    /// The builder is a workspace page whose frame shows the live site first and the private preview second; only the preview
+    /// offers element selection, read against the release the builder state names, and the chat sends it.
+    /// </summary>
     [Fact]
-    public void The_builder_is_a_workspace_page_whose_frame_shows_the_live_site()
+    public void The_builder_frames_live_and_preview_and_only_the_preview_selects()
     {
         var page = Manifest().Ui.Client!.Pages.Should().ContainSingle().Subject;
         page.Layout.Should().Be("workspace");
 
-        var preview = Blocks(View(page.View)).Single(block => block.GetProperty("kind").GetString() == "preview");
-        preview.GetProperty("sources").EnumerateArray().Select(source => source.GetProperty("field").GetString()).Should().Equal("prodUrl");
-        preview.TryGetProperty("selection", out _).Should().BeFalse();
+        var blocks = Blocks(View(page.View)).ToList();
+        var preview = blocks.Single(block => block.GetProperty("kind").GetString() == "preview");
+        var sources = preview.GetProperty("sources").EnumerateArray().ToList();
+        sources.Select(source => source.GetProperty("id").GetString()).Should().Equal("live", "preview");
+        sources.Select(source => source.GetProperty("field").GetString()).Should().Equal("prodUrl", "url");
+        Reads(RouteOf(sources[1].GetProperty("route")), HostRoutes.SitePreviewFrame).Should().BeTrue();
+
+        var selection = preview.GetProperty("selection");
+        selection.GetProperty("sources").EnumerateArray().Select(source => source.GetString()).Should().Equal("preview");
+        Reads(RouteOf(selection.GetProperty("route")), HostRoutes.SiteSelection).Should().BeTrue();
+        selection.GetProperty("release").GetProperty("field").GetString().Should().Be(BuilderStateFields.PreviewRelease);
+        Reads(RouteOf(selection.GetProperty("release").GetProperty("route")), HostRoutes.SiteState).Should().BeTrue();
+
+        blocks.Single(block => block.GetProperty("kind").GetString() == "chat").GetProperty("selection").GetBoolean().Should().BeTrue();
     }
 
     /// <summary>
@@ -716,16 +732,6 @@ public sealed partial class PackageManifestTests
         preview.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be(BuilderStateFields.CanPreview);
         preview.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
         Reads(RouteOf(preview.GetProperty("visibleWhen").GetProperty("route")), HostRoutes.SiteState).Should().BeTrue();
-    }
-
-    /// <summary>Element selection is gone from the manifest and the builder: no route, no chat or preview setting, no label.</summary>
-    [Fact]
-    public void Element_selection_leaves_no_trace_in_the_package()
-    {
-        foreach (var file in Directory.GetFiles(PackageFolder, "*.json", SearchOption.AllDirectories))
-        {
-            File.ReadAllText(file).Should().NotContainEquivalentOf("selection", file).And.NotContain("previewRelease", file);
-        }
     }
 
     /// <summary>The stage product is gone from the manifest: no setting names one, and no label speaks of a stage.</summary>

@@ -124,7 +124,8 @@ internal sealed class BuilderRoutes
             LiveNotes(live, route.Language),
             PublishState(await _sites.LatestDeploymentAsync(site.Id, SiteEnvironment.Preview, ct)),
             canPublish ? onPreview!.Number : null,
-            onPreview?.Number));
+            onPreview?.Number,
+            onPreview is null ? null : site.LivePreviewRelease));
     }
 
     /// <summary>Puts the previous version back on the preview; the live site is not touched.</summary>

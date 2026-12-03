@@ -4,6 +4,18 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Select elements on the builder preview and let the AI change only those: text and images (innovayse/hostpanel#933). The builder's preview block has a second source, the private preview, framed from a fresh single-use link (`GET /services/{serviceId}/site/preview-frame`, `{ url }`, null when the preview cannot be opened), and declares `selection` on that source only, so the live site offers none; the chat sends it (`selection: true`). `POST /services/{serviceId}/site/selection` answers the chips (`{ items: [{ id, label }] }`), labelled from the site service's copy of the version on the preview, and the builder state names that release (`previewRelease`).
+- A chat message may carry `selection: { releaseId, ids }`. It is page script output and is checked again on the server before anything changes: the exact shape, ids of the site service's form (at most 20, 128 characters), the release still on the preview (409 otherwise) and each id a field of the version behind it (400 otherwise). The plugin then sets the site service's edit scope (`PUT /api/v1/sites/{id}/edit-scope`) on that version, so a version that changes anything else fails its `scoped-edit` check and is never built; the result card says so. The model is told of the elements only from the site service's copy, JSON-encoded in a delimited block named as data, never text from the frame; the history keeps the customer's own message. A version the site's code has moved past is refused with its own sentence. A message without a selection first ends any scope an earlier one left (`DELETE .../edit-scope`); a failure there is logged and the message still goes, since a scope left behind only confines a turn more.
+- The plugin tells the site service which origin may frame the private preview (innovayse/hostpanel#933). The new optional setting `clientPortalUrl` is the host's client portal address; its https origin (`https://host[:port]`, lowercase, path dropped, default port omitted) is sent with `PUT /api/v1/sites/{id}/preview-frame-origin` before the preview frame's link is issued, only when the site's `previewFrameOrigin` differs. An http address, or none, sends nothing. A failure answers a null frame address and is logged by code and status only.
+
+### Upgrading
+
+- Needs the site service with the version elements and the edit scope, and a Hostpanel build with preview selection (`selection` on the preview and chat blocks). The private preview is framed only where the preview's access cookie reaches a framed page; set `clientPortalUrl` to the client portal's https address, and run a site service with `preview-frame-origin` (innovayse-workspace !2294); without it the Preview source of the frame shows no page and selection is not offered there.
+
 ## [2.7.0] - 2026-12-03
 
 ### Added
