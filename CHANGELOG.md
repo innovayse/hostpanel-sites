@@ -4,6 +4,20 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] - 2026-12-02
+
+### Changed
+
+- Built on Hostpanel.Sdk 3.19.0. `minHostVersion` is now 0.12.0, the host release that ships that SDK, and the manifest records `sdkPackageVersion` `3.19.0`, so a host that ships an older SDK refuses the install with a clear reason instead of failing to load the plugin. Nothing the plugin does changes with the SDK.
+
+### Fixed
+
+- The AI site tab on a client's service that holds no AI site, such as the hosting account a site's stage deploys to, no longer shows "No such site." twice (#39). The site status says the service has no AI site and to open the AI site tab of the service the site is built on, and the AI credits card shows the client's credits. Every other call on such a service, and any call on a service that is not the caller's, still answers not found.
+
+### Upgrading
+
+- Requires Hostpanel 0.12.0 or later.
+
 ## [2.5.0] - 2026-12-02
 
 ### Changed

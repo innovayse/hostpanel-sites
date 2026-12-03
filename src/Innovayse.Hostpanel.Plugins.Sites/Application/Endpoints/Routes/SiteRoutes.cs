@@ -71,6 +71,30 @@ internal sealed class SiteRoutes
     /// <returns>The site, or <c>hasSite: false</c>.</returns>
     public Task<PluginReply> GetAsync(RouteContext route, CancellationToken ct) => ReadAsync(route, ct, null);
 
+    /// <summary>
+    /// A read the AI site tab makes on a service of the caller that holds no AI site, such as the hosting account a site's
+    /// stage is deployed to: the site status is a note that names where the site is built, the credits are the client's
+    /// own, and any other read keeps <paramref name="otherwise"/>.
+    /// </summary>
+    /// <param name="call">The call, a client read whose service the plugin builds no site on.</param>
+    /// <param name="otherwise">The reply for a route without a neutral answer.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The reply.</returns>
+    public async Task<PluginReply> OutsideAsync(PluginCall call, PluginReply otherwise, CancellationToken ct)
+    {
+        switch (call.Route)
+        {
+            case RouteTemplates.Site:
+                return RouteContext.Ok(new NoSiteView(
+                    false, SiteStatuses.Elsewhere, Texts.Get(TextKeys.SiteElsewhere, call.Language), _settings.Nameservers.ToViews(), false));
+            case RouteTemplates.SiteCredits when call.Caller.ClientRef is { Length: > 0 } clientRef:
+                var credits = await _ai.GetCreditsAsync(OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
+                return RouteContext.Ok(credits.ToView());
+            default:
+                return otherwise;
+        }
+    }
+
     /// <summary>The site of the service, with the sentence a form shows after it changed the site.</summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>

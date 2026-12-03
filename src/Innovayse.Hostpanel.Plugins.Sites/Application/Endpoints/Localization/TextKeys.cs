@@ -193,6 +193,9 @@ internal static class TextKeys
     /// <summary>The sentence <c>state.none</c>.</summary>
     public const string StateNone = "state.none";
 
+    /// <summary>The site status on a service that holds no AI site, such as the hosting account a site deploys to.</summary>
+    public const string SiteElsewhere = "site.elsewhere";
+
     /// <summary>The sentence <c>state.live</c>.</summary>
     public const string StateLive = "state.live";
 

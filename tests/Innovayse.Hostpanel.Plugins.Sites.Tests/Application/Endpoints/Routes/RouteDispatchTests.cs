@@ -59,4 +59,50 @@ public sealed class RouteDispatchTests
         Calls.Problem(reply, HttpStatusCode.BadRequest).Should().Be("Напишите сообщение длиной до 8000 символов.");
         reply.Code.Should().Be("chat_bad_message");
     }
+
+    /// <summary>
+    /// On a service of the client that holds no AI site (the hosting account a site deploys to), the AI site tab's status
+    /// read answers a note and its credits read the client's credits, never the "no such site" problem (#39).
+    /// </summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task The_site_tab_on_a_service_without_an_ai_site_reads_a_note_and_the_credits()
+    {
+        var world = new Calls();
+        world.Http.On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, "{\"balance\":55.5,\"held\":0,\"available\":55.5,\"paused\":false}");
+
+        var site = Calls.Json(await world.ClientAsync(HostRoutes.SiteGet, serviceId: "12"));
+        var credits = Calls.Json(await world.ClientAsync(HostRoutes.SiteCredits, serviceId: "12"));
+
+        site.GetProperty("hasSite").GetBoolean().Should().BeFalse();
+        site.GetProperty("status").GetString().Should().Be(SiteStatuses.Elsewhere);
+        site.GetProperty("statusText").GetString().Should().Be("This service has no AI site. Open the AI site tab of the service your site is built on.");
+        credits.GetProperty("available").GetDecimal().Should().Be(55m);
+    }
+
+    /// <summary>Every other call on a service without an AI site, and any call on a service that is not the caller's, stays not found.</summary>
+    /// <param name="route">The host route being called.</param>
+    /// <param name="serviceId">The service the call names.</param>
+    [Theory]
+    [MemberData(nameof(OutsideRefused))]
+    public async Task Other_calls_on_a_service_without_an_ai_site_stay_not_found(HostRoute route, string serviceId)
+    {
+        var world = new Calls();
+
+        var reply = await world.ClientAsync(route, serviceId: serviceId);
+
+        Calls.Problem(reply, HttpStatusCode.NotFound);
+        reply.Code.Should().Be("site_not_found");
+        world.Http.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>Calls that keep the not found answer: writes and other reads on a service without a site, and an unknown service.</summary>
+    public static TheoryData<HostRoute, string> OutsideRefused => new()
+    {
+        { HostRoutes.SiteCreate, "12" },
+        { HostRoutes.SiteVersions, "12" },
+        { HostRoutes.SiteState, "12" },
+        { HostRoutes.SiteGet, "999" },
+        { HostRoutes.SiteCredits, "999" },
+    };
 }

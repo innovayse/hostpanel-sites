@@ -44,6 +44,7 @@ internal static class Texts
         ["create.targetShared"] = new("That hosting account is already used by another site.", "Этот хостинг уже используется другим сайтом.", "Այդ հոսթինգն արդեն օգտագործվում է այլ կայքի կողմից։"),
         ["create.done"] = new("Your site is created. Describe it to the AI on the Chat tab.", "Сайт создан. Опишите его ИИ на вкладке «Чат».", "Կայքը ստեղծված է։ Նկարագրեք այն ԱԲ-ին «Զրույց» ներդիրում։"),
         ["site.state.active"] = new("Active", "Активен", "Ակտիվ"),
+        ["site.elsewhere"] = new("This service has no AI site. Open the AI site tab of the service your site is built on.", "У этой услуги нет AI-сайта. Откройте вкладку AI-сайта той услуги, на которой строится ваш сайт.", "Այս ծառայությունը ԱԲ կայք չունի։ Բացեք այն ծառայության ԱԲ կայքի ներդիրը, որի վրա կառուցվում է ձեր կայքը։"),
         ["site.state.none"] = new("Not created yet", "Ещё не создан", "Դեռ ստեղծված չէ"),
         ["site.state.settingUp"] = new("Being set up", "Настраивается", "Կարգավորվում է"),
         ["versions.live"] = new("Live", "Опубликована", "Հրապարակված"),
