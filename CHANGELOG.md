@@ -6,6 +6,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-03
+
 ### Changed
 
 - The Status tile of the admin "AI Sites overview" is coloured by the overview's `connected` field: "Connected" is a green badge and "Not connected" a red one, instead of a grey badge for both. The tile uses the stat block's `toneWhen` rules, read from the same overview reply, so the page makes no extra request.
