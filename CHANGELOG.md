@@ -6,6 +6,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The builder's private preview shows on hosts from 0.13.0 on: the manifest declares `"frameSubdomains": ["preview"]`, so the host adds `https://preview.<domain>` to the frame origins for the reader's own bound site domains, where the preview frame's link points (`/__preview/enter`). Before, only the bare and `www` names were allowed and the preview pane said "Nothing to preview yet". An older host ignores the member and behaves as before; `minHostVersion` stays 0.12.0 and the plugin stays on Hostpanel.Sdk 3.20.0 (the manifest test leaves the member out of its strict read, as it does the marketplace members).
+
 ## [2.8.0] - 2026-12-03
 
 ### Changed
