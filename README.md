@@ -186,7 +186,8 @@ scripts/build-package.sh 1.0.0 /path/to/signing.key <key-id>   # PREVIEW_ORIGINS
 the version and, when `PREVIEW_ORIGINS` is set, extra origins the links may open (optional:
 each `https://host` or `https://*.domain` with an optional port; an http or malformed entry is refused). Leave it empty for a
 package that works on every Hostpanel install: the manifest then keeps an empty `externalOrigins` list and the host opens the
-links on the reader's own hosting service domains. The script signs it with
+links on the reader's own hosting service domains. The manifest also declares `"frameSubdomains": ["preview"]`, so a host from
+0.13.0 on frames the private preview at `preview.<domain>` of those same domains. The script signs it with
 `scripts/sign-package.sh` and zips it to `dist/innovayse-sites-<version>.zip` with a `.sha256` beside it.
 
 **Signing.** `sign-package.sh` writes the host's format v1 (hostpanel `PluginSignaturePayload`): Ed25519 over
