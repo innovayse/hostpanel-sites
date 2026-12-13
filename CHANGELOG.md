@@ -6,6 +6,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-13
+
 ### Added
 
 - "Redeploy live" on the builder: deploys the version that is live to the live site again (the same release, a fresh deploy job), so a change to the platform's deploy layer reaches a live site without a new version. Kit and application sites alike. `POST /services/{serviceId}/site/redeploy` (`PlaceNewOrders`, `strict` rate limit, the same owner check as publish) takes the `expectedVersion` the button showed (`redeployVersion` in the builder state) and refuses with a stale sentence unless it is still the live version, so it can never put another version live. The button asks for confirmation; the plugin logs the action and the site service stores the deployment with the reason `redeploy of the live release`. The rollback target stays on the release before the live one.
