@@ -19,6 +19,9 @@ internal static class RouteTemplates
     /// <summary>Publishes the version live on the preview (POST).</summary>
     public const string SitePublish = "/services/{serviceId}/site/publish";
 
+    /// <summary>Deploys the version that is live again, the same release, so the platform's deploy layer reaches it (POST).</summary>
+    public const string SiteRedeploy = "/services/{serviceId}/site/redeploy";
+
     /// <summary>Removes one version the owner no longer needs; the form confirms first.</summary>
     public const string SiteVersionRemove = "/services/{serviceId}/site/versions/remove";
 

@@ -18,6 +18,9 @@ public static class HostRoutes
     /// <summary>Publishes the version live on the preview to the live site.</summary>
     public static readonly HostRoute SitePublish = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePublish);
 
+    /// <summary>Deploys the version that is live again.</summary>
+    public static readonly HostRoute SiteRedeploy = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteRedeploy);
+
     /// <summary>The client's version removal.</summary>
     public static readonly HostRoute SiteVersionRemove = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteVersionRemove);
 

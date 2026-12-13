@@ -20,6 +20,9 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// The release on the preview now, which the preview block's selection names and the chat route checks a selection against;
 /// null when there is none.
 /// </param>
+/// <param name="CanRedeploy">Whether a version is live, which the owner can deploy again (the same release, a fresh deploy).</param>
+/// <param name="RedeployLabel">The redeploy button's text with the live version, or null when nothing is live.</param>
+/// <param name="RedeployVersion">The live version on the redeploy button's label, which the button sends back; null when nothing is live.</param>
 internal sealed record BuilderStateView(
     string Headline,
     bool CanPublish,
@@ -36,4 +39,7 @@ internal sealed record BuilderStateView(
     string PreviewState,
     int? PublishVersion,
     int? PreviewVersion = null,
-    string? PreviewRelease = null);
+    string? PreviewRelease = null,
+    bool CanRedeploy = false,
+    string? RedeployLabel = null,
+    int? RedeployVersion = null);

@@ -223,6 +223,9 @@ internal static class TextKeys
     /// <summary>The publish button with the version it publishes.</summary>
     public const string StatePublish = "state.publish";
 
+    /// <summary>The redeploy button with the live version it deploys again.</summary>
+    public const string StateRedeploy = "state.redeploy";
+
     /// <summary>The note over the live site.</summary>
     public const string NoteLive = "note.live";
 
