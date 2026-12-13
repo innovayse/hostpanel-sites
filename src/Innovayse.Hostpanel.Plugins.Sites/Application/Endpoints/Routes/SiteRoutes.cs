@@ -295,6 +295,52 @@ internal sealed class SiteRoutes
         return RouteContext.Ok(new MessageView(Texts.Get("publish.started", route.Language, expected)));
     }
 
+    /// <summary>
+    /// Deploys the version that is live again: the same release, a fresh deploy job, so a change to the platform's deploy layer
+    /// reaches a live site without a new version. Kit and application sites alike; the rollback target stays where it was.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A sentence, or a problem.</returns>
+    public async Task<PluginReply> RedeployAsync(RouteContext route, CancellationToken ct)
+    {
+        if (!route.Services.ProdIsActive)
+        {
+            return route.Problem(HttpStatusCode.Conflict, "site.suspended");
+        }
+
+        var (site, problem) = await SiteAsync(route, ct);
+        if (problem is not null || site is null)
+        {
+            return problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound");
+        }
+
+        // Only the version the button showed as live, and only while it still is: this route never puts another version live.
+        var live = site.LiveProdRelease is null ? null : await _sites.FindVersionByReleaseAsync(site.Id, site.LiveProdRelease, ct);
+        if (route.ExpectedVersion() is not { } expected || live is null || live.Number != expected)
+        {
+            return route.Problem(HttpStatusCode.Conflict, "redeploy.stale");
+        }
+
+        try
+        {
+            await _sites.PublishAsync(site.Id, expected, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.Conflict || ex.Code == UpstreamCodes.VersionNotFound)
+        {
+            return ex.Code switch
+            {
+                UpstreamCodes.DeploymentInProgress => route.Problem(HttpStatusCode.Conflict, "publish.inProgress"),
+                UpstreamCodes.PublishPreviewNotVerified or UpstreamCodes.VersionNotFound => route.Problem(HttpStatusCode.Conflict, "redeploy.stale"),
+                _ => route.Problem(HttpStatusCode.Conflict, "publish.notReady"),
+            };
+        }
+
+        // The audit line of the client's action; the site service records the deployment with its redeploy reason.
+        _logger.LogInformation("Live version {Number} of the site of service {ServiceId} is being redeployed.", expected, route.ServiceId);
+        return RouteContext.Ok(new MessageView(Texts.Get("redeploy.started", route.Language, expected)));
+    }
+
     /// <summary>The caller's AI credits.</summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>

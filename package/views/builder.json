@@ -107,6 +107,7 @@
             "addCredits",
             "preview",
             "publish",
+            "redeploy",
             "publishFailed",
             "sitePreview",
             "versions",
@@ -121,6 +122,7 @@
               "addCredits",
               "preview",
               "publish",
+              "redeploy",
               "publishFailed",
               "sitePreview",
               "versions",
@@ -145,6 +147,70 @@
               "path": "/services/{serviceId}/site/state"
             },
             "field": "publishLabel"
+          }
+        },
+        {
+          "kind": "action",
+          "id": "redeploy",
+          "label": "actions.redeploy",
+          "route": {
+            "method": "post",
+            "path": "/services/{serviceId}/site/redeploy"
+          },
+          "confirm": "actions.redeployConfirm",
+          "style": "neutral",
+          "bodySource": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "fields": {
+              "expectedVersion": "redeployVersion"
+            }
+          },
+          "visibleWhen": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "field": "canRedeploy",
+            "equals": true
+          },
+          "refresh": [
+            "top",
+            "liveState",
+            "publish",
+            "redeploy",
+            "publishFailed",
+            "sitePreview"
+          ],
+          "followUp": {
+            "refresh": [
+              "top",
+              "liveState",
+              "publish",
+              "redeploy",
+              "publishFailed",
+              "sitePreview"
+            ],
+            "until": {
+              "route": {
+                "method": "get",
+                "path": "/services/{serviceId}/site/state"
+              },
+              "field": "publishState",
+              "equals": [
+                "done",
+                "failed"
+              ]
+            }
+          },
+          "labelSource": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "field": "redeployLabel"
           }
         }
       ]
@@ -207,6 +273,7 @@
           "addCredits",
           "preview",
           "publish",
+          "redeploy",
           "publishFailed",
           "sitePreview",
           "versions",
@@ -257,6 +324,7 @@
         "addCredits",
         "preview",
         "publish",
+        "redeploy",
         "publishFailed",
         "sitePreview",
         "versions",
@@ -326,6 +394,7 @@
                         "addCredits",
                         "preview",
                         "publish",
+                        "redeploy",
                         "publishFailed",
                         "sitePreview",
                         "versions",
@@ -343,6 +412,7 @@
                           "addCredits",
                           "preview",
                           "publish",
+                          "redeploy",
                           "publishFailed",
                           "sitePreview",
                           "versions",
@@ -401,6 +471,7 @@
                         "addCredits",
                         "preview",
                         "publish",
+                        "redeploy",
                         "publishFailed",
                         "sitePreview",
                         "versions",
@@ -471,6 +542,7 @@
                           "top",
                           "preview",
                           "publish",
+                          "redeploy",
                           "sitePreview",
                           "versions"
                         ]

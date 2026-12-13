@@ -6,6 +6,14 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- "Redeploy live" on the builder: deploys the version that is live to the live site again (the same release, a fresh deploy job), so a change to the platform's deploy layer reaches a live site without a new version. Kit and application sites alike. `POST /services/{serviceId}/site/redeploy` (`PlaceNewOrders`, `strict` rate limit, the same owner check as publish) takes the `expectedVersion` the button showed (`redeployVersion` in the builder state) and refuses with a stale sentence unless it is still the live version, so it can never put another version live. The button asks for confirmation; the plugin logs the action and the site service stores the deployment with the reason `redeploy of the live release`. The rollback target stays on the release before the live one.
+
+### Upgrading
+
+- Needs the site service with redeploy through publish (innovayse-workspace !2803); an older one refuses a redeploy whose version has left the preview with the stale sentence.
+
 ## [2.8.1] - 2026-12-10
 
 ### Fixed

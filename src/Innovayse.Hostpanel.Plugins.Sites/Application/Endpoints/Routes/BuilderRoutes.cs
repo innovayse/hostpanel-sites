@@ -125,7 +125,10 @@ internal sealed class BuilderRoutes
             PublishState(await _sites.LatestDeploymentAsync(site.Id, SiteEnvironment.Preview, ct)),
             canPublish ? onPreview!.Number : null,
             onPreview?.Number,
-            onPreview is null ? null : site.LivePreviewRelease));
+            onPreview is null ? null : site.LivePreviewRelease,
+            live is not null,
+            live is null ? null : Texts.Get(TextKeys.StateRedeploy, route.Language, live.Number),
+            live?.Number));
     }
 
     /// <summary>Puts the previous version back on the preview; the live site is not touched.</summary>
