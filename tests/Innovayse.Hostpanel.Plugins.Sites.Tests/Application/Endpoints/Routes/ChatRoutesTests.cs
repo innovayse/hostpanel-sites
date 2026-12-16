@@ -797,4 +797,47 @@ public sealed class ChatRoutesTests
         Calls.Json(await world.ClientAsync(HostRoutes.ChatStatus)).GetProperty("running").GetBoolean().Should().BeFalse();
         world.Store.Values.Should().NotContainKey("turn:10");
     }
+
+    /// <summary>The path of the AI service's transcription route.</summary>
+    private const string TranscriptionsPath = "/internal/sites/transcriptions";
+
+    /// <summary>A clip from the microphone goes to the AI service and its text comes back for the field; nothing is kept.</summary>
+    [Fact]
+    public async Task A_voice_clip_comes_back_as_text()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Post, TranscriptionsPath, HttpStatusCode.OK, "{\"text\":\"Add a gallery\"}");
+
+        var reply = Calls.Json(await world.ClientAsync(HostRoutes.ChatVoice, new { audio = Convert.ToBase64String(new byte[] { 1, 2, 3 }), mimeType = "audio/webm;codecs=opus" }));
+
+        reply.GetProperty("text").GetString().Should().Be("Add a gallery");
+        world.Http.Requests.Should().ContainSingle(r => r.Url.AbsolutePath == TranscriptionsPath)
+            .Which.Body.Should().Contain("language").And.Contain("\r\n\r\nen\r\n");
+        world.Store.Values.Should().NotContainKey("chat:10");
+    }
+
+    /// <summary>A missing, unreadable, empty or unknown clip is 400 and never reaches the AI service.</summary>
+    /// <param name="body">The body the client sends, as JSON.</param>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"audio\":\"not base64!\",\"mimeType\":\"audio/webm\"}")]
+    [InlineData("{\"audio\":\"AQID\",\"mimeType\":\"text/html\"}")]
+    [InlineData("{\"audio\":\"\",\"mimeType\":\"audio/webm\"}")]
+    public async Task A_bad_voice_clip_is_400(string body)
+    {
+        var world = WithSite();
+
+        Calls.Problem(await world.ClientAsync(HostRoutes.ChatVoice, JsonDocument.Parse(body).RootElement), HttpStatusCode.BadRequest);
+        world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath == TranscriptionsPath);
+    }
+
+    /// <summary>Speech recognition out of service is 503.</summary>
+    [Fact]
+    public async Task Speech_recognition_out_of_service_is_503()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Post, TranscriptionsPath, HttpStatusCode.ServiceUnavailable, "{\"type\":\"SPEECH_UNAVAILABLE\"}");
+
+        Calls.Problem(await world.ClientAsync(HostRoutes.ChatVoice, new { audio = "AQID", mimeType = "audio/webm" }), HttpStatusCode.ServiceUnavailable);
+    }
 }

@@ -84,4 +84,18 @@ internal interface IAiSitesApi
     /// <returns>The conversation, or null.</returns>
     /// <exception cref="UpstreamException">The AI service refused otherwise, failed or did not answer in time.</exception>
     public Task<ConversationInfo?> GetConversationAsync(string ownerRef, Guid siteId, Guid conversationId, CancellationToken ct);
+
+    /// <summary>
+    /// Turns a clip recorded at the chat's microphone into text. Nothing is charged and the clip is not kept. Held to its
+    /// own limit (<see cref="VoiceClip.TranscriptionLimit"/>), since speech recognition can take far longer than a call.
+    /// </summary>
+    /// <param name="clip">The recording.</param>
+    /// <param name="language">
+    /// The reader's language (the panel's), sent as the spoken language so a short clip is not heard as another one; a
+    /// value that is not a language code is left out and the model detects the language.
+    /// </param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The text; empty when nothing was said.</returns>
+    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
+    public Task<string> TranscribeAsync(VoiceClip clip, string? language, CancellationToken ct);
 }

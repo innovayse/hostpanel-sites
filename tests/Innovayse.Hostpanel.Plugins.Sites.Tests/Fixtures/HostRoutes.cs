@@ -54,6 +54,9 @@ public static class HostRoutes
     /// <summary>Starts a new conversation.</summary>
     public static readonly HostRoute ChatReset = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.ChatReset);
 
+    /// <summary>Turns a clip from the chat's microphone into text.</summary>
+    public static readonly HostRoute ChatVoice = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.ChatVoice);
+
     /// <summary>Reads whether the AI still works on the last message.</summary>
     public static readonly HostRoute ChatStatus = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.ChatStatus);
 
