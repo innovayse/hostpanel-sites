@@ -107,6 +107,49 @@ internal abstract class UpstreamClient
         }
     }
 
+    /// <summary>
+    /// Sends a ready body (e.g. a multipart form) held to its own time limit, not the call timeout, and reads the JSON
+    /// answer, which must be present.
+    /// </summary>
+    /// <typeparam name="T">The answer's shape.</typeparam>
+    /// <param name="path">The path, relative to the base address.</param>
+    /// <param name="content">The body; the caller disposes it.</param>
+    /// <param name="limit">How long the call may take.</param>
+    /// <param name="ct">The caller's cancellation token.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="UpstreamException">The service refused, failed, did not answer in time or answered badly.</exception>
+    protected async Task<T> PostContentForAsync<T>(string path, HttpContent content, TimeSpan limit, CancellationToken ct)
+        where T : class
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(limit);
+        try
+        {
+            var client = _clients.CreateClient(Name);
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint.Resolve(path)) { Content = content };
+            Authenticate(request, path);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            await EnsureSuccessAsync(response, timeout.Token);
+            var bytes = await ReadBoundedAsync(response.Content, UpstreamLimits.MaxResponseBytes, timeout.Token)
+                ?? throw new UpstreamException(Name, UpstreamErrorCodes.ResponseTooLarge, 0);
+            return (bytes.Length == 0 ? null : JsonSerializer.Deserialize<T>(bytes, Json))
+                ?? throw new UpstreamException(Name, UpstreamErrorCodes.MalformedResponse, 0);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new UpstreamException(Name, UpstreamErrorCodes.Timeout, 0, isTimeout: true);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw Unreachable(ex);
+        }
+        catch (JsonException)
+        {
+            throw new UpstreamException(Name, UpstreamErrorCodes.MalformedResponse, 0);
+        }
+    }
+
     /// <summary>Sends a request with the service key, the response left unread.</summary>
     /// <param name="method">The method.</param>
     /// <param name="path">The path and query, relative to the base address.</param>

@@ -215,10 +215,15 @@ internal sealed class RouteContext
 
     /// <summary>Reads the body as a JSON object, refusing one over 64 KB, not sent as JSON, not JSON, or not an object.</summary>
     /// <returns>The object, or null when it is refused.</returns>
-    public JsonElement? Body()
+    public JsonElement? Body() => Body(MaxBodyBytes);
+
+    /// <summary>Reads the body as a JSON object, refusing one over a limit, not sent as JSON, not JSON, or not an object.</summary>
+    /// <param name="maxBytes">The largest body read, for a route that takes more than text (a voice clip).</param>
+    /// <returns>The object, or null when it is refused.</returns>
+    public JsonElement? Body(int maxBytes)
     {
         var body = Call.Body;
-        if (body.Length > MaxBodyBytes
+        if (body.Length > maxBytes
             || !MediaTypeHeaderValue.TryParse(Call.ContentType, out var mediaType)
             || !string.Equals(mediaType.MediaType, "application/json", StringComparison.OrdinalIgnoreCase))
         {

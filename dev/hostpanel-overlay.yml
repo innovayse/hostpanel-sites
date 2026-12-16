@@ -8,6 +8,18 @@ services:
     environment:
       PluginSigning__OperatorKeys__0__KeyId: ${PLUGIN_SIGNING_KEY_ID:?PLUGIN_SIGNING_KEY_ID must be set}
       PluginSigning__OperatorKeys__0__PublicKey: ${PLUGIN_PUBLIC_KEY_B64:?PLUGIN_PUBLIC_KEY_B64 must be set}
+      # The chat microphone waits for speech recognition (Whisper on a CPU needs ~30 s a clip), longer than the host's
+      # default 30 s limit on a plugin call.
+      PluginApi__CallTimeoutSeconds: "200"
+    networks:
+      - default
+      - workspace
+
+  # The workspace proxy serves the client at panel.innovayse.local (a secure origin, which the chat microphone needs):
+  # it reaches the client over the workspace network, and the Vite dev server must accept that host name.
+  hostpanel-client:
+    environment:
+      NUXT_DEV_ALLOWED_HOSTS: panel.innovayse.local
     networks:
       - default
       - workspace

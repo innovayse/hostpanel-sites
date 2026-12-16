@@ -94,6 +94,8 @@ internal static class Texts
         ["chat.creditsLeft"] = new("AI credits left: {0}", "Осталось кредитов ИИ: {0}", "Մնացած ԱԲ կրեդիտներ՝ {0}"),
         ["chat.stillWorking"] = new("Still working on your last message. The answer shows here when it is ready.", "ИИ ещё работает над вашим последним сообщением. Ответ появится здесь, когда будет готов.", "ԱԲ-ն դեռ աշխատում է ձեր վերջին հաղորդագրության վրա։ Պատասխանը կհայտնվի այստեղ, երբ պատրաստ լինի։"),
         ["chat.reset"] = new("A new conversation starts with your next message.", "Новый разговор начнётся со следующего сообщения.", "Նոր զրույցը կսկսվի ձեր հաջորդ հաղորդագրությամբ։"),
+        ["voice.badClip"] = new("The recording could not be read or is too long. Please record a shorter message.", "Запись не удалось прочитать или она слишком длинная. Запишите сообщение короче.", "Ձայնագրությունը հնարավոր չեղավ կարդալ կամ այն չափազանց երկար է։ Ձայնագրեք ավելի կարճ հաղորդագրություն։"),
+        ["voice.unavailable"] = new("Speech recognition is temporarily unavailable. Please type your message.", "Распознавание речи временно недоступно. Введите сообщение текстом.", "Խոսքի ճանաչումը ժամանակավորապես հասանելի չէ։ Մուտքագրեք հաղորդագրությունը։"),
         ["tool.reading"] = new("Reading your site…", "Читаю сайт…", "Կարդում եմ կայքը…"),
         ["tool.writing"] = new("Editing your site…", "Редактирую сайт…", "Խմբագրում եմ կայքը…"),
         ["tool.saving"] = new("Saving a new version…", "Сохраняю новую версию…", "Պահպանում եմ նոր տարբերակը…"),

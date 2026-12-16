@@ -328,6 +328,70 @@ internal sealed class ChatRoutes
         return RouteContext.Ok(new MessageView(Texts.Get(TextKeys.ChatReset, route.Language)));
     }
 
+    /// <summary>
+    /// Turns a clip recorded at the chat's microphone into text for the message field: <c>{ audio, mimeType }</c>, the
+    /// clip as base64 and its container. Nothing is charged and nothing is kept; the customer reads the text and sends it.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><c>{ text }</c>; 400 for a missing, unreadable or too long clip; 503 when speech recognition is unavailable.</returns>
+    public async Task<PluginReply> VoiceAsync(RouteContext route, CancellationToken ct)
+    {
+        if (VoiceClipOf(route) is not { } clip)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, TextKeys.VoiceBadClip);
+        }
+
+        if (!route.Services.HasActiveCredits)
+        {
+            return route.Problem(HttpStatusCode.PaymentRequired, TextKeys.ChatOrderCredits, _settings.OrderUrl?.ToString() ?? string.Empty);
+        }
+
+        try
+        {
+            return RouteContext.Ok(new VoiceTextView(await _ai.TranscribeAsync(clip, route.Language, ct)));
+        }
+        catch (UpstreamException ex) when (ex.Status is (int)HttpStatusCode.BadRequest or (int)HttpStatusCode.UnprocessableEntity or (int)HttpStatusCode.RequestEntityTooLarge)
+        {
+            return route.Problem(HttpStatusCode.BadRequest, TextKeys.VoiceBadClip);
+        }
+        catch (UpstreamException ex)
+        {
+            _logger.LogWarning("Speech recognition failed for service {ServiceId}: {Code} {Status} from {Origin}", route.ServiceId, ex.Code, ex.Status, ex.Origin);
+            return route.Problem(HttpStatusCode.ServiceUnavailable, TextKeys.VoiceUnavailable);
+        }
+    }
+
+    /// <summary>Reads the clip of a voice call: base64 audio within <see cref="VoiceClip.MaxBytes"/> in a known container.</summary>
+    /// <param name="route">The route context.</param>
+    /// <returns>The clip, or null when the body holds none that can be sent on.</returns>
+    private static VoiceClip? VoiceClipOf(RouteContext route)
+    {
+        // Base64 grows a clip by a third; the rest of the body is two short members.
+        if (route.Body((VoiceClip.MaxBytes / 3 * 4) + 1024) is not { } body
+            || !body.TryGetProperty("audio", out var audio) || audio.ValueKind != JsonValueKind.String
+            || !body.TryGetProperty("mimeType", out var mime) || mime.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var mediaType = mime.GetString()!.Split(';', 2)[0].Trim();
+        if (!VoiceClip.MediaTypes.ContainsKey(mediaType))
+        {
+            return null;
+        }
+
+        try
+        {
+            var bytes = Convert.FromBase64String(audio.GetString()!);
+            return bytes.Length is > 0 and <= VoiceClip.MaxBytes ? new VoiceClip(bytes, mediaType.ToLowerInvariant()) : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Starts a turn; an AI service out of reach is a refusal like any other, shown in the stream.</summary>
     /// <param name="request">The turn.</param>
     /// <param name="ct">The stream's cancellation token.</param>

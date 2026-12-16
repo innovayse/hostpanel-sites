@@ -54,6 +54,12 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <summary>The conversations of sites read with an AI key; one is below it.</summary>
     private const string KeyConversationsRoute = KeyRoutes + "conversations";
 
+    /// <summary>The speech recognition of a clip from the builder's microphone.</summary>
+    private const string TranscriptionsRoute = "internal/sites/transcriptions";
+
+    /// <summary>The speech recognition, paid with an AI key (it charges nothing either way).</summary>
+    private const string KeyTranscriptionsRoute = KeyRoutes + "transcriptions";
+
     /// <summary>The media type of a chat stream; any other answer to a turn is not the contract.</summary>
     private const string EventStreamMediaType = "text/event-stream";
 
@@ -272,6 +278,23 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
         }
     }
 
+    /// <inheritdoc />
+    public async Task<string> TranscribeAsync(VoiceClip clip, string? language, CancellationToken ct)
+    {
+        using var form = new MultipartFormDataContent();
+        var audio = new ByteArrayContent(clip.Audio);
+        audio.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(clip.MediaType);
+        form.Add(audio, "file", clip.FileName);
+        if (VoiceClip.SpokenLanguage(language) is { } spoken)
+        {
+            form.Add(new StringContent(spoken), "language");
+        }
+
+        var answer = await PostContentForAsync<TranscriptionAnswer>(
+            KeyMode ? KeyTranscriptionsRoute : TranscriptionsRoute, form, VoiceClip.TranscriptionLimit, ct);
+        return answer.Text?.Trim() ?? string.Empty;
+    }
+
     /// <summary>Reads the frames of a stream lazily, one event at a time, and disposes the response at the end.</summary>
     /// <param name="response">The streaming response.</param>
     /// <param name="ct">Cancellation token, which ends the turn.</param>
@@ -300,4 +323,8 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <returns>The normalised, escaped reference, its colon left as is.</returns>
     private static string Owner(string ownerRef) =>
         Uri.EscapeDataString(OwnerRef.Normalize(ownerRef)).Replace(EscapedColon, Colon, StringComparison.Ordinal);
+
+    /// <summary>The AI service's answer to a clip.</summary>
+    /// <param name="Text">What was said.</param>
+    private sealed record TranscriptionAnswer(string? Text);
 }

@@ -440,6 +440,10 @@
                         "method": "get",
                         "path": "/services/{serviceId}/site/chat"
                       },
+                      "voice": {
+                        "method": "post",
+                        "path": "/services/{serviceId}/site/chat/voice"
+                      },
                       "selection": true,
                       "placeholder": "chat.placeholder",
                       "maxLength": 8000,
