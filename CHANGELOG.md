@@ -6,6 +6,13 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-17
+
+### Changed
+
+- The stage website is named with the SDK helper `PluginCompanionHostnames.For`: a service domain one label under a shared zone of the host (`intera.sites.example.net` under `sites.example.net`) gets the sibling `intera-stage.sites.example.net`, which the zone's wildcard DNS record and certificate cover. Every other domain, and every domain on a host that reports no shared zone, keeps `preview.<domain>`; sites already created keep the name stored for them.
+- The manifest declares `"frameSubdomains": ["preview", "stage"]`. Built on Hostpanel.Sdk 3.22.0; `minHostVersion` is now 0.15.0 and `sdkPackageVersion` `3.22.0`.
+
 ## [2.9.0] - 2026-12-13
 
 ### Added

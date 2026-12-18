@@ -78,6 +78,43 @@ public sealed class SiteCreateTests
         State(world).Should().Be("Ready");
     }
 
+    /// <summary>A host that reports a shared zone names the stage website with the SDK helper: one label joined to the stage label inside the zone.</summary>
+    [Fact]
+    public async Task A_shared_zone_names_the_stage_website_inside_the_zone()
+    {
+        var world = World();
+        world.Host.Capabilities = world.Host.Capabilities with { SharedZones = ["example.test"] };
+
+        await world.ClientAsync(HostRoutes.SiteCreate, Body);
+
+        world.Host.Websites.Should().ContainKey("bakery-stage.example.test");
+        world.Host.Websites.Should().NotContainKey(Calls.PreviewDomain);
+        JsonDocument.Parse(world.Http.Requests[2].Body).RootElement.GetProperty("previewDomain").GetString().Should().Be("bakery-stage.example.test");
+    }
+
+    /// <summary>A host that reports no shared zone (an older host) keeps the name <c>preview.&lt;domain&gt;</c>.</summary>
+    [Fact]
+    public async Task Without_shared_zones_the_stage_website_keeps_the_preview_name()
+    {
+        var world = World();
+
+        await world.ClientAsync(HostRoutes.SiteCreate, Body);
+
+        world.Host.Websites.Should().ContainKey(Calls.PreviewDomain);
+    }
+
+    /// <summary>A domain outside every shared zone keeps <c>preview.&lt;domain&gt;</c>, as before.</summary>
+    [Fact]
+    public async Task A_domain_outside_the_shared_zones_keeps_the_preview_name()
+    {
+        var world = World();
+        world.Host.Capabilities = world.Host.Capabilities with { SharedZones = ["other.test"] };
+
+        await world.ClientAsync(HostRoutes.SiteCreate, Body);
+
+        world.Host.Websites.Should().ContainKey("preview.bakery.example.test");
+    }
+
     /// <summary>Each prepare carries the PHP command line the host reported for that environment's website, learned once at the websites step.</summary>
     [Fact]
     public async Task Each_prepare_carries_the_php_command_line_of_its_website()
