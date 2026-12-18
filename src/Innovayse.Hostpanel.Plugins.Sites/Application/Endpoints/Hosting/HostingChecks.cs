@@ -31,7 +31,7 @@ internal static class HostingChecks
         }
 
         return PhpVersions.Highest(capabilities.PhpVersions) is { } php
-            ? HostingRead.Offered(new HostingPlan(host, php))
+            ? HostingRead.Offered(new HostingPlan(host, php, capabilities.SharedZones))
             : HostingRead.Refused(route.Problem(HttpStatusCode.Conflict, TextKeys.CreateNoPhp, PhpVersions.MinimumText));
     }
 }

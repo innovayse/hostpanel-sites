@@ -28,7 +28,7 @@ public sealed class FakeHostApi : IPluginHostHostingApi
     public List<string> Calls { get; } = [];
 
     /// <summary>What the hosting account can do; by default everything, with PHP 8.2, 8.3 and 8.4.</summary>
-    public PluginHostingCapabilities Capabilities { get; set; } = new(true, true, true, ["8.2", "8.3", "8.4"]);
+    public PluginHostingCapabilities Capabilities { get; set; } = new(true, true, true, ["8.2", "8.3", "8.4"], []);
 
     /// <summary>The websites of the account, by host name, with the specification they were last ensured with.</summary>
     public Dictionary<string, PluginWebsiteSpec> Websites { get; } = new(StringComparer.Ordinal);

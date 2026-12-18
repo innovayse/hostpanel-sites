@@ -102,7 +102,7 @@ internal sealed partial class SiteCreation
             }
             else
             {
-                var (targeted, problem) = await TargetAsync(route, record, domain, started, ct);
+                var (targeted, problem) = await TargetAsync(route, plan, record, domain, started, ct);
                 if (targeted is null)
                 {
                     return problem!;
@@ -176,6 +176,7 @@ internal sealed partial class SiteCreation
     /// needs no body, because the name and the address name were used when the site was made.
     /// </summary>
     /// <param name="route">The route context.</param>
+    /// <param name="plan">What the hosting offers.</param>
     /// <param name="record">The record of an earlier attempt, or null.</param>
     /// <param name="domain">The service's domain.</param>
     /// <param name="started">When the call began.</param>
@@ -185,7 +186,7 @@ internal sealed partial class SiteCreation
     /// revoked); or the problem that ends the call.
     /// </returns>
     private async Task<(SiteRecord? Record, PluginReply? Problem)> TargetAsync(
-        RouteContext route, SiteRecord? record, string domain, DateTimeOffset started, CancellationToken ct)
+        RouteContext route, HostingPlan plan, SiteRecord? record, string domain, DateTimeOffset started, CancellationToken ct)
     {
         var current = record ?? new SiteRecord(Guid.Empty, null, SiteState.Creating, _time.GetUtcNow());
         if (current.SiteId == Guid.Empty)
@@ -199,7 +200,7 @@ internal sealed partial class SiteCreation
             current = made;
         }
 
-        return (await BindAsync(route, current, domain, started, ct), null);
+        return (await BindAsync(route, plan, current, domain, started, ct), null);
     }
 
     /// <summary>
@@ -244,12 +245,13 @@ internal sealed partial class SiteCreation
     /// cancelled call) is still known, and the next attempt revokes it first.
     /// </summary>
     /// <param name="route">The route context.</param>
+    /// <param name="plan">What the hosting offers.</param>
     /// <param name="record">The record, with the site.</param>
     /// <param name="domain">The service's domain.</param>
     /// <param name="started">When the call began.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The record, saved as <c>Targeted</c>; or, when the budget ran out after the stale key was revoked, as it stood.</returns>
-    private async Task<SiteRecord> BindAsync(RouteContext route, SiteRecord record, string domain, DateTimeOffset started, CancellationToken ct)
+    private async Task<SiteRecord> BindAsync(RouteContext route, HostingPlan plan, SiteRecord record, string domain, DateTimeOffset started, CancellationToken ct)
     {
         var host = route.Call.Host;
         if (record.ProdKeyId is { } stale)
@@ -279,7 +281,7 @@ internal sealed partial class SiteCreation
             await route.Links.SaveSiteAsync(route.ServiceId, current, ct);
             await _sites.SetTargetAsync(
                 current.SiteId,
-                new TargetBody(access.Host, access.Port, access.Username, domain, access.PrivateKey, HostingLayout.PreviewDomain(domain)),
+                new TargetBody(access.Host, access.Port, access.Username, domain, access.PrivateKey, HostingLayout.PreviewDomain(domain, plan.SharedZones)),
                 ct);
         }
         catch (Exception failure)
@@ -321,7 +323,7 @@ internal sealed partial class SiteCreation
     /// <returns>The website spec.</returns>
     private static PluginWebsiteSpec PreviewWebsite(HostingPlan plan, string domain)
     {
-        return new PluginWebsiteSpec(HostingLayout.PreviewDomain(domain), HostingLayout.PreviewRoot, plan.PhpVersion, true);
+        return new PluginWebsiteSpec(HostingLayout.PreviewDomain(domain, plan.SharedZones), HostingLayout.PreviewRoot, plan.PhpVersion, true);
     }
 
     /// <summary>
