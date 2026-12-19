@@ -6,6 +6,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.11.1] - 2026-12-19
+
 ### Fixed
 
 - "Open the site builder" on the service's site page led to a 404: the builder path carried a `/client` segment the client portal does not have. It is now `/apps/innovayse-sites/services/{serviceId}/builder`.
