@@ -6,6 +6,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-19
+
 ### Added
 
 - "Resync" on the service's site page: after the service domain changes, makes the live and stage websites on the hosting account under the current names (`<domain>` and its companion), issues a new deploy key, points the site service at the new domain and preview domain, stores them on the site record and only then revokes the old key. `POST /services/{serviceId}/site/resync` (`PlaceNewOrders`, `strict` rate limit, client route, so the host grants the hosting access the call needs); answers "nothing to resync" when the stored names already match. The button asks for confirmation.
