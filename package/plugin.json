@@ -108,6 +108,8 @@
       "pages.builder": "AI site builder",
       "publish.failed": "The last publish did not finish. Your live site still shows the earlier version.",
       "site.title": "Your website",
+      "site.resync": "Use the new domain",
+      "site.resyncConfirm": "Move your site to the domain this hosting has now? The live site and its preview get websites under the new name; your versions and data stay.",
       "versions.checks": "Checks"
     },
     "ru": {
@@ -195,6 +197,8 @@
       "pages.builder": "Конструктор сайта с ИИ",
       "publish.failed": "Последняя публикация не завершилась. На рабочем сайте осталась прежняя версия.",
       "site.title": "Ваш сайт",
+      "site.resync": "Перейти на новый домен",
+      "site.resyncConfirm": "Перенести сайт на текущий домен хостинга? Рабочий сайт и предпросмотр получат сайты под новым именем; версии и данные сохранятся.",
       "versions.checks": "Проверки"
     },
     "hy": {
@@ -282,6 +286,8 @@
       "pages.builder": "ԱԲ կայքի կառուցիչ",
       "publish.failed": "Վերջին հրապարակումը չավարտվեց։ Գործող կայքը դեռ ցույց է տալիս նախորդ տարբերակը։",
       "site.title": "Ձեր կայքը",
+      "site.resync": "Անցնել նոր դոմենին",
+      "site.resyncConfirm": "Կայքը տեղափոխե՞լ հոսթինգի ներկայիս դոմենին։ Գործող կայքն ու նախադիտումը կստանան կայքեր նոր անունով. տարբերակներն ու տվյալները կմնան։",
       "versions.checks": "Ստուգումներ"
     }
   },
@@ -399,6 +405,12 @@
       {
         "method": "post",
         "path": "/services/{serviceId}/site/redeploy",
+        "permission": "PlaceNewOrders",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/site/resync",
         "permission": "PlaceNewOrders",
         "rateLimit": "strict"
       },

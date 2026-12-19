@@ -21,6 +21,9 @@ public static class HostRoutes
     /// <summary>Deploys the version that is live again.</summary>
     public static readonly HostRoute SiteRedeploy = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteRedeploy);
 
+    /// <summary>Moves the site to the hosting service's current domain.</summary>
+    public static readonly HostRoute SiteResync = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteResync);
+
     /// <summary>The client's version removal.</summary>
     public static readonly HostRoute SiteVersionRemove = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteVersionRemove);
 

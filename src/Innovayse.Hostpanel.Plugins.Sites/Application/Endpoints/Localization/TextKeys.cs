@@ -54,6 +54,12 @@ internal static class TextKeys
     /// <summary>The admin rollback that started.</summary>
     public const string AdminRollbackStarted = "admin.rollbackStarted";
 
+    /// <summary>The move of a site whose domain and stage domain already match the hosting service.</summary>
+    public const string ResyncNothing = "resync.nothing";
+
+    /// <summary>The move of a site to the hosting service's current domain; <c>{0}</c> is the domain.</summary>
+    public const string ResyncDone = "resync.done";
+
     /// <summary>The restore that names no version.</summary>
     public const string RestoreNumber = "restore.number";
 

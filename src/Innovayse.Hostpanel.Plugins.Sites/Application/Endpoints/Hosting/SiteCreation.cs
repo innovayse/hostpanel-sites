@@ -8,6 +8,7 @@ using Hostpanel.Sdk.Plugins.Host;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
@@ -158,6 +159,109 @@ internal sealed partial class SiteCreation
         {
             _logger.LogWarning("The host refused hosting access for service {ServiceId}: {Failure}", route.ServiceId, ex.Failure);
             return HostAccessProblems.Reply(route, ex.Failure);
+        }
+    }
+
+    /// <summary>
+    /// Moves a ready site to the domain its hosting service has now, after the service's domain was changed: the live and the
+    /// stage website are made under the new names, a new deploy key is issued and the site service is told the new domain and
+    /// stage domain with it, and only then is the old key revoked. The databases, the versions and the releases stay; the old
+    /// websites are left in the account for the operator to remove. A redeploy afterwards writes the new address into the site.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A sentence naming the new domain, or a problem.</returns>
+    public async Task<PluginReply> ResyncAsync(RouteContext route, CancellationToken ct)
+    {
+        if (!route.Services.ProdIsActive)
+        {
+            return route.Problem(HttpStatusCode.Conflict, TextKeys.SiteSuspended);
+        }
+
+        if (route.Services.Prod?.Domain?.Trim() is not { Length: > 0 } domain)
+        {
+            return route.Problem(HttpStatusCode.Conflict, TextKeys.CreateNoDomain);
+        }
+
+        var (site, problem) = await _siteRoutes.SiteAsync(route, ct);
+        if (problem is not null || site is null)
+        {
+            return problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound");
+        }
+
+        var record = (await route.Links.SiteAsync(route.ServiceId, ct))!;
+        try
+        {
+            var (plan, refusal) = await HostingChecks.ReadAsync(route, ct);
+            if (plan is null)
+            {
+                return refusal!;
+            }
+
+            var previewDomain = HostingLayout.PreviewDomain(domain, plan.SharedZones);
+            if (string.Equals(site.Prod?.Domain, domain, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(site.Prod?.PreviewDomain, previewDomain, StringComparison.OrdinalIgnoreCase))
+            {
+                return route.Problem(HttpStatusCode.Conflict, TextKeys.ResyncNothing);
+            }
+
+            var (livePhp, previewPhp) = await EnsureWebsitesAsync(route, plan, domain, ct);
+            var host = route.Call.Host;
+            var access = await host.IssueSshAccessAsync(route.ServiceId, HostingLayout.KeyLabel, ct);
+            try
+            {
+                await _sites.SetTargetAsync(
+                    site.Id, new TargetBody(access.Host, access.Port, access.Username, domain, access.PrivateKey, previewDomain), ct);
+            }
+            catch (Exception failure)
+            {
+                await UndoAfterFailureAsync(token => host.RevokeSshAccessAsync(route.ServiceId, access.KeyId, token), "SSH key", route.ServiceId);
+                ExceptionDispatchInfo.Capture(failure).Throw();
+                throw;
+            }
+
+            await route.Links.SaveSiteAsync(
+                route.ServiceId,
+                record with { ProdKeyId = access.KeyId, LivePhpCli = livePhp ?? record.LivePhpCli, PreviewPhpCli = previewPhp ?? record.PreviewPhpCli },
+                ct);
+            if (record.ProdKeyId is { } old && old != access.KeyId)
+            {
+                // The site service holds the new key now, so the old one only gives access nobody uses.
+                await UndoAfterFailureAsync(token => RevokeIfPresentAsync(host, route.ServiceId, old, token), "old SSH key", route.ServiceId);
+            }
+
+            _logger.LogInformation("The site of service {ServiceId} was moved to the service's current domain.", route.ServiceId);
+            return RouteContext.Ok(new MessageView(Texts.Get(TextKeys.ResyncDone, route.Language, domain)));
+        }
+        catch (UpstreamException ex)
+        {
+            _logger.LogWarning("Moving the site of service {ServiceId} stopped upstream: {Code} {Status} from {Origin}", route.ServiceId, ex.Code, ex.Status, ex.Origin);
+            return ex.Code == UpstreamCodes.HostingTargetShared
+                ? route.Problem(HttpStatusCode.Conflict, TextKeys.CreateTargetShared)
+                : route.Problem(HttpStatusCode.BadGateway, TextKeys.SiteUnavailable);
+        }
+        catch (PluginHostAccessException ex)
+        {
+            _logger.LogWarning("The host refused hosting access for service {ServiceId}: {Failure}", route.ServiceId, ex.Failure);
+            return HostAccessProblems.Reply(route, ex.Failure);
+        }
+    }
+
+    /// <summary>Revokes a key; one the host no longer has counts as revoked.</summary>
+    /// <param name="host">The host.</param>
+    /// <param name="serviceId">The hosting service.</param>
+    /// <param name="keyId">The key.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task RevokeIfPresentAsync(IPluginHostApi host, int serviceId, Guid keyId, CancellationToken ct)
+    {
+        try
+        {
+            await host.RevokeSshAccessAsync(serviceId, keyId, ct);
+        }
+        catch (PluginHostAccessException ex) when (ex.Failure == PluginHostAccessFailure.NotFound)
+        {
+            // Already gone.
         }
     }
 
