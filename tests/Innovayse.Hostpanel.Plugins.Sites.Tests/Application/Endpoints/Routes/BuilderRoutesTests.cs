@@ -127,7 +127,7 @@ public sealed class BuilderRoutesTests
         state.GetProperty("headline").GetString().Should().StartWith("Bakery · bakery.example.test · Live: version 2 · Ready to publish: version 3");
         state.GetProperty("canPublish").GetBoolean().Should().BeTrue();
         state.GetProperty("publishState").GetString().Should().Be("done");
-        state.GetProperty("builderPath").GetString().Should().Be("/client/apps/innovayse-sites/services/10/builder");
+        state.GetProperty("builderPath").GetString().Should().Be("/apps/innovayse-sites/services/10/builder");
     }
 
     /// <summary>
