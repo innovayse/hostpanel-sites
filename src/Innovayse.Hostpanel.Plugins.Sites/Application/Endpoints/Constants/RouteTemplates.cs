@@ -22,6 +22,9 @@ internal static class RouteTemplates
     /// <summary>Deploys the version that is live again, the same release, so the platform's deploy layer reaches it (POST).</summary>
     public const string SiteRedeploy = "/services/{serviceId}/site/redeploy";
 
+    /// <summary>Moves the site to the domain its hosting service has now, after the domain was changed (POST).</summary>
+    public const string SiteResync = "/services/{serviceId}/site/resync";
+
     /// <summary>Removes one version the owner no longer needs; the form confirms first.</summary>
     public const string SiteVersionRemove = "/services/{serviceId}/site/versions/remove";
 

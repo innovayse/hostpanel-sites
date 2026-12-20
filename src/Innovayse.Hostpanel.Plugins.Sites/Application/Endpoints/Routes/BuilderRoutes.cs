@@ -16,8 +16,11 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 /// <summary>The routes only the builder page reads: its top line and the undo of a change.</summary>
 internal sealed class BuilderRoutes
 {
-    /// <summary>The panel path of a service's builder page; <c>{0}</c> is the service.</summary>
-    private const string BuilderPathFormat = "/client/apps/innovayse-sites/services/{0}/builder";
+    /// <summary>
+    /// The client portal path of a service's builder page; <c>{0}</c> is the service. The portal serves a plugin's pages
+    /// at <c>/apps/&lt;plugin&gt;/&lt;path&gt;</c>, with no <c>/client</c> segment.
+    /// </summary>
+    private const string BuilderPathFormat = "/apps/innovayse-sites/services/{0}/builder";
 
     /// <summary>What separates the parts of the top line.</summary>
     private const string Separator = " · ";

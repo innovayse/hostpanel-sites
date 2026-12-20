@@ -12,7 +12,26 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Upgrading
 
-- Needs a Hostpanel build whose SDK knows the chat block's `voice` route (SDK 3.22.0, innovayse/hostpanel-sdk#128) and that allows the microphone (`Permissions-Policy: microphone=(self)`), and an AI service with speech recognition configured (`Speech:ServiceBaseUrl`, `Speech:Model`); without it the route answers 503 and the panel shows the sentence. An older host does not know the member and shows no microphone; the plugin still loads, so `minHostVersion` is unchanged.
+- Needs a Hostpanel build whose SDK knows the chat block's `voice` route (SDK 3.23.0, Hostpanel 0.16.0, innovayse/hostpanel-sdk#128) and that allows the microphone (`Permissions-Policy: microphone=(self)`), and an AI service with speech recognition configured (`Speech:ServiceBaseUrl`, `Speech:Model`); without it the route answers 503 and the panel shows the sentence. An older host does not know the member and shows no microphone; the plugin still loads, so `minHostVersion` is unchanged.
+
+## [2.11.1] - 2026-12-19
+
+### Fixed
+
+- "Open the site builder" on the service's site page led to a 404: the builder path carried a `/client` segment the client portal does not have. It is now `/apps/innovayse-sites/services/{serviceId}/builder`.
+
+## [2.11.0] - 2026-12-19
+
+### Added
+
+- "Resync" on the service's site page: after the service domain changes, makes the live and stage websites on the hosting account under the current names (`<domain>` and its companion), issues a new deploy key, points the site service at the new domain and preview domain, stores them on the site record and only then revokes the old key. `POST /services/{serviceId}/site/resync` (`PlaceNewOrders`, `strict` rate limit, client route, so the host grants the hosting access the call needs); answers "nothing to resync" when the stored names already match. The button asks for confirmation.
+
+## [2.10.0] - 2026-12-17
+
+### Changed
+
+- The stage website is named with the SDK helper `PluginCompanionHostnames.For`: a service domain one label under a shared zone of the host (`intera.sites.example.net` under `sites.example.net`) gets the sibling `intera-stage.sites.example.net`, which the zone's wildcard DNS record and certificate cover. Every other domain, and every domain on a host that reports no shared zone, keeps `preview.<domain>`; sites already created keep the name stored for them.
+- The manifest declares `"frameSubdomains": ["preview", "stage"]`. Built on Hostpanel.Sdk 3.22.0; `minHostVersion` is now 0.15.0 and `sdkPackageVersion` `3.22.0`.
 
 ## [2.9.0] - 2026-12-13
 

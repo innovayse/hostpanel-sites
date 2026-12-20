@@ -57,8 +57,8 @@ hosting capability makes creating a site answer one sentence and issues nothing.
 
 ### Host version
 
-The plugin needs Hostpanel 0.12.0 or later: the plugin is built on Hostpanel.Sdk 3.20.0, which that release ships, whose stat block `toneWhen` colours the admin overview's Status badge, and the package records it as `sdkPackageVersion` `3.20.0`, so a host that ships an older SDK refuses the install instead of failing to load it. The SDK still offers the optional product catalog the admin overview names products from and the hosting access that reports the PHP
-command line of a website (`PluginWebsite.PhpCliPath`). `minHostVersion` in `package/plugin.json` is `0.12.0`. When the required host release changes,
+The plugin needs Hostpanel 0.15.0 or later: the plugin is built on Hostpanel.Sdk 3.22.0, which that release ships. It adds `PluginCompanionHostnames.For` and the hosting capabilities' `SharedZones`, which name the stage website (`intera.sites.example.net` under the shared zone `sites.example.net` gets `intera-stage.sites.example.net`; every other domain keeps `preview.<domain>`, and a site keeps the name stored for it). The stat block `toneWhen` (3.20.0) colours the admin overview's Status badge, and the package records `sdkPackageVersion` `3.22.0`, so a host that ships an older SDK refuses the install instead of failing to load it. The SDK still offers the optional product catalog the admin overview names products from and the hosting access that reports the PHP
+command line of a website (`PluginWebsite.PhpCliPath`). `minHostVersion` in `package/plugin.json` is `0.15.0`. When the required host release changes,
 change `minHostVersion` and the constant `RequiredHostVersion` in
 `tests/Innovayse.Hostpanel.Plugins.Sites.Tests/ReleaseMetadataTests.cs` together, and this paragraph with them.
 
@@ -187,8 +187,9 @@ scripts/build-package.sh 1.0.0 /path/to/signing.key <key-id>   # PREVIEW_ORIGINS
 the version and, when `PREVIEW_ORIGINS` is set, extra origins the links may open (optional:
 each `https://host` or `https://*.domain` with an optional port; an http or malformed entry is refused). Leave it empty for a
 package that works on every Hostpanel install: the manifest then keeps an empty `externalOrigins` list and the host opens the
-links on the reader's own hosting service domains. The manifest also declares `"frameSubdomains": ["preview"]`, so a host from
-0.13.0 on frames the private preview at `preview.<domain>` of those same domains. The script signs it with
+links on the reader's own hosting service domains. The manifest also declares `"frameSubdomains": ["preview", "stage"]`, so the host
+frames the private preview at `preview.<domain>` of those same domains, or, from 0.15.0 on, at the stage companion
+`<label>-stage.<zone>` of a domain one label under a shared zone the operator set in `hosting.shared_zones`. The script signs it with
 `scripts/sign-package.sh` and zips it to `dist/innovayse-sites-<version>.zip` with a `.sha256` beside it.
 
 **Signing.** `sign-package.sh` writes the host's format v1 (hostpanel `PluginSignaturePayload`): Ed25519 over

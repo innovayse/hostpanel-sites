@@ -359,7 +359,7 @@ public sealed partial class PackageManifestTests
 
         // These members are read by the plugin marketplace from the package. The SDK maps "tags" only from 3.3.0 on and the host range
         // ("minHostVersion") from 3.4.0 on; the pinned SDK maps none of them, and a host that does not know a member ignores it.
-        // "frameSubdomains" is read by hosts from 0.13.0 on (SDK 3.21.0), which frame the private preview at preview.<domain> with it.
+        // "frameSubdomains" is read by hosts from 0.13.0 on (SDK 3.21.0), which frame the private stage website with it (preview.<domain>, or <label>-stage.<zone> from 0.14.0).
         // "license", "permissions", "documentationUrl" and "supportUrl" are the marketplace's own members. PluginListingTests and
         // ReleaseMetadataTests pin their form.
         foreach (var marketplaceMember in new[] { "tags", "license", "minHostVersion", "permissions", "documentationUrl", "supportUrl", "frameSubdomains" })
@@ -370,6 +370,15 @@ public sealed partial class PackageManifestTests
         var read = () => json.Deserialize<PluginManifest>(strict);
 
         read.Should().NotThrow();
+    }
+
+    /// <summary>The manifest lets the host frame both the old <c>preview</c> and the new <c>stage</c> companion name.</summary>
+    [Fact]
+    public void Manifest_declares_the_preview_and_stage_frame_subdomains()
+    {
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(PackageFolder, "plugin.json")))!;
+
+        json["frameSubdomains"]!.AsArray().Select(node => node!.GetValue<string>()).Should().Equal("preview", "stage");
     }
 
     /// <summary>A Fulfilment plugin is served routes and UI only when it declares <c>endpoints</c>, which the class implements.</summary>
@@ -745,7 +754,8 @@ public sealed partial class PackageManifestTests
         Manifest().Settings.Select(setting => setting.Key).Should().NotContain("stageProductIds");
         foreach (var file in Directory.GetFiles(PackageFolder, "*.json", SearchOption.AllDirectories))
         {
-            File.ReadAllText(file).Should().NotContainEquivalentOf("stage", file);
+            // The companion frame label "stage" in frameSubdomains is the one allowed mention.
+            File.ReadAllText(file).Replace("\"stage\"", string.Empty).Should().NotContainEquivalentOf("stage", file);
         }
     }
 

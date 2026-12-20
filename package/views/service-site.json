@@ -41,6 +41,28 @@
         },
         "field": "builderPath"
       }
+    },
+    {
+      "kind": "action",
+      "id": "resync",
+      "label": "site.resync",
+      "route": {
+        "method": "post",
+        "path": "/services/{serviceId}/site/resync"
+      },
+      "confirm": "site.resyncConfirm",
+      "style": "neutral",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}/site"
+        },
+        "field": "hasSite",
+        "equals": true
+      },
+      "refresh": [
+        "siteStatus"
+      ]
     }
   ]
 }

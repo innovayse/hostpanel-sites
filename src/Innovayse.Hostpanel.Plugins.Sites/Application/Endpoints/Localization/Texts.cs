@@ -148,6 +148,8 @@ internal static class Texts
         ["admin.rollbackNothing"] = new("There is no earlier live version to go back to.", "Нет более ранней опубликованной версии, к которой можно вернуться.", "Վերադառնալու ավելի վաղ հրապարակված տարբերակ չկա։"),
         ["admin.rollbackStale"] = new("The live site has moved on from the version on this page, so nothing was rolled back. Reload the page and check it.", "Рабочий сайт уже ушёл дальше версии на этой странице, поэтому откат не выполнен. Обновите страницу и проверьте.", "Գործող կայքն արդեն անցել է այս էջի տարբերակից, ուստի հետադարձ չի կատարվել։ Թարմացրեք էջը և ստուգեք։"),
         ["admin.rollbackStarted"] = new("The live site is going back to the version that was live before.", "Рабочий сайт возвращается к версии, которая была опубликована раньше.", "Գործող կայքը վերադառնում է նախկինում հրապարակված տարբերակին։"),
+        ["resync.nothing"] = new("Your site already uses the domain of this hosting, so nothing was changed.", "Сайт уже работает на домене этого хостинга, поэтому ничего не изменено.", "Կայքն արդեն օգտագործում է այս հոսթինգի դոմենը, ուստի ոչինչ չի փոխվել։"),
+        ["resync.done"] = new("Your site now uses the domain {0}. Redeploy the live version so the site shows its new address everywhere.", "Сайт теперь работает на домене {0}. Переразверните рабочую версию, чтобы новый адрес появился на сайте везде.", "Կայքն այժմ օգտագործում է {0} դոմենը։ Կրկին տեղակայեք գործող տարբերակը, որպեսզի նոր հասցեն երևա կայքում ամենուր։"),
         ["admin.statusConnected"] = new("Connected", "Подключено", "Միացված է"),
         ["admin.statusNotConnected"] = new("Not connected", "Не подключено", "Միացված չէ"),
         ["admin.purposeCredits"] = new("AI credits pack", "Пакет кредитов ИИ", "ԱԲ կրեդիտների փաթեթ"),
