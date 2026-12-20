@@ -40,6 +40,9 @@ internal static class RouteTemplates
     /// <summary>Starts a new conversation (POST).</summary>
     public const string ChatReset = "/services/{serviceId}/site/chat/reset";
 
+    /// <summary>Turns a clip recorded at the chat's microphone into text for the message field (POST).</summary>
+    public const string ChatVoice = "/services/{serviceId}/site/chat/voice";
+
     /// <summary>Whether the AI still works on the chat's last message.</summary>
     public const string ChatStatus = "/services/{serviceId}/site/chat/status";
 

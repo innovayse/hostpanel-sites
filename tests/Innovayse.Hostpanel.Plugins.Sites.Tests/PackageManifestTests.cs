@@ -456,6 +456,9 @@ public sealed partial class PackageManifestTests
         routes[HostRoutes.SitePublish].Permission.Should().Be("PlaceNewOrders");
         routes[HostRoutes.ChatSend].Permission.Should().Be("PlaceNewOrders");
         routes[HostRoutes.ChatReset].Permission.Should().Be("PlaceNewOrders");
+        routes[HostRoutes.ChatVoice].Permission.Should().Be("PlaceNewOrders");
+        // The microphone sends the clip so far every moment for the live text: the host's default limit, not heavy (6 a minute).
+        routes[HostRoutes.ChatVoice].RateLimit.Should().BeNull();
         routes[HostRoutes.ChatHistory].Permission.Should().Be("ViewProductsServices");
         routes[HostRoutes.ChatStatus].Permission.Should().Be("ViewProductsServices");
         routes[HostRoutes.ChatSend].Streaming.Should().BeTrue();

@@ -478,6 +478,11 @@
         "permission": "PlaceNewOrders"
       },
       {
+        "method": "post",
+        "path": "/services/{serviceId}/site/chat/voice",
+        "permission": "PlaceNewOrders"
+      },
+      {
         "method": "get",
         "path": "/services/{serviceId}/site/chat/status",
         "permission": "ViewProductsServices"

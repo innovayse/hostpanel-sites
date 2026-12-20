@@ -6,6 +6,14 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Voice input in the builder chat. The chat block declares a `voice` route, `POST /services/{serviceId}/site/chat/voice`, which takes `{ audio, mimeType }` (base64, `audio/webm`, `audio/ogg` or `audio/mp4`, at most 700 KiB) and answers `{ text }` for the message field. The clip goes to the AI service's `transcriptions` route with the reader's panel language as the spoken language, is not kept and costs no credits; a service without active credits answers 402 as the chat does. A missing, unknown or unreadable clip is 400 `voice_bad_clip`, speech recognition out of service 503. Recognition has its own 180 s limit. The route keeps the default rate limit: the panel sends the clip so far every 1.2 s while the reader speaks, which the heavy limit refused with 429.
+
+### Upgrading
+
+- Needs a Hostpanel build whose SDK knows the chat block's `voice` route (SDK 3.23.0, Hostpanel 0.16.0, innovayse/hostpanel-sdk#128) and that allows the microphone (`Permissions-Policy: microphone=(self)`), and an AI service with speech recognition configured (`Speech:ServiceBaseUrl`, `Speech:Model`); without it the route answers 503 and the panel shows the sentence. An older host does not know the member and shows no microphone; the plugin still loads, so `minHostVersion` is unchanged.
+
 ## [2.11.1] - 2026-12-19
 
 ### Fixed

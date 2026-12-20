@@ -144,6 +144,12 @@ internal static class TextKeys
     /// <summary>The AI still works on the last message, which the chat was cut off from.</summary>
     public const string ChatStillWorking = "chat.stillWorking";
 
+    /// <summary>A voice clip that is missing, unreadable or too long.</summary>
+    public const string VoiceBadClip = "voice.badClip";
+
+    /// <summary>Speech recognition cannot be reached right now.</summary>
+    public const string VoiceUnavailable = "voice.unavailable";
+
 
     /// <summary>The AI is reading the site.</summary>
     public const string ToolReading = "tool.reading";
