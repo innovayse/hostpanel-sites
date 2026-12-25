@@ -10,6 +10,7 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Changed
 
+- The plugin is now called **Sonik Builder** (before: Innovayse Sites, and "AI Sites" in the menu and on the dashboard). Its id stays `innovayse-sites`, so an installed copy updates in place and keeps its settings, sites and keys.
 - **Breaking:** the AI spends the client's own credits. Each client connects their own AI account in the site builder with an API key created for the connection code shown there; the chat and its history use that client's key and nobody else's. The key is stored encrypted with the host's data protection, never sent back to a browser or logged, and shown by its first 12 characters and connection date; it can be replaced or disconnected.
 - **Breaking:** the plugin is an `App` plugin, not a `Fulfilment` plugin. New routes `GET /ai-account`, `POST /ai-account` and `POST /ai-account/disconnect`; the dashboard card is `GET /dashboard` and shows the AI account's state and the sites.
 

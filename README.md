@@ -1,4 +1,4 @@
-# Innovayse Sites: hostpanel plugin
+# Sonik Builder: hostpanel plugin
 
 Repository: github.com/innovayse/hostpanel-sites. Published by Innovayse; see [LICENSE](LICENSE).
 
@@ -105,7 +105,7 @@ plugin-scoped reference to the client.
 
 The plugin icon (`package/icon.svg`), the cover and the screenshots use the Innovayse AI mark from the Innovayse brand set, copied unchanged, in the brand colours. The cover and screenshot sources are in `design/` and the images in `package/screenshots/` are rendered from them at 1600 by 1000.
 
-## Settings (admin → Apps & Integrations → Innovayse Sites)
+## Settings (admin → Apps & Integrations → Sonik Builder)
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -162,7 +162,7 @@ clients in the product description to complete the setup after paying.
    key) unless they already ship in Hostpanel's `PluginSigning:MaintainerKeys`. Outside Development and Testing an
    unsigned or unknown-key package is refused.
 3. Admin -> Plugins -> upload the zip (or place it in the install folder); an upgrade is staged and applied on restart.
-4. Admin -> Apps & Integrations -> Innovayse Sites: enter the settings above and enable it.
+4. Admin -> Apps & Integrations -> Sonik Builder: enter the settings above and enable it.
 5. Admin -> Plugins: bind the slot widgets to the hosting products (see "Product binding").
 
 ## Build, test, sign and package

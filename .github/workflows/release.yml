@@ -284,7 +284,7 @@ jobs:
         run: |
           set -eu
           {
-            echo "Signed Innovayse Sites plugin ${VERSION}."
+            echo "Signed Sonik Builder plugin ${VERSION}."
             echo
             echo "Signing key id: ${PLUGIN_SIGNING_KEY_ID}"
             echo "Public key (base64): $(cat "$RUNNER_TEMP/public-key.txt")"
@@ -293,7 +293,7 @@ jobs:
           } > release-notes.txt
           cat release-notes.txt >> "$GITHUB_STEP_SUMMARY"
           gh release create "$TAG" "release/$ARCHIVE" "release/$ARCHIVE.sha256" \
-            --repo "$GITHUB_REPOSITORY" --title "Innovayse Sites plugin $VERSION" --notes-file release-notes.txt
+            --repo "$GITHUB_REPOSITORY" --title "Sonik Builder plugin $VERSION" --notes-file release-notes.txt
 
   publish:
     name: Upload to the plugin marketplace
