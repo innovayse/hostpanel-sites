@@ -7,10 +7,12 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="Version">The plugin's semantic version, without build metadata.</param>
 /// <param name="CreditsPacks">How many AI credits products the plugin sells.</param>
 /// <param name="Products">The AI credits products, one row each.</param>
+/// <param name="OrderUrlMissing">Whether credits products are sold but no order page address is set, so clients get no link to order them.</param>
 internal sealed record AdminOverviewView(
     string Status,
     bool Connected,
     string Problem,
     string Version,
     int CreditsPacks,
-    IReadOnlyList<AdminProductView> Products);
+    IReadOnlyList<AdminProductView> Products,
+    bool OrderUrlMissing);

@@ -66,6 +66,26 @@ public sealed class AdminRoutesTests
         overview.GetRawText().Should().NotContain("example.test").And.NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
     }
 
+    /// <summary>The overview warns when credits products are sold but no order page address is set (#72), and only then.</summary>
+    /// <param name="orderUrl">The order page address setting.</param>
+    /// <param name="productIds">The credits product ids setting.</param>
+    /// <param name="missing">Whether the warning is expected.</param>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Theory]
+    [InlineData(null, "6", true)]
+    [InlineData("https://panel.example.test/store/ai-hosting", "6", false)]
+    [InlineData(null, "", false)]
+    public async Task The_overview_warns_when_the_order_page_address_is_missing(string? orderUrl, string productIds, bool missing)
+    {
+        var world = World();
+        world.Settings["integration:innovayse-sites:orderUrl"] = orderUrl;
+        world.Settings["integration:innovayse-sites:creditsProductIds"] = productIds;
+
+        var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
+
+        overview.GetProperty("orderUrlMissing").GetBoolean().Should().Be(missing);
+    }
+
     /// <summary>The overview names each product by what the host's catalog calls it.</summary>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]

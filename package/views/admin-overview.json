@@ -30,6 +30,19 @@
       }
     },
     {
+      "kind": "alert",
+      "tone": "warning",
+      "text": "admin.orderUrlMissing",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/overview"
+        },
+        "field": "orderUrlMissing",
+        "equals": true
+      }
+    },
+    {
       "kind": "stat",
       "label": "admin.status",
       "format": "badge",
