@@ -669,7 +669,10 @@ public sealed partial class PackageManifestTests
             .And.Contain(ReadersOf(view, HostRoutes.SiteGet, HostRoutes.SiteVersions));
     }
 
-    /// <summary>The create form shows only without a site, and the workspace only with one.</summary>
+    /// <summary>
+    /// The create form shows only on a service that can take a site and has none (status <c>none</c>; not while setting up,
+    /// nor on a service the plugin does not build on, #71), and the workspace only with a site.
+    /// </summary>
     [Fact]
     public void The_create_form_and_the_workspace_exclude_each_other()
     {
@@ -677,7 +680,8 @@ public sealed partial class PackageManifestTests
         var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form" && block.GetProperty("id").GetString() == "createForm");
         var split = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "split");
 
-        form.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeFalse();
+        form.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("status");
+        form.GetProperty("visibleWhen").GetProperty("equals").GetString().Should().Be(SiteStatuses.None);
         split.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
     }
 
@@ -692,13 +696,26 @@ public sealed partial class PackageManifestTests
         var form = Blocks(view).Single(block => block.GetProperty("kind").GetString() == "form" && block.GetProperty("id").GetString() == "createForm");
         var finish = Blocks(view).Single(block => block.TryGetProperty("id", out var id) && id.GetString() == "finishSetup");
 
-        form.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("setupPending");
+        form.GetProperty("visibleWhen").GetProperty("equals").GetString().Should().NotBe(SiteStatuses.SettingUp);
         finish.GetProperty("kind").GetString().Should().Be("action");
         Reads(RouteOf(finish.GetProperty("route")), HostRoutes.SiteCreate).Should().BeTrue();
         finish.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("setupPending");
         finish.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
         StringsOf(finish, "refresh").Should().Contain(["createForm", "finishSetup", "workspace", "sitePreview", "liveState"])
             .And.Contain(ReadersOf(view, HostRoutes.SiteGet, HostRoutes.SiteVersions));
+    }
+
+    /// <summary>On a service the plugin builds no site on, the builder shows the note in place of the form (#71).</summary>
+    [Fact]
+    public void A_service_without_an_ai_site_shows_the_note_and_no_form()
+    {
+        var view = View("views/builder.json");
+        var note = Blocks(view).Single(block => block.TryGetProperty("id", out var id) && id.GetString() == "elsewhere");
+
+        note.GetProperty("kind").GetString().Should().Be("alert");
+        Reads(RouteOf(note.GetProperty("visibleWhen").GetProperty("route")), HostRoutes.SiteGet).Should().BeTrue();
+        note.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("status");
+        note.GetProperty("visibleWhen").GetProperty("equals").GetString().Should().Be(SiteStatuses.Elsewhere);
     }
 
     /// <summary>

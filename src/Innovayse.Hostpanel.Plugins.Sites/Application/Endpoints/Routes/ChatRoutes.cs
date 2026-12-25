@@ -135,7 +135,10 @@ internal sealed class ChatRoutes
 
         if (!route.Services.HasActiveCredits)
         {
-            return One(Texts.Get(TextKeys.ChatOrderCredits, route.Language, _settings.OrderUrl?.ToString() ?? string.Empty));
+            // Without an order page the sentence names none rather than ending on an empty address (#72).
+            return One(_settings.OrderUrl is { } order
+                ? Texts.Get(TextKeys.ChatOrderCredits, route.Language, order.ToString())
+                : Texts.Get(TextKeys.ChatOrderCreditsNoLink, route.Language));
         }
 
         if (claim is null)

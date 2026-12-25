@@ -474,6 +474,20 @@ public sealed class ChatRoutesTests
         world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath == "/internal/sites/chat");
     }
 
+    /// <summary>Without credits and with no order page address, the sentence names none rather than ending on an empty address (#72).</summary>
+    [Fact]
+    public async Task Without_credits_and_an_order_address_the_client_is_told_to_contact_support()
+    {
+        var world = WithSite();
+        world.Settings["integration:innovayse-sites:orderUrl"] = null;
+        world.Host.Services.RemoveAll(service => service.ProductId == 6);
+
+        var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
+
+        events.Single().Json().GetProperty("text").GetString().Should().Be("The AI needs AI credits. Please contact support to get them.");
+        world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath == "/internal/sites/chat");
+    }
+
     /// <summary>Without a site the client is told to create one.</summary>
     [Fact]
     public async Task Without_a_site_the_client_is_told_to_create_one()

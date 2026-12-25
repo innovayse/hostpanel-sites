@@ -74,7 +74,8 @@ internal sealed class SiteRoutes
     /// <summary>
     /// A read the AI site tab makes on a service of the caller that holds no AI site, such as the hosting account a site's
     /// stage is deployed to: the site status is a note that names where the site is built, the credits are the client's
-    /// own, and any other read keeps <paramref name="otherwise"/>.
+    /// own, the builder's top line reads as no site with no builder to open (#71), and any other read keeps
+    /// <paramref name="otherwise"/>.
     /// </summary>
     /// <param name="call">The call, a client read whose service the plugin builds no site on.</param>
     /// <param name="otherwise">The reply for a route without a neutral answer.</param>
@@ -90,6 +91,23 @@ internal sealed class SiteRoutes
             case RouteTemplates.SiteCredits when call.Caller.ClientRef is { Length: > 0 } clientRef:
                 var credits = await _ai.GetCreditsAsync(OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
                 return RouteContext.Ok(credits.ToView());
+            case RouteTemplates.SiteState:
+                var none = Texts.Get(TextKeys.StateNone, call.Language);
+                return RouteContext.Ok(new BuilderStateView(
+                    none,
+                    false,
+                    false,
+                    SiteStatuses.PublishNone,
+                    null,
+                    null,
+                    null,
+                    null,
+                    none,
+                    null,
+                    null,
+                    new Dictionary<string, string>(StringComparer.Ordinal),
+                    SiteStatuses.PublishNone,
+                    null));
             default:
                 return otherwise;
         }

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Enums;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
@@ -80,6 +81,26 @@ public sealed class RouteDispatchTests
         credits.GetProperty("available").GetDecimal().Should().Be(55m);
     }
 
+    /// <summary>
+    /// On a service without an AI site the builder's top line reads as no site, with no builder to open and no credits,
+    /// never the "no such site" problem its badges would print (#71).
+    /// </summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task The_builder_state_on_a_service_without_an_ai_site_reads_as_no_site()
+    {
+        var world = new Calls();
+
+        var state = Calls.Json(await world.ClientAsync(HostRoutes.SiteState, serviceId: "12"));
+
+        state.GetProperty("liveText").GetString().Should().Be("No site yet");
+        state.GetProperty("canPublish").GetBoolean().Should().BeFalse();
+        state.GetProperty("canPreview").GetBoolean().Should().BeFalse();
+        state.GetProperty("builderPath").ValueKind.Should().Be(JsonValueKind.Null);
+        state.GetProperty("creditsText").ValueKind.Should().Be(JsonValueKind.Null);
+        world.Http.Requests.Should().BeEmpty();
+    }
+
     /// <summary>A create on a service whose product the host does not bind gets the host's own reason, not a bare not found.</summary>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]
@@ -113,8 +134,8 @@ public sealed class RouteDispatchTests
     public static TheoryData<HostRoute, string> OutsideRefused => new()
     {
         { HostRoutes.SiteVersions, "12" },
-        { HostRoutes.SiteState, "12" },
         { HostRoutes.SiteGet, "999" },
+        { HostRoutes.SiteState, "999" },
         { HostRoutes.SiteCredits, "999" },
     };
 }

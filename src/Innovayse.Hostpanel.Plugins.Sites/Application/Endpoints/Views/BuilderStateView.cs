@@ -5,7 +5,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="CanPublish">Whether the version on the preview differs from the live one.</param>
 /// <param name="CanPreview">Whether the private preview can be opened: a version is on it and the site has a preview address.</param>
 /// <param name="PublishState">The latest publish: <c>none</c>, <c>running</c>, <c>done</c> or <c>failed</c>.</param>
-/// <param name="BuilderPath">The panel path of the builder page of this service.</param>
+/// <param name="BuilderPath">The panel path of the builder page of this service, or null on a service no site is built on.</param>
 /// <param name="OrderUrl">Where more credits are ordered, or null.</param>
 /// <param name="Name">The site's name, or null without a site.</param>
 /// <param name="Domain">The live domain, or null.</param>
@@ -28,7 +28,7 @@ internal sealed record BuilderStateView(
     bool CanPublish,
     bool CanPreview,
     string PublishState,
-    string BuilderPath,
+    string? BuilderPath,
     string? OrderUrl,
     string? Name,
     string? Domain,

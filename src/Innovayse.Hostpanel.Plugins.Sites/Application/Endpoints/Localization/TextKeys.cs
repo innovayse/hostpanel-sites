@@ -138,6 +138,9 @@ internal static class TextKeys
     /// <summary>The caller has no active AI credits; takes the order address as <c>{0}</c>.</summary>
     public const string ChatOrderCredits = "chat.orderCredits";
 
+    /// <summary>The caller has no active AI credits and no order page address is set.</summary>
+    public const string ChatOrderCreditsNoLink = "chat.orderCreditsNoLink";
+
     /// <summary>The conversation was reset.</summary>
     public const string ChatReset = "chat.reset";
 

@@ -230,6 +230,20 @@
       }
     },
     {
+      "kind": "alert",
+      "id": "elsewhere",
+      "tone": "info",
+      "text": "builder.elsewhere",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}/site"
+        },
+        "field": "status",
+        "equals": "elsewhere"
+      }
+    },
+    {
       "kind": "form",
       "id": "createForm",
       "title": "create.title",
@@ -238,8 +252,8 @@
           "method": "get",
           "path": "/services/{serviceId}/site"
         },
-        "field": "setupPending",
-        "equals": false
+        "field": "status",
+        "equals": "none"
       },
       "fields": [
         {

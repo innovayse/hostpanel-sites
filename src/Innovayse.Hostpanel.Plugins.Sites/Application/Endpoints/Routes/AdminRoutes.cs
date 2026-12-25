@@ -98,7 +98,8 @@ internal sealed class AdminRoutes
                 typeof(AdminRoutes).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
                 Texts.Get(TextKeys.AdminVersionUnknown, language)),
             CreditsPacks: _settings.CreditsProductIds.Count,
-            Products: products));
+            Products: products,
+            OrderUrlMissing: _settings.CreditsProductIds.Count > 0 && _settings.OrderUrl is null));
     }
 
     /// <summary>The semantic version of an informational version, without its <c>+build</c> metadata (the commit).</summary>
