@@ -354,8 +354,8 @@ internal static class TextKeys
     /// <summary>The client's AI account is not connected.</summary>
     public const string AiAccountNotConnected = "aiAccount.notConnected";
 
-    /// <summary>Shown in place of the AI account address while the operator set none.</summary>
-    public const string AiAccountNoAddress = "aiAccount.noAddress";
+    /// <summary>The AI service refuses the client's stored key.</summary>
+    public const string AiAccountKeyRefused = "aiAccount.keyRefused";
 
     /// <summary>A pasted text that is not an AI key.</summary>
     public const string AiAccountBadKey = "aiAccount.badKey";

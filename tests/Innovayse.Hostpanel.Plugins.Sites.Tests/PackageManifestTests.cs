@@ -344,7 +344,8 @@ public sealed partial class PackageManifestTests
 
         manifest.ShowInIntegrations.Should().BeTrue();
         (manifest.IntegrationsCategory ?? manifest.Category).Should().NotBeNullOrWhiteSpace();
-        manifest.GetSettings().Select(s => s.Key).Should().Contain(["sitesApiBaseUrl", "sitesApiKey", "aiApiBaseUrl", "aiAccountUrl"]);
+        manifest.GetSettings().Select(s => s.Key).Should().Contain("sitesApiKey")
+            .And.NotContain(["sitesApiBaseUrl", "aiApiBaseUrl", "ownerPrefix", "aiAccountUrl"]);
     }
 
     /// <summary>

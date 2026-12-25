@@ -6,6 +6,17 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-25
+
+### Changed
+
+- The settings page no longer asks for the site service address (`sitesApiBaseUrl`), the AI service address (`aiApiBaseUrl`), the owner prefix (`ownerPrefix`) or the AI account address (`aiAccountUrl`). Each has a built-in default (`http://sites-api:8080`, `http://ai-api:5101`, `hp1`, `https://sonik.innovayse.com`). A value stored by an earlier version, or set in the host's configuration, still wins, so an installed copy keeps its owner prefix and addresses.
+- The admin overview no longer warns about an empty AI account address.
+
+### Fixed
+
+- An AI key that was revoked, has expired or belongs to another account no longer reads as "Connected": the dashboard card and the site page say "Needs a new key", and the builder shows the connect form again (#78). A slow or failing AI service does not change the state, and holds a page for 3 seconds at most.
+
 ## [3.0.0] - 2026-12-25
 
 ### Changed

@@ -90,7 +90,7 @@ internal static class Texts
         ["aiKey.ownerForbidden"] = new("This key was issued for another account. Create a key for the connection code shown here.", "Этот ключ выпущен для другого аккаунта. Создайте ключ для показанного здесь кода подключения.", "Այս բանալին տրվել է այլ հաշվի համար։ Ստեղծեք բանալի այստեղ ցուցադրված միացման կոդի համար։"),
         ["aiAccount.connected"] = new("Connected", "Подключён", "Միացված է"),
         ["aiAccount.notConnected"] = new("Not connected", "Не подключён", "Միացված չէ"),
-        ["aiAccount.noAddress"] = new("Ask your hosting provider where to create the key.", "Где создать ключ, уточните у своего хостинг-провайдера.", "Թե որտեղ ստեղծել բանալին, ճշտեք ձեր հոսթինգ մատակարարից։"),
+        ["aiAccount.keyRefused"] = new("Needs a new key", "Нужен новый ключ", "Պետք է նոր բանալի"),
         ["aiAccount.badKey"] = new("That is not an AI key. Copy the whole key; it starts with \"aik_\".", "Это не ИИ-ключ. Скопируйте ключ целиком; он начинается с «aik_».", "Սա ԱԲ բանալի չէ։ Պատճենեք ամբողջ բանալին. այն սկսվում է «aik_»-ով։"),
         ["aiAccount.unchecked"] = new("The key could not be checked right now, so it was not saved. Please try again shortly.", "Сейчас не удалось проверить ключ, поэтому он не сохранён. Попробуйте чуть позже.", "Բանալին հիմա հնարավոր չեղավ ստուգել, ուստի այն չի պահպանվել։ Խնդրում ենք փորձել քիչ անց։"),
         ["aiAccount.saved"] = new("Your AI account is connected.", "Ваш аккаунт ИИ подключён.", "Ձեր ԱԲ հաշիվը միացված է։"),

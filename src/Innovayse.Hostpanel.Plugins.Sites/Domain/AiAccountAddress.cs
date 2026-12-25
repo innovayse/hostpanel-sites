@@ -3,8 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 
 /// <summary>
-/// The https address of the AI account where a client creates keys and buys credits. It is the operator's setting; the
-/// plugin names no provider of its own.
+/// The https address of the AI account where a client creates keys and buys credits. It has a built-in default, which
+/// the operator can override in the host's configuration.
 /// </summary>
 internal sealed class AiAccountAddress
 {

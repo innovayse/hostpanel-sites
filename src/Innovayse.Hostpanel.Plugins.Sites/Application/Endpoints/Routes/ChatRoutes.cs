@@ -370,12 +370,12 @@ internal sealed class ChatRoutes
         return WithTopUp(failure.Code, ChatEventMapper.ErrorText(failure.Code, route.Language));
     }
 
-    /// <summary>A failure sentence, followed by the AI account address when the account is out of credits and the operator set one.</summary>
+    /// <summary>A failure sentence, followed by the AI account address when the account is out of credits.</summary>
     /// <param name="code">The AI service's code, or null.</param>
     /// <param name="text">The sentence.</param>
     /// <returns>The sentence as shown.</returns>
     private string WithTopUp(string? code, string text) =>
-        code == UpstreamCodes.BudgetExceeded && _settings.AiAccountUrl is { } account ? $"{text} {account.Url}" : text;
+        code == UpstreamCodes.BudgetExceeded ? $"{text} {_settings.AiAccountUrl.Url}" : text;
 
     /// <summary>A stream of one refusal sentence, which the chat block shows as the reply.</summary>
     /// <param name="text">The sentence.</param>

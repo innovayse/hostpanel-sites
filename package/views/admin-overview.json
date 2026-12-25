@@ -30,19 +30,6 @@
       }
     },
     {
-      "kind": "alert",
-      "tone": "warning",
-      "text": "admin.aiAccountUrlMissing",
-      "visibleWhen": {
-        "route": {
-          "method": "get",
-          "path": "/overview"
-        },
-        "field": "aiAccountUrlMissing",
-        "equals": true
-      }
-    },
-    {
       "kind": "stat",
       "label": "admin.status",
       "format": "badge",

@@ -34,8 +34,8 @@ internal sealed class AdminRoutes
     /// <summary>The site service.</summary>
     private readonly ISitesApi _sites;
 
-    /// <summary>The clients' connected AI accounts.</summary>
-    private readonly AiConnections _connections;
+    /// <summary>Reads the clients' AI accounts.</summary>
+    private readonly AiAccountReader _accounts;
 
     /// <summary>Reads the site behind a service.</summary>
     private readonly SiteRoutes _siteRoutes;
@@ -46,20 +46,20 @@ internal sealed class AdminRoutes
     /// <summary>Initializes a new instance of the <see cref="AdminRoutes"/> class.</summary>
     /// <param name="settings">The settings.</param>
     /// <param name="sites">The site service.</param>
-    /// <param name="connections">The clients' connected AI accounts.</param>
+    /// <param name="accounts">Reads the clients' AI accounts.</param>
     /// <param name="siteRoutes">Reads the site behind a service.</param>
     /// <param name="logger">Logger.</param>
-    public AdminRoutes(PluginSettings settings, ISitesApi sites, AiConnections connections, SiteRoutes siteRoutes, ILogger logger)
+    public AdminRoutes(PluginSettings settings, ISitesApi sites, AiAccountReader accounts, SiteRoutes siteRoutes, ILogger logger)
     {
         _settings = settings;
         _sites = sites;
-        _connections = connections;
+        _accounts = accounts;
         _siteRoutes = siteRoutes;
         _logger = logger;
     }
 
     /// <summary>
-    /// Whether the caller's AI account is connected and how many of its services have a site; a client area call always
+    /// Whether the caller's AI account is connected with a key the AI service takes, and how many of its services have a site; a client area call always
     /// has a client.
     /// </summary>
     /// <param name="call">The call.</param>
@@ -69,7 +69,7 @@ internal sealed class AdminRoutes
     {
         var clientRef = call.Caller.ClientRef
             ?? throw new InvalidOperationException("The host sent a client area call without a client, which its contract forbids.");
-        var connection = await _connections.FindAsync(call.Store, OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
+        var account = await _accounts.ReadAsync(call.Store, OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
         var links = new SiteLinks(call.Store, _logger);
         var sites = 0;
         foreach (var service in await call.Host.ListServicesAsync(ct))
@@ -77,8 +77,7 @@ internal sealed class AdminRoutes
             sites += await links.SiteAsync(service.Id, ct) is { State: SiteState.Ready } ? 1 : 0;
         }
 
-        return RouteContext.Ok(new DashboardView(
-            sites, Texts.Get(connection is null ? TextKeys.AiAccountNotConnected : TextKeys.AiAccountConnected, call.Language)));
+        return RouteContext.Ok(new DashboardView(sites, Texts.Get(AiAccountRoutes.StateKey(account.State), call.Language)));
     }
 
     /// <summary>The admin overview.</summary>
@@ -95,8 +94,7 @@ internal sealed class AdminRoutes
             Problem: connected ? string.Empty : status.Detail ?? string.Empty,
             Version: SemanticVersion(
                 typeof(AdminRoutes).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
-                Texts.Get(TextKeys.AdminVersionUnknown, language)),
-            AiAccountUrlMissing: _settings.AiAccountUrl is null));
+                Texts.Get(TextKeys.AdminVersionUnknown, language))));
     }
 
     /// <summary>The semantic version of an informational version, without its <c>+build</c> metadata (the commit).</summary>

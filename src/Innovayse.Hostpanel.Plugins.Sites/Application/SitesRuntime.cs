@@ -31,8 +31,9 @@ internal sealed class SitesRuntime
         Ai = ai;
         var connections = new AiConnections(protector, time, logger);
         SiteRoutes = new SiteRoutes(settings, sites, logger);
-        AdminRoutes = new AdminRoutes(settings, sites, connections, SiteRoutes, logger);
-        AiAccountRoutes = new AiAccountRoutes(settings, ai, connections, logger);
+        var accounts = new AiAccountReader(ai, connections, time);
+        AdminRoutes = new AdminRoutes(settings, sites, accounts, SiteRoutes, logger);
+        AiAccountRoutes = new AiAccountRoutes(settings, ai, connections, accounts, logger);
         BuilderRoutes = new BuilderRoutes(sites, SiteRoutes, logger);
         var selection = new SelectionResolver(sites, logger);
         ChatRoutes = new ChatRoutes(settings, ai, connections, sites, SiteRoutes, selection, new TurnResults(sites, logger), logger);
