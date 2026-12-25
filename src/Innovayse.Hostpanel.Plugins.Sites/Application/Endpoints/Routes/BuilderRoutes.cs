@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Extensions;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
