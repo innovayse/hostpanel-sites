@@ -3,8 +3,8 @@ using System.Net;
 using System.Reflection;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
-using Hostpanel.Sdk.Plugins.Host;
 using Hostpanel.Sdk.Plugins.Lifecycle;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.AiAccount;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Extensions;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 
 /// <summary>
-/// The client's dashboard card and the admin pages: the overview (status, version, credits products), and the site panel of one
+/// The client's dashboard card and the admin pages: the overview (status and version), and the site panel of one
 /// service with the live site's rollback, both read from the records of the service's own client, whom the host binds to the call.
 /// </summary>
 internal sealed class AdminRoutes
@@ -35,8 +35,8 @@ internal sealed class AdminRoutes
     /// <summary>The site service.</summary>
     private readonly ISitesApi _sites;
 
-    /// <summary>The AI service.</summary>
-    private readonly IAiSitesApi _ai;
+    /// <summary>The clients' connected AI accounts.</summary>
+    private readonly AiConnections _connections;
 
     /// <summary>Reads the site behind a service.</summary>
     private readonly SiteRoutes _siteRoutes;
@@ -47,19 +47,22 @@ internal sealed class AdminRoutes
     /// <summary>Initializes a new instance of the <see cref="AdminRoutes"/> class.</summary>
     /// <param name="settings">The settings.</param>
     /// <param name="sites">The site service.</param>
-    /// <param name="ai">The AI service.</param>
+    /// <param name="connections">The clients' connected AI accounts.</param>
     /// <param name="siteRoutes">Reads the site behind a service.</param>
     /// <param name="logger">Logger.</param>
-    public AdminRoutes(PluginSettings settings, ISitesApi sites, IAiSitesApi ai, SiteRoutes siteRoutes, ILogger logger)
+    public AdminRoutes(PluginSettings settings, ISitesApi sites, AiConnections connections, SiteRoutes siteRoutes, ILogger logger)
     {
         _settings = settings;
         _sites = sites;
-        _ai = ai;
+        _connections = connections;
         _siteRoutes = siteRoutes;
         _logger = logger;
     }
 
-    /// <summary>The caller's AI credits and how many of its services have a site; a client area call always has a client.</summary>
+    /// <summary>
+    /// Whether the caller's AI account is connected and how many of its services have a site; a client area call always
+    /// has a client.
+    /// </summary>
     /// <param name="call">The call.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The card.</returns>
@@ -67,7 +70,7 @@ internal sealed class AdminRoutes
     {
         var clientRef = call.Caller.ClientRef
             ?? throw new InvalidOperationException("The host sent a client area call without a client, which its contract forbids.");
-        var credits = await _ai.GetCreditsAsync(OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
+        var connection = await _connections.FindAsync(call.Store, OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
         var links = new SiteLinks(call.Store, _logger);
         var sites = 0;
         foreach (var service in await call.Host.ListServicesAsync(ct))
@@ -75,21 +78,18 @@ internal sealed class AdminRoutes
             sites += await links.SiteAsync(service.Id, ct) is { State: SiteState.Ready } ? 1 : 0;
         }
 
-        return RouteContext.Ok(new DashboardView(credits.WholeAvailable(), sites));
+        return RouteContext.Ok(new DashboardView(
+            sites, Texts.Get(connection is null ? TextKeys.AiAccountNotConnected : TextKeys.AiAccountConnected, call.Language)));
     }
 
     /// <summary>The admin overview.</summary>
     /// <param name="call">The call.</param>
     /// <param name="status">The connection check, already read in the call's language.</param>
-    /// <param name="ct">Cancellation token.</param>
     /// <returns>The overview.</returns>
-    public async Task<PluginReply> OverviewAsync(PluginCall call, PluginStatusReport status, CancellationToken ct)
+    public PluginReply Overview(PluginCall call, PluginStatusReport status)
     {
         var connected = status.Health == PluginHealth.Healthy;
         var language = call.Language;
-        var none = Texts.Get(TextKeys.AdminStartCreditsNone, language);
-        var names = await ProductNamesAsync(call.Host, _settings.CreditsProductIds, ct);
-        var products = Rows(_settings.CreditsProductIds, TextKeys.AdminPurposeCredits, language, none, names).ToList();
         return RouteContext.Ok(new AdminOverviewView(
             Status: Texts.Get(connected ? TextKeys.AdminStatusConnected : TextKeys.AdminStatusNotConnected, language),
             Connected: connected,
@@ -97,9 +97,7 @@ internal sealed class AdminRoutes
             Version: SemanticVersion(
                 typeof(AdminRoutes).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
                 Texts.Get(TextKeys.AdminVersionUnknown, language)),
-            CreditsPacks: _settings.CreditsProductIds.Count,
-            Products: products,
-            OrderUrlMissing: _settings.CreditsProductIds.Count > 0 && _settings.OrderUrl is null));
+            AiAccountUrlMissing: _settings.AiAccountUrl is null));
     }
 
     /// <summary>The semantic version of an informational version, without its <c>+build</c> metadata (the commit).</summary>
@@ -111,49 +109,6 @@ internal sealed class AdminRoutes
         var version = informational?.Split('+')[0].Trim();
         return string.IsNullOrEmpty(version) ? unknown : version;
     }
-
-    /// <summary>The names of products, read from a host that offers its catalog; none from an older host.</summary>
-    /// <param name="host">The host the admin call came through.</param>
-    /// <param name="ids">The product ids.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The name of each product the host knows, by id.</returns>
-    private static async Task<Dictionary<int, string>> ProductNamesAsync(IPluginHostApi host, IEnumerable<int> ids, CancellationToken ct)
-    {
-        var names = new Dictionary<int, string>();
-        if (host is not IPluginHostCatalogApi catalog)
-        {
-            return names;
-        }
-
-        foreach (var batch in ids.Distinct().Order().Chunk(IPluginHostCatalogApi.MaxProductIds))
-        {
-            foreach (var product in await catalog.GetProductsAsync(batch, ct))
-            {
-                if (!string.IsNullOrWhiteSpace(product.Name))
-                {
-                    names[product.Id] = product.Name;
-                }
-            }
-        }
-
-        return names;
-    }
-
-    /// <summary>The table rows of one kind of product, in id order.</summary>
-    /// <param name="ids">The product ids.</param>
-    /// <param name="purposeKey">The text key of what they are used for.</param>
-    /// <param name="language">The admin's language.</param>
-    /// <param name="none">The word for no start credits.</param>
-    /// <param name="names">The product names the host gave, by id.</param>
-    /// <returns>One row for each id, named by its product or <c>#id</c> when the host gave no name.</returns>
-    private IEnumerable<AdminProductView> Rows(
-        IEnumerable<int> ids, string purposeKey, string language, string none, IReadOnlyDictionary<int, string> names) =>
-        ids.Order().Select(id => new AdminProductView(
-            names.TryGetValue(id, out var name) ? name : string.Create(CultureInfo.InvariantCulture, $"#{id}"),
-            Texts.Get(purposeKey, language),
-            _settings.StartCredits.TryGetValue(id, out var credits)
-                ? Texts.Get(TextKeys.AdminStartCreditsValue, language, credits.ToString(CultureInfo.InvariantCulture))
-                : none));
 
     /// <summary>The site of one service, for its admin panel.</summary>
     /// <param name="route">The route context of an admin call, bound by the host to the service's client.</param>

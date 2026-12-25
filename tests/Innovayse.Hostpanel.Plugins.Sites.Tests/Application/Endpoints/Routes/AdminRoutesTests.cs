@@ -22,34 +22,41 @@ public sealed class AdminRoutesTests
 
         world.Http
             .On(HttpMethod.Get, "/api/v1/access/whoami", HttpStatusCode.OK, "{}")
-            .On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, "{\"balance\":55.5,\"held\":0,\"available\":55.5,\"paused\":false}")
+            .On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.Unauthorized, "{\"type\":\"AI_KEY_MISSING\"}")
             .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson())
             .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions", HttpStatusCode.OK,
                 "{\"items\":[{\"number\":3,\"message\":\"m\",\"status\":\"Built\",\"releaseId\":\"r3\",\"createdAt\":\"2026-10-31T10:00:00Z\"}],\"pageNumber\":1,\"pageSize\":5,\"totalCount\":1}");
         return world;
     }
 
-    /// <summary>The client's dashboard card shows their available credits and how many of their services have a site.</summary>
+    /// <summary>The client's dashboard card says whether their AI account is connected and how many of their services have a site.</summary>
+    /// <param name="connected">Whether the client connected a key.</param>
+    /// <param name="expected">What the card says about the account.</param>
     /// <returns>A task that completes when the assertions have run.</returns>
-    [Fact]
-    public async Task The_dashboard_card_shows_the_clients_credits_and_sites()
+    [Theory]
+    [InlineData(true, "Connected")]
+    [InlineData(false, "Not connected")]
+    public async Task The_dashboard_card_shows_the_clients_ai_account_and_sites(bool connected, string expected)
     {
         var world = World();
         world.Host.With(20, 7);
+        if (connected)
+        {
+            world.Connect();
+        }
 
-        var card = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.DashboardCredits, null, null), CancellationToken.None));
+        var card = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.Dashboard, null, null), CancellationToken.None));
 
-        card.GetProperty("available").GetDecimal().Should().Be(55);
+        card.GetProperty("aiAccount").GetString().Should().Be(expected);
         card.GetProperty("sites").GetInt32().Should().Be(1);
     }
 
-    /// <summary>The admin overview shows short tile values and a product table, and never an address, a commit, a key or an id-only line.</summary>
+    /// <summary>The admin overview shows short tile values, and never an address, a commit or a key.</summary>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]
-    public async Task The_admin_overview_shows_status_version_and_products_and_never_an_address_or_a_key()
+    public async Task The_admin_overview_shows_status_and_version_and_never_an_address_or_a_key()
     {
         var world = World();
-        world.Settings["integration:innovayse-sites:startCredits"] = "6:120";
 
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
 
@@ -57,99 +64,25 @@ public sealed class AdminRoutesTests
         overview.GetProperty("connected").GetBoolean().Should().BeTrue();
         overview.GetProperty("problem").GetString().Should().BeEmpty();
         overview.GetProperty("version").GetString().Should().NotBeNullOrEmpty().And.NotContain("+");
-        overview.TryGetProperty("hostingProducts", out _).Should().BeFalse();
-        overview.GetProperty("creditsPacks").GetInt32().Should().Be(1);
-        var rows = overview.GetProperty("products").EnumerateArray()
-            .Select(row => (row.GetProperty("product").GetString(), row.GetProperty("purpose").GetString(), row.GetProperty("startCredits").GetString()))
-            .ToList();
-        rows.Should().Equal(("#6", "AI credits pack", "120 credits"));
-        overview.GetRawText().Should().NotContain("example.test").And.NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
+        overview.GetRawText().Should().NotContain("example.test").And.NotContain(PluginSettingsTests.SitesKey);
     }
 
-    /// <summary>The overview warns when credits products are sold but no order page address is set (#72), and only then.</summary>
-    /// <param name="orderUrl">The order page address setting.</param>
-    /// <param name="productIds">The credits product ids setting.</param>
+    /// <summary>The overview warns when no AI account address is set, and only then.</summary>
+    /// <param name="address">The AI account address setting.</param>
     /// <param name="missing">Whether the warning is expected.</param>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Theory]
-    [InlineData(null, "6", true)]
-    [InlineData("https://panel.example.test/store/ai-hosting", "6", false)]
-    [InlineData(null, "", false)]
-    public async Task The_overview_warns_when_the_order_page_address_is_missing(string? orderUrl, string productIds, bool missing)
+    [InlineData(null, true)]
+    [InlineData(PluginSettingsTests.AiAccountUrl, false)]
+    public async Task The_overview_warns_when_the_ai_account_address_is_missing(string? address, bool missing)
     {
         var world = World();
-        world.Settings["integration:innovayse-sites:orderUrl"] = orderUrl;
-        world.Settings["integration:innovayse-sites:creditsProductIds"] = productIds;
+        world.Settings["integration:innovayse-sites:aiAccountUrl"] = address;
 
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
 
-        overview.GetProperty("orderUrlMissing").GetBoolean().Should().Be(missing);
+        overview.GetProperty("aiAccountUrlMissing").GetBoolean().Should().Be(missing);
     }
-
-    /// <summary>The overview names each product by what the host's catalog calls it.</summary>
-    /// <returns>A task that completes when the assertions have run.</returns>
-    [Fact]
-    public async Task The_admin_overview_names_products_by_the_host_catalog()
-    {
-        var world = World();
-        var catalog = new CatalogHostApi { Products = { [6] = "AI credits 100" } };
-        world.AdminHostOverride = catalog;
-
-        var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
-
-        ProductColumn(overview).Should().Equal("AI credits 100");
-    }
-
-    /// <summary>A host without the catalog gives no names, so every product is shown as <c>#id</c>.</summary>
-    /// <returns>A task that completes when the assertions have run.</returns>
-    [Fact]
-    public async Task The_admin_overview_shows_ids_when_the_host_has_no_catalog()
-    {
-        var world = World();
-        world.AdminHostOverride = new PlainHostApi(new FakeHostApi());
-
-        var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
-
-        ProductColumn(overview).Should().Equal("#6");
-    }
-
-    /// <summary>A product the catalog does not return, or returns with a blank name, is shown as <c>#id</c>.</summary>
-    /// <returns>A task that completes when the assertions have run.</returns>
-    [Fact]
-    public async Task The_admin_overview_shows_the_id_of_a_product_the_catalog_does_not_name()
-    {
-        var world = World();
-        world.AdminHostOverride = new CatalogHostApi { Products = { [6] = " " } };
-
-        var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
-
-        ProductColumn(overview).Should().Equal("#6");
-    }
-
-    /// <summary>More than 50 products are asked for in batches of at most 50 distinct ids, each product once.</summary>
-    /// <returns>A task that completes when the assertions have run.</returns>
-    [Fact]
-    public async Task The_admin_overview_asks_the_catalog_in_batches_of_at_most_fifty_ids()
-    {
-        var world = World();
-        var ids = Enumerable.Range(100, 120).ToList();
-        world.Settings["integration:innovayse-sites:creditsProductIds"] = string.Join(',', ids);
-        var catalog = new CatalogHostApi();
-        ids.ForEach(id => catalog.Products[id] = $"Plan {id}");
-        world.AdminHostOverride = catalog;
-
-        var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
-
-        catalog.Batches.Select(batch => batch.Length).Should().Equal(50, 50, 20);
-        catalog.Batches.SelectMany(batch => batch).Should().BeEquivalentTo(ids);
-        ProductColumn(overview).Should().Equal(ids.Select(id => $"Plan {id}"));
-    }
-
-    /// <summary>The product column of the overview, in row order.</summary>
-    /// <param name="overview">The overview's JSON.</param>
-    /// <returns>What each row shows for its product.</returns>
-    private static List<string?> ProductColumn(JsonElement overview) =>
-        [.. overview.GetProperty("products").EnumerateArray().Select(row => row.GetProperty("product").GetString())];
 
     /// <summary>A refused key shows "Not connected" and the sentence saying what to fix, not a connected status.</summary>
     /// <returns>A task that completes when the assertions have run.</returns>

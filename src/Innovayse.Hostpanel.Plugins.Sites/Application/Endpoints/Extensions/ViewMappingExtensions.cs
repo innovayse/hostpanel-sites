@@ -3,7 +3,7 @@ using Innovayse.Hostpanel.Plugins.Sites.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Extensions;
 
-/// <summary>Maps what the site service and the AI service answer to what the routes show: only the fields a reader needs.</summary>
+/// <summary>Maps what the site service answers to what the routes show: only the fields a reader needs.</summary>
 internal static class ViewMappingExtensions
 {
     /// <summary>The site as the client sees it: no host, user, key, site id or owner.</summary>
@@ -42,17 +42,6 @@ internal static class ViewMappingExtensions
     /// <returns>The view.</returns>
     public static AdminVersionView ToAdminView(this VersionInfo version, string status) =>
         new(version.Number, status, version.CreatedAt);
-
-    /// <summary>The caller's AI credits, whole and never below zero.</summary>
-    /// <param name="credits">The credits.</param>
-    /// <returns>The view.</returns>
-    public static CreditsView ToView(this CreditsInfo credits) =>
-        new(credits.WholeAvailable(), credits.Paused);
-
-    /// <summary>The credits a reader sees: whole credits, never below zero.</summary>
-    /// <param name="credits">The credits.</param>
-    /// <returns>The whole credits available.</returns>
-    public static decimal WholeAvailable(this CreditsInfo credits) => Math.Max(0m, Math.Floor(credits.Available));
 
     /// <summary>A configured name server as a table row.</summary>
     /// <param name="nameservers">The name servers.</param>

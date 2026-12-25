@@ -28,7 +28,7 @@ public sealed class SelectionRoutesTests
     /// <returns>The world.</returns>
     private static Calls WithElements()
     {
-        var world = new Calls();
+        var world = new Calls().Connect();
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson());
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.OK,
@@ -66,7 +66,7 @@ public sealed class SelectionRoutesTests
     /// <summary>Whether the AI service was asked for a turn.</summary>
     /// <param name="world">The world.</param>
     /// <returns>True when a turn was started.</returns>
-    private static bool TurnStarted(Calls world) => world.Http.Requests.Any(r => r.Url.AbsolutePath == "/internal/sites/chat");
+    private static bool TurnStarted(Calls world) => world.Http.Requests.Any(r => r.Url.AbsolutePath == "/v1/key/sites/chat");
 
     /// <summary>The lookup answers the known ids, labelled from the site service's copy, and leaves an unknown id out.</summary>
     [Fact]
@@ -131,7 +131,7 @@ public sealed class SelectionRoutesTests
     public async Task A_message_with_a_selection_sets_the_scope_and_tells_the_model_from_the_version()
     {
         var world = WithElements();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse("event: message.delta\ndata: {\"text\":\"Done\"}\n\nevent: done\ndata: {}\n\n")));
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse("event: message.delta\ndata: {\"text\":\"Done\"}\n\nevent: done\ndata: {}\n\n")));
 
         await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Make it bolder", selection = new { releaseId = "r3", ids = new[] { "hero.title", "about.p1" } } }));
 
@@ -140,7 +140,7 @@ public sealed class SelectionRoutesTests
         scope.GetProperty("paths").EnumerateArray().Select(i => i.GetString()).Should().Equal("hero.title", "about.p1");
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Delete && r.Url.AbsolutePath == ScopePath);
 
-        var sentIndex = world.Http.Requests.FindIndex(r => r.Url.AbsolutePath == "/internal/sites/chat");
+        var sentIndex = world.Http.Requests.FindIndex(r => r.Url.AbsolutePath == "/v1/key/sites/chat");
         world.Http.Requests.FindIndex(r => r.Url.AbsolutePath == ScopePath).Should().BeLessThan(sentIndex);
         var prompt = JsonDocument.Parse(world.Http.Requests[sentIndex].Body).RootElement.GetProperty("message").GetString()!;
         prompt.Should().Contain("\"path\":\"hero.title\"").And.Contain("Fresh bread daily").And.EndWith("Make it bolder");
@@ -155,13 +155,13 @@ public sealed class SelectionRoutesTests
     public async Task A_message_without_a_selection_ends_the_scope_and_goes_as_it_is()
     {
         var world = WithElements();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse("event: done\ndata: {}\n\n")));
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse("event: done\ndata: {}\n\n")));
 
         await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hello" }));
 
         world.Http.Requests.Should().Contain(r => r.Method == HttpMethod.Delete && r.Url.AbsolutePath == ScopePath);
         world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Put);
-        var sent = JsonDocument.Parse(world.Http.Requests.Single(r => r.Url.AbsolutePath == "/internal/sites/chat").Body).RootElement;
+        var sent = JsonDocument.Parse(world.Http.Requests.Single(r => r.Url.AbsolutePath == "/v1/key/sites/chat").Body).RootElement;
         sent.GetProperty("message").GetString().Should().Be("Hello");
     }
 

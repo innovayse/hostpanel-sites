@@ -13,11 +13,8 @@ public sealed class PluginSettingsTests
     /// <summary>The test the site service API key.</summary>
     public const string SitesKey = "sk-SITES-SECRET";
 
-    /// <summary>The test the AI service service key.</summary>
-    public const string AiKey = "sk-AI-SECRET";
-
-    /// <summary>The invented AI key pasted from the AI service.</summary>
-    public const string CreditsAiKey = "ak-CREDITS-SECRET";
+    /// <summary>The test AI account address.</summary>
+    public const string AiAccountUrl = "https://account.example.test";
 
     /// <summary>A complete, valid set of plugin settings.</summary>
     /// <returns>Configuration keys and values; a fresh copy each call.</returns>
@@ -26,11 +23,8 @@ public sealed class PluginSettingsTests
         ["integration:innovayse-sites:sitesApiBaseUrl"] = "https://sites.example.test",
         ["integration:innovayse-sites:sitesApiKey"] = SitesKey,
         ["integration:innovayse-sites:aiApiBaseUrl"] = "https://ai.example.test/",
-        ["integration:innovayse-sites:aiServiceKey"] = AiKey,
         ["integration:innovayse-sites:ownerPrefix"] = "hp1",
-        ["integration:innovayse-sites:creditsProductIds"] = "6",
-        ["integration:innovayse-sites:creditsSku"] = "ISITES.credits",
-        ["integration:innovayse-sites:orderUrl"] = "https://panel.example.test/store/ai-hosting",
+        ["integration:innovayse-sites:aiAccountUrl"] = AiAccountUrl + "/",
         ["integration:innovayse-sites:nameservers"] = "ns1.example.test\r\n ns2.example.test \n\n",
         ["integration:innovayse-sites:upstreamTimeoutSeconds"] = "15",
     };
@@ -48,69 +42,34 @@ public sealed class PluginSettingsTests
 
         settings.SitesApi.BaseUrl.Should().Be(new Uri("https://sites.example.test"));
         settings.SitesApi.Key.Should().Be(SitesKey);
-        settings.AiApi.Key.Should().Be(AiKey);
+        settings.AiApi.Key.Should().BeNull();
         settings.SitesApi.Timeout.Should().Be(TimeSpan.FromSeconds(15));
         settings.OwnerPrefix.Should().Be("hp1");
-        settings.CreditsProductIds.Should().BeEquivalentTo([6]);
-        settings.CreditsSku.Should().Be("isites.credits");
-        settings.OrderUrl.Should().Be(new Uri("https://panel.example.test/store/ai-hosting"));
+        settings.AiAccountUrl!.Url.Should().Be(AiAccountUrl);
         settings.Nameservers.Should().Equal("ns1.example.test", "ns2.example.test");
     }
 
-    /// <summary>The AI key is optional: without it the endpoint carries none, and a pasted one reaches only the AI service endpoint, trimmed.</summary>
+    /// <summary>The AI service endpoint carries no key of its own: every chat call uses the key of the client it serves.</summary>
     [Fact]
-    public void The_ai_key_is_optional_and_reaches_only_the_ai_endpoint()
-    {
-        PluginSettingsReader.Read(Config(Valid())).Settings!.SitesApi.AiKey.Should().BeNull();
-
-        var values = Valid();
-        values["integration:innovayse-sites:creditsAiKey"] = $"  {CreditsAiKey}  ";
-        var settings = PluginSettingsReader.Read(Config(values)).Settings!;
-
-        settings.SitesApi.AiKey.Should().BeNull("the site service never receives the AI key");
-        settings.AiApi.AiKey.Should().Be(CreditsAiKey);
-        settings.ToString().Should().NotContain(CreditsAiKey);
-    }
-
-    /// <summary>A blank AI key is the same as none.</summary>
-    [Fact]
-    public void A_blank_ai_key_is_none()
+    public void The_ai_endpoint_carries_no_key_of_its_own()
     {
         var values = Valid();
-        values["integration:innovayse-sites:creditsAiKey"] = "   ";
+        values["integration:innovayse-sites:aiServiceKey"] = "sk-LEFTOVER";
+        values["integration:innovayse-sites:creditsAiKey"] = "ak-LEFTOVER";
 
         var settings = PluginSettingsReader.Read(Config(values)).Settings!;
 
-        settings.SitesApi.AiKey.Should().BeNull();
-        settings.AiApi.AiKey.Should().BeNull();
+        settings.AiApi.Key.Should().BeNull("a leftover key of an older install is not a setting any more");
     }
 
-    /// <summary>An AI key that cannot travel in a header is invalid by field name, never by value.</summary>
-    /// <param name="value">The bad key.</param>
-    [Theory]
-    [InlineData("ak with space")]
-    [InlineData("ak-буквы")]
-    [InlineData("ak-line\nbreak")]
-    public void An_ai_key_that_cannot_travel_in_a_header_is_invalid_by_field_name(string value)
-    {
-        var values = Valid();
-        values["integration:innovayse-sites:creditsAiKey"] = value;
-
-        var read = PluginSettingsReader.Read(Config(values));
-
-        read.Settings.Should().BeNull();
-        read.InvalidField.Should().Be("creditsAiKey");
-        read.ToString().Should().NotContain(value);
-    }
-
-    /// <summary>An AI key longer than the limit is invalid.</summary>
+    /// <summary>The AI account address is kept without a trailing slash, and the key page is built under it.</summary>
     [Fact]
-    public void An_ai_key_longer_than_the_limit_is_invalid()
+    public void The_ai_account_address_is_read_without_a_trailing_slash()
     {
         var values = Valid();
-        values["integration:innovayse-sites:creditsAiKey"] = new string('a', PluginSettings.MaxAiKeyLength + 1);
+        values["integration:innovayse-sites:aiAccountUrl"] = $"  {AiAccountUrl}/  ";
 
-        PluginSettingsReader.Read(Config(values)).InvalidField.Should().Be("creditsAiKey");
+        PluginSettingsReader.Read(Config(values)).Settings!.AiAccountUrl!.Url.Should().Be(AiAccountUrl);
     }
 
     /// <summary>
@@ -131,17 +90,14 @@ public sealed class PluginSettingsTests
     public void Optional_settings_have_their_defaults()
     {
         var values = Valid();
-        foreach (var field in new[] { "creditsProductIds", "creditsSku", "orderUrl", "nameservers", "upstreamTimeoutSeconds" })
+        foreach (var field in new[] { "aiAccountUrl", "nameservers", "upstreamTimeoutSeconds" })
         {
             values.Remove($"integration:innovayse-sites:{field}");
         }
 
         var settings = PluginSettingsReader.Read(Config(values)).Settings!;
 
-        settings.CreditsSku.Should().Be("isites.credits");
-        settings.CreditsProductIds.Should().BeEmpty();
-        settings.StartCredits.Should().BeEmpty();
-        settings.OrderUrl.Should().BeNull();
+        settings.AiAccountUrl.Should().BeNull();
         settings.Nameservers.Should().BeEmpty();
         settings.SitesApi.Timeout.Should().Be(TimeSpan.FromSeconds(20));
     }
@@ -155,19 +111,14 @@ public sealed class PluginSettingsTests
     [InlineData("sitesApiBaseUrl", "http://sites.example.com")]
     [InlineData("aiApiBaseUrl", "")]
     [InlineData("sitesApiKey", " ")]
-    [InlineData("aiServiceKey", null)]
     [InlineData("ownerPrefix", "HP-1")]
     [InlineData("ownerPrefix", "abcdefghijklmnopq")]
-    [InlineData("creditsProductIds", "1;2")]
-    [InlineData("startCredits", "41")]
-    [InlineData("startCredits", "41:")]
-    [InlineData("startCredits", "41:0")]
-    [InlineData("startCredits", "0:500")]
-    [InlineData("startCredits", "41:-5")]
-    [InlineData("startCredits", "41:500:1")]
-    [InlineData("startCredits", "41:500, 41:600")]
-    [InlineData("startCredits", "x:500")]
-    [InlineData("orderUrl", "javascript:alert(1)")]
+    [InlineData("aiAccountUrl", "javascript:alert(1)")]
+    [InlineData("aiAccountUrl", "http://account.example.test")]
+    [InlineData("aiAccountUrl", "https://user:pw@account.example.test")]
+    [InlineData("aiAccountUrl", "https://account.example.test?next=1")]
+    [InlineData("aiAccountUrl", "https://account.example.test/#keys")]
+    [InlineData("aiAccountUrl", "not a url")]
     [InlineData("clientPortalUrl", "javascript:alert(1)")]
     [InlineData("clientPortalUrl", "not a url")]
     [InlineData("previewPort", "0")]
@@ -184,33 +135,11 @@ public sealed class PluginSettingsTests
 
         read.Settings.Should().BeNull();
         read.InvalidField.Should().Be(field);
-        read.ToString().Should().NotContain(SitesKey).And.NotContain(AiKey);
+        read.ToString().Should().NotContain(SitesKey);
         if (value is { Length: > 3 })
         {
             read.ToString().Should().NotContain(value);
         }
-    }
-
-    /// <summary>Start credits are productId:credits pairs, comma-separated, spaces allowed.</summary>
-    [Fact]
-    public void Start_credits_are_product_credit_pairs()
-    {
-        var values = Valid();
-        values["integration:innovayse-sites:startCredits"] = " 41:500 , 42 : 100,";
-
-        var settings = PluginSettingsReader.Read(Config(values)).Settings!;
-
-        settings.StartCredits.Should().BeEquivalentTo(new Dictionary<int, long> { [41] = 500, [42] = 100 });
-    }
-
-    /// <summary>An empty start credits value is none.</summary>
-    [Fact]
-    public void An_empty_start_credits_value_is_none()
-    {
-        var values = Valid();
-        values["integration:innovayse-sites:startCredits"] = "  ";
-
-        PluginSettingsReader.Read(Config(values)).Settings!.StartCredits.Should().BeEmpty();
     }
 
     /// <summary>Https anywhere and plain HTTP to container names and local hosts are accepted.</summary>
@@ -232,8 +161,7 @@ public sealed class PluginSettingsTests
     {
         var settings = PluginSettingsReader.Read(Config(Valid())).Settings!;
 
-        settings.ToString().Should().NotContain(SitesKey).And.NotContain(AiKey);
+        settings.ToString().Should().NotContain(SitesKey);
         settings.SitesApi.ToString().Should().NotContain(SitesKey);
-        settings.AiApi.ToString().Should().NotContain(AiKey);
     }
 }

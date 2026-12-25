@@ -32,14 +32,14 @@ internal abstract class UpstreamClient
 
     /// <summary>Initializes a new instance of the <see cref="UpstreamClient"/> class.</summary>
     /// <param name="clients">Creates the named client of the service.</param>
-    /// <param name="endpoint">Where the service is, its key and the call time limit.</param>
+    /// <param name="endpoint">Where the service is, its key if it has one, and the call time limit.</param>
     protected UpstreamClient(IHttpClientFactory clients, UpstreamEndpoint endpoint)
     {
         _clients = clients;
         Endpoint = endpoint;
     }
 
-    /// <summary>Gets where the service is, its key and the call time limit.</summary>
+    /// <summary>Gets where the service is, its key if it has one, and the call time limit.</summary>
     protected UpstreamEndpoint Endpoint { get; }
 
     /// <summary>Gets the name of the client and of the service in messages.</summary>
@@ -54,15 +54,16 @@ internal abstract class UpstreamClient
     /// <param name="path">The path and query, relative to the base address.</param>
     /// <param name="body">The body, or null.</param>
     /// <param name="ct">The caller's cancellation token.</param>
+    /// <param name="callKey">The key of this call, in place of the service's own, or null.</param>
     /// <returns>The answer.</returns>
     /// <exception cref="UpstreamException">
     /// The service refused, failed, did not answer in time, answered too much, or answered no body.
     /// </exception>
-    protected async Task<T> SendForAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
+    protected async Task<T> SendForAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct, string? callKey = null)
         where T : class
     {
         // A missing answer is a broken contract, refused here rather than surfacing later as a null dereference.
-        return await SendAsync<T>(method, path, body, ct)
+        return await SendAsync<T>(method, path, body, ct, callKey)
             ?? throw new UpstreamException(Name, UpstreamErrorCodes.MalformedResponse, 0);
     }
 
@@ -72,9 +73,10 @@ internal abstract class UpstreamClient
     /// <param name="path">The path and query, relative to the base address.</param>
     /// <param name="body">The body, or null.</param>
     /// <param name="ct">The caller's cancellation token.</param>
+    /// <param name="callKey">The key of this call, in place of the service's own, or null.</param>
     /// <returns>The answer, or default for an empty body.</returns>
     /// <exception cref="UpstreamException">The service refused, failed, did not answer in time or answered too much.</exception>
-    protected async Task<T?> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
+    protected async Task<T?> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct, string? callKey = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(Endpoint.Timeout);
@@ -82,7 +84,7 @@ internal abstract class UpstreamClient
         {
             // Headers only: the body is read below through the bounded reader, never buffered whole by the client.
             using var response = await SendRawAsync(
-                method, path, body, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                method, path, body, HttpCompletionOption.ResponseHeadersRead, timeout.Token, callKey);
             await EnsureSuccessAsync(response, timeout.Token);
             if (response.StatusCode == HttpStatusCode.NoContent)
             {
@@ -107,22 +109,27 @@ internal abstract class UpstreamClient
         }
     }
 
-    /// <summary>Sends a request with the service key, the response left unread.</summary>
+    /// <summary>Sends a request with the call's key or else the service's, the response left unread.</summary>
     /// <param name="method">The method.</param>
     /// <param name="path">The path and query, relative to the base address.</param>
     /// <param name="body">The body, or null.</param>
     /// <param name="completion">When the send completes.</param>
     /// <param name="ct">The cancellation token.</param>
+    /// <param name="callKey">The key of this call, in place of the service's own, or null.</param>
     /// <returns>The response; the caller disposes it.</returns>
     protected async Task<HttpResponseMessage> SendRawAsync(
-        HttpMethod method, string path, object? body, HttpCompletionOption completion, CancellationToken ct)
+        HttpMethod method, string path, object? body, HttpCompletionOption completion, CancellationToken ct, string? callKey = null)
     {
         var client = _clients.CreateClient(Name);
 
         // The limits are the callers' tokens: a client timeout would also cut a chat stream that is still talking.
         client.Timeout = Timeout.InfiniteTimeSpan;
         using var request = new HttpRequestMessage(method, Endpoint.Resolve(path));
-        Authenticate(request, path);
+        if ((callKey ?? Endpoint.Key) is { } key)
+        {
+            request.Headers.Add(KeyHeader, key);
+        }
+
         if (body is not null)
         {
             request.Content = JsonContent.Create(body, body.GetType(), options: Json);
@@ -144,14 +151,6 @@ internal abstract class UpstreamClient
             ? $"{failure.HttpRequestError}, {socket.SocketErrorCode}"
             : failure.HttpRequestError.ToString();
         return new UpstreamException(Name, UpstreamErrorCodes.Unreachable, 0, reason: reason);
-    }
-
-    /// <summary>Puts the service's credential on a request: by default its service key in <see cref="KeyHeader"/>.</summary>
-    /// <param name="request">The request being built.</param>
-    /// <param name="path">The path and query, relative to the base address, which a client may route a credential by.</param>
-    protected virtual void Authenticate(HttpRequestMessage request, string path)
-    {
-        request.Headers.Add(KeyHeader, Endpoint.Key);
     }
 
     /// <summary>Turns a refusal into an <see cref="UpstreamException"/>, reading only its error code.</summary>

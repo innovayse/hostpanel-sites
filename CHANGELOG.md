@@ -6,6 +6,36 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-25
+
+### Changed
+
+- **Breaking:** the AI spends the client's own credits. Each client connects their own AI account in the site builder with an API key created for the connection code shown there; the chat and its history use that client's key and nobody else's. The key is stored encrypted with the host's data protection, never sent back to a browser or logged, and shown by its first 12 characters and connection date; it can be replaced or disconnected.
+- **Breaking:** the plugin is an `App` plugin, not a `Fulfilment` plugin. New routes `GET /ai-account`, `POST /ai-account` and `POST /ai-account/disconnect`; the dashboard card is `GET /dashboard` and shows the AI account's state and the sites.
+
+### Added
+
+- The setting `aiAccountUrl` (https only, empty by default): where clients create keys and add credits. The admin overview warns while it is empty.
+
+### Removed
+
+- **Breaking:** selling AI credits in Hostpanel: the invoice, refund and lapse hooks, the settings `aiServiceKey`, `creditsAiKey`, `creditsProductIds`, `creditsSku`, `startCredits` and `orderUrl`, the routes `GET /credits` and `GET /services/{serviceId}/site/credits`, the credits tiles and the admin product table. Stored values of the removed settings are ignored.
+
+### Upgrading
+
+Do these **before** installing 3.0.0:
+
+- **Retire the AI credits products and cancel or terminate their services.** Without this version's hooks nothing is granted for them, but Hostpanel keeps issuing renewal invoices for an active service until it is cancelled. Suspending, unsuspending or terminating such a service after the upgrade only changes its status in Hostpanel: a credits product has no hosting server or account, so no plugin or panel is called and nothing can fail or be damaged.
+- **Settle refunds of credit invoices.** After the upgrade a refund is no longer capped by the unspent credits and no credits are taken back.
+- Credits already granted in the AI service are no longer used by the plugin. An owner whose AI was paused there after a lapsed renewal may still be paused; check this in the AI service.
+
+Then:
+
+- Set `aiAccountUrl`, and make sure the package's `externalOrigins` holds that origin (`PREVIEW_ORIGINS` when the package is built), or the builder shows no link to it.
+- Keep `ownerPrefix` as it is: client keys are issued for the owner reference it starts.
+- Needs an AI service whose key routes accept a full owner reference (`{ownerPrefix}:{40 hex}`) as a key's scope.
+- Tell clients to connect their AI account: until they do, the chat asks them to.
+
 ## [2.11.2] - 2026-12-25
 
 ### Fixed

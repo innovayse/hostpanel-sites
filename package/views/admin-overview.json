@@ -32,13 +32,13 @@
     {
       "kind": "alert",
       "tone": "warning",
-      "text": "admin.orderUrlMissing",
+      "text": "admin.aiAccountUrlMissing",
       "visibleWhen": {
         "route": {
           "method": "get",
           "path": "/overview"
         },
-        "field": "orderUrlMissing",
+        "field": "aiAccountUrlMissing",
         "equals": true
       }
     },
@@ -76,43 +76,6 @@
         },
         "field": "version"
       }
-    },
-    {
-      "kind": "stat",
-      "label": "admin.creditsPacks",
-      "source": {
-        "route": {
-          "method": "get",
-          "path": "/overview"
-        },
-        "field": "creditsPacks"
-      }
-    },
-    {
-      "kind": "table",
-      "id": "products",
-      "title": "admin.productsTitle",
-      "source": {
-        "route": {
-          "method": "get",
-          "path": "/overview"
-        },
-        "field": "products"
-      },
-      "columns": [
-        {
-          "field": "product",
-          "label": "admin.colProduct"
-        },
-        {
-          "field": "purpose",
-          "label": "admin.colPurpose"
-        },
-        {
-          "field": "startCredits",
-          "label": "admin.colStartCredits"
-        }
-      ]
     }
   ]
 }

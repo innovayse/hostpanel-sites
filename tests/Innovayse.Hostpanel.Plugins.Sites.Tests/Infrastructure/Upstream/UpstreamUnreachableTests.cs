@@ -13,8 +13,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Upstream;
 /// </summary>
 public sealed class UpstreamUnreachableTests
 {
-    /// <summary>The service key of the client, which must never reach the origin.</summary>
-    private const string ServiceKey = "sk-SERVICE-SECRET";
+    /// <summary>The key of a client, which must never reach the origin.</summary>
+    private const string ClientKey = Calls.ClientKey;
 
     /// <summary>A message of the failure that must never reach the origin.</summary>
     private const string FailureMessage = "Connection refused (ai.example.test:8443) with-a-secret-in-it";
@@ -26,7 +26,21 @@ public sealed class UpstreamUnreachableTests
     /// <param name="http">The fake upstream.</param>
     /// <returns>The client.</returns>
     private static AiSitesApi Create(FakeHttp http) =>
-        new(http, new UpstreamEndpoint(new Uri("https://ai.example.test"), ServiceKey, TimeSpan.FromSeconds(20)), TimeProvider.System);
+        new(http, new UpstreamEndpoint(new Uri("https://ai.example.test"), null, TimeSpan.FromSeconds(20)), TimeProvider.System);
+
+    /// <summary>The key the calls carry.</summary>
+    /// <returns>The key.</returns>
+    private static AiApiKey Key()
+    {
+        AiApiKey.TryParse(ClientKey, out var key).Should().BeTrue();
+        return key;
+    }
+
+    /// <summary>Reads a conversation with the key.</summary>
+    /// <param name="api">The client.</param>
+    /// <returns>The read.</returns>
+    private static Task<ConversationInfo?> Read(AiSitesApi api) =>
+        api.GetConversationAsync(Key(), "hp1:abc", SiteId, Guid.NewGuid(), CancellationToken.None);
 
     /// <summary>An upstream that refuses the connection, as one that is restarting does.</summary>
     /// <param name="method">The method to refuse.</param>
@@ -40,9 +54,9 @@ public sealed class UpstreamUnreachableTests
     [Fact]
     public async Task A_read_that_cannot_connect_names_the_service_and_the_reason()
     {
-        var api = Create(Refusing(HttpMethod.Get, "/internal/sites/credits/"));
+        var api = Create(Refusing(HttpMethod.Get, "/v1/key/sites/conversations/"));
 
-        var failure = (await FluentActions.Awaiting(() => api.GetCreditsAsync("hp1:abc", CancellationToken.None))
+        var failure = (await FluentActions.Awaiting(() => Read(api))
             .Should().ThrowAsync<UpstreamException>()).Which;
 
         failure.Code.Should().Be(UpstreamErrorCodes.Unreachable);
@@ -54,9 +68,9 @@ public sealed class UpstreamUnreachableTests
     [Fact]
     public async Task A_chat_start_that_cannot_connect_names_the_service_and_the_reason()
     {
-        var api = Create(Refusing(HttpMethod.Post, "/internal/sites/chat"));
+        var api = Create(Refusing(HttpMethod.Post, "/v1/key/sites/chat"));
 
-        var failure = (await FluentActions.Awaiting(() => api.StartChatAsync(
+        var failure = (await FluentActions.Awaiting(() => api.StartChatAsync(Key(), 
                 new ChatInstruction("hp1:abc", SiteId, null, "Hi", "en"), CancellationToken.None))
             .Should().ThrowAsync<UpstreamException>()).Which;
 
@@ -68,22 +82,22 @@ public sealed class UpstreamUnreachableTests
     [Fact]
     public async Task The_origin_carries_no_key_path_or_failure_message()
     {
-        var api = Create(Refusing(HttpMethod.Get, "/internal/sites/credits/"));
+        var api = Create(Refusing(HttpMethod.Get, "/v1/key/sites/conversations/"));
 
-        var failure = (await FluentActions.Awaiting(() => api.GetCreditsAsync("hp1:abc", CancellationToken.None))
+        var failure = (await FluentActions.Awaiting(() => Read(api))
             .Should().ThrowAsync<UpstreamException>()).Which;
 
-        failure.Origin.Should().NotContain("ai.example.test").And.NotContain("8443").And.NotContain(ServiceKey).And.NotContain("internal").And.NotContain("secret");
-        failure.Message.Should().NotContain(ServiceKey).And.NotContain("secret");
+        failure.Origin.Should().NotContain("ai.example.test").And.NotContain("8443").And.NotContain(ClientKey).And.NotContain("v1/key").And.NotContain("secret");
+        failure.Message.Should().NotContain(ClientKey).And.NotContain("secret");
     }
 
     /// <summary>A failure without a transport error (here a status) names the service only, as before.</summary>
     [Fact]
     public async Task A_refusal_names_the_service_only()
     {
-        var http = new FakeHttp().On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.ServiceUnavailable);
+        var http = new FakeHttp().On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.ServiceUnavailable);
 
-        var failure = (await FluentActions.Awaiting(() => Create(http).GetCreditsAsync("hp1:abc", CancellationToken.None))
+        var failure = (await FluentActions.Awaiting(() => Read(Create(http)))
             .Should().ThrowAsync<UpstreamException>()).Which;
 
         failure.Status.Should().Be(503);

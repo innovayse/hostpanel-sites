@@ -213,15 +213,15 @@ public sealed partial class PackageManifestTests
     private static HostRoute Dispatched(DeclaredRoute declared) =>
         new(declared.Area, declared.Route.Method, declared.Route.Path);
 
-    /// <summary>The manifest is a version 2 fulfilment plugin with the plugin class as entry point and access to SSH, websites and databases.</summary>
+    /// <summary>The manifest is a version 2 app plugin, which sells nothing, with the plugin class as entry point and access to SSH, websites and databases.</summary>
     [Fact]
-    public void Manifest_is_a_version_2_fulfilment_plugin_with_the_entry_point_and_hosting_access()
+    public void Manifest_is_a_version_2_app_plugin_with_the_entry_point_and_hosting_access()
     {
         var manifest = Manifest();
 
         manifest.ManifestVersion.Should().Be(2);
         manifest.Id.Should().Be("innovayse-sites");
-        manifest.Type.Should().Be(PluginType.Fulfilment);
+        manifest.Type.Should().Be(PluginType.App);
         manifest.EntryPoint.Should().Be(typeof(SitesPlugin).FullName);
         // The plugin contract level the host checks at install and load, not the SDK package version: the host accepts
         // exactly "1.0" and refused the package while it said "2.1".
@@ -343,7 +343,7 @@ public sealed partial class PackageManifestTests
 
         manifest.ShowInIntegrations.Should().BeTrue();
         (manifest.IntegrationsCategory ?? manifest.Category).Should().NotBeNullOrWhiteSpace();
-        manifest.GetSettings().Select(s => s.Key).Should().Contain(["sitesApiBaseUrl", "sitesApiKey", "aiApiBaseUrl", "aiServiceKey"]);
+        manifest.GetSettings().Select(s => s.Key).Should().Contain(["sitesApiBaseUrl", "sitesApiKey", "aiApiBaseUrl", "aiAccountUrl"]);
     }
 
     /// <summary>
@@ -381,7 +381,7 @@ public sealed partial class PackageManifestTests
         json["frameSubdomains"]!.AsArray().Select(node => node!.GetValue<string>()).Should().Equal("preview", "stage");
     }
 
-    /// <summary>A Fulfilment plugin is served routes and UI only when it declares <c>endpoints</c>, which the class implements.</summary>
+    /// <summary>The plugin is served routes and UI only when it declares <c>endpoints</c>, which the class implements.</summary>
     [Fact]
     public void Manifest_declares_endpoints_and_the_plugin_implements_them()
     {
@@ -428,12 +428,15 @@ public sealed partial class PackageManifestTests
         }
     }
 
-    /// <summary>Every client route but the dashboard card names the service, so the plugin can verify it belongs to the caller.</summary>
+    /// <summary>
+    /// Every client route but the dashboard card and the AI account routes names the service, so the plugin can verify it belongs
+    /// to the caller. The account is the client's own, not a service's.
+    /// </summary>
     [Fact]
     public void Client_routes_name_the_service_so_the_plugin_verifies_it()
     {
         Manifest().Api.Client
-            .Where(route => route.Path != RouteTemplates.DashboardCredits)
+            .Where(route => route.Path is not (RouteTemplates.Dashboard or RouteTemplates.AiAccount or RouteTemplates.AiAccountDisconnect))
             .Should().OnlyContain(route => route.Path.StartsWith("/services/{serviceId}/", StringComparison.Ordinal));
     }
 
@@ -456,6 +459,10 @@ public sealed partial class PackageManifestTests
         routes[HostRoutes.SitePublish].Permission.Should().Be("PlaceNewOrders");
         routes[HostRoutes.ChatSend].Permission.Should().Be("PlaceNewOrders");
         routes[HostRoutes.ChatReset].Permission.Should().Be("PlaceNewOrders");
+        routes[HostRoutes.AiAccountConnect].Permission.Should().Be("PlaceNewOrders");
+        routes[HostRoutes.AiAccountConnect].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[HostRoutes.AiAccountDisconnect].Permission.Should().Be("PlaceNewOrders");
+        routes[HostRoutes.AiAccountGet].Permission.Should().Be("ViewProductsServices");
         routes[HostRoutes.ChatHistory].Permission.Should().Be("ViewProductsServices");
         routes[HostRoutes.ChatStatus].Permission.Should().Be("ViewProductsServices");
         routes[HostRoutes.ChatSend].Streaming.Should().BeTrue();
@@ -619,24 +626,36 @@ public sealed partial class PackageManifestTests
         Manifest().Ui.Slots.Should().OnlyContain(slot => slot.ProductIds.Count == 0);
     }
 
-    /// <summary>The two keys are secret settings, no other setting is named like a key, and no package file holds a key value.</summary>
+    /// <summary>The site service key is a secret setting, no other setting is named like a key, and no package file holds a key value.</summary>
     [Fact]
     public void Secret_settings_are_secret_and_nothing_carries_a_key_value()
     {
         var settings = Manifest().Settings.ToDictionary(setting => setting.Key);
 
         settings["sitesApiKey"].Type.Should().Be(PluginSettingType.Secret);
-        settings["aiServiceKey"].Type.Should().Be(PluginSettingType.Secret);
-        settings["creditsAiKey"].Type.Should().Be(PluginSettingType.Secret);
-        settings["creditsAiKey"].Required.Should().BeFalse();
         settings.Values.Where(setting => setting.Type != PluginSettingType.Secret)
             .Should().OnlyContain(setting => !setting.Key.Contains("key", StringComparison.OrdinalIgnoreCase)
                 && !setting.Key.Contains("secret", StringComparison.OrdinalIgnoreCase)
                 && !setting.Key.Contains("token", StringComparison.OrdinalIgnoreCase));
         foreach (var file in Directory.GetFiles(PackageFolder, "*.json", SearchOption.AllDirectories))
         {
-            File.ReadAllText(file).Should().NotMatchRegex("(sk-|PRIVATE KEY|X-Api-Key|X-Service-Key)", file);
+            File.ReadAllText(file).Should().NotMatchRegex("(sk-|aik_[A-Za-z0-9_-]{43}|PRIVATE KEY|X-Api-Key|X-Service-Key)", file);
         }
+    }
+
+    /// <summary>
+    /// The builder offers the connect form, whose key field is a secret input, only while no AI account is connected.
+    /// </summary>
+    [Fact]
+    public void The_builder_asks_for_a_key_in_a_secret_field_only_while_none_is_connected()
+    {
+        var form = Blocks(View("views/builder.json"))
+            .Single(block => block.GetProperty("kind").GetString() == "form" && block.GetProperty("id").GetString() == "aiConnect");
+
+        form.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("connected");
+        form.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeFalse();
+        Reads(RouteOf(form.GetProperty("submit").GetProperty("route")), HostRoutes.AiAccountConnect).Should().BeTrue();
+        form.GetProperty("fields").EnumerateArray().Should().ContainSingle().Which.GetProperty("type").GetString().Should().Be("secret");
     }
 
     /// <summary>The ids of the view's blocks whose data source reads one of the given routes.</summary>

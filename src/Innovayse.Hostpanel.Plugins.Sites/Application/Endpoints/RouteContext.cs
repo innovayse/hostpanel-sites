@@ -79,7 +79,7 @@ internal sealed class RouteContext
             return RouteRead.Ended(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
         }
 
-        var services = await new ServiceRoles(settings).ReadAsync(call.Host, serviceId, ct);
+        var services = await ServiceSnapshot.ReadAsync(call.Host, serviceId, ct);
         if (services.Prod is null)
         {
             return RouteRead.Ended(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
@@ -215,11 +215,16 @@ internal sealed class RouteContext
 
     /// <summary>Reads the body as a JSON object, refusing one over 64 KB, not sent as JSON, not JSON, or not an object.</summary>
     /// <returns>The object, or null when it is refused.</returns>
-    public JsonElement? Body()
+    public JsonElement? Body() => BodyOf(Call);
+
+    /// <summary>The body of a call as a JSON object, under the rules of <see cref="Body"/>, for a route without a service.</summary>
+    /// <param name="call">The call.</param>
+    /// <returns>The object, or null when it is refused.</returns>
+    public static JsonElement? BodyOf(PluginCall call)
     {
-        var body = Call.Body;
+        var body = call.Body;
         if (body.Length > MaxBodyBytes
-            || !MediaTypeHeaderValue.TryParse(Call.ContentType, out var mediaType)
+            || !MediaTypeHeaderValue.TryParse(call.ContentType, out var mediaType)
             || !string.Equals(mediaType.MediaType, "application/json", StringComparison.OrdinalIgnoreCase))
         {
             return null;

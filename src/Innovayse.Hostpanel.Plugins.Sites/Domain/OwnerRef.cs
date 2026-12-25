@@ -6,9 +6,10 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 /// <summary>
 /// The owner a hostpanel client is in the site service and the AI service. The rule is theirs (<c>SiteOwnerRef</c>,
 /// <c>SitesOwnerRef</c>): trimmed, ASCII lowercased, <c>[a-z0-9:_-]</c>, 1 to 64 characters. A client's owner is the
-/// settings prefix and the first 40 hex digits of the SHA-256 of the plugin-scoped <c>ClientRef</c> the host hands both
-/// the fulfilment hooks and the endpoints: credits and sites are client-level. The reference is hashed because it is
-/// mixed-case base64url, which the shared rule would lowercase into collisions, and so the host's value never leaves it.
+/// settings prefix and the first 40 hex digits of the SHA-256 of the plugin-scoped <c>ClientRef</c> the host hands the
+/// endpoints: sites and AI keys are client-level, and a client scopes its AI key to this reference, so the prefix must
+/// not change once keys were issued. The reference is hashed because it is mixed-case base64url, which the shared rule
+/// would lowercase into collisions, and so the host's value never leaves it.
 /// </summary>
 internal static class OwnerRef
 {

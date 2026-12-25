@@ -12,11 +12,11 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints.Localiza
 /// </summary>
 public sealed class LanguageTests
 {
-    /// <summary>A client world whose live service already has a ready site.</summary>
+    /// <summary>A client world with a connected AI account whose live service already has a ready site.</summary>
     /// <returns>The prepared world.</returns>
     private static Calls WithSite()
     {
-        var world = new Calls();
+        var world = new Calls().Connect();
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson());
         return world;
@@ -65,7 +65,7 @@ public sealed class LanguageTests
     public async Task The_chat_passes_the_callers_language_to_the_ai(string language)
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) =>
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) =>
         {
             var content = new StringContent("event: done\ndata: {}\n\n", Encoding.UTF8);
             content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
@@ -77,7 +77,7 @@ public sealed class LanguageTests
         {
         }
 
-        var sent = JsonDocument.Parse(world.Http.Requests.Single(r => r.Url.AbsolutePath == "/internal/sites/chat").Body).RootElement;
+        var sent = JsonDocument.Parse(world.Http.Requests.Single(r => r.Url.AbsolutePath == "/v1/key/sites/chat").Body).RootElement;
         sent.GetProperty("locale").GetString().Should().Be(language);
     }
 
@@ -100,7 +100,7 @@ public sealed class LanguageTests
         }
     }
 
-    /// <summary>The admin overview's status word, product purposes and start credits are in the caller's language, and in English for one the host does not speak.</summary>
+    /// <summary>The admin overview's status word is in the caller's language, and in English for one the host does not speak.</summary>
     /// <param name="language">The admin's language.</param>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Theory]
@@ -113,13 +113,10 @@ public sealed class LanguageTests
         var world = new Calls();
         world.Http
             .On(HttpMethod.Get, "/api/v1/access/whoami", HttpStatusCode.OK, "{}")
-            .On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, "{\"balance\":0,\"held\":0,\"available\":0,\"paused\":false}");
+            .On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.Unauthorized, "{\"type\":\"AI_KEY_MISSING\"}");
 
         var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null, language), CancellationToken.None));
 
         overview.GetProperty("status").GetString().Should().Be(Texts.Get(TextKeys.AdminStatusConnected, language));
-        var first = overview.GetProperty("products").EnumerateArray().First();
-        first.GetProperty("purpose").GetString().Should().Be(Texts.Get(TextKeys.AdminPurposeCredits, language));
-        first.GetProperty("startCredits").GetString().Should().Be(Texts.Get(TextKeys.AdminStartCreditsNone, language));
     }
 }

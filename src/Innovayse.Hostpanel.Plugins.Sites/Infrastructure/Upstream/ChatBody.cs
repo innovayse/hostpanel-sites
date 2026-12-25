@@ -1,6 +1,6 @@
 namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream;
 
-/// <summary>The body of <c>POST internal/sites/chat</c>.</summary>
+/// <summary>The body of <c>POST v1/key/sites/chat</c>.</summary>
 /// <param name="OwnerRef">The owner reference, already normalised.</param>
 /// <param name="SiteId">The site the turn works on.</param>
 /// <param name="ConversationId">The conversation to continue, or null for a new one.</param>

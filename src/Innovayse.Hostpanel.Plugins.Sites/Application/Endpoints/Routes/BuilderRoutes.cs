@@ -6,7 +6,6 @@ using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Extensions;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -34,14 +33,8 @@ internal sealed class BuilderRoutes
     /// <summary>The id of the preview block's live source in <c>views/builder.json</c>.</summary>
     private const string PreviewSourceLive = "live";
 
-    /// <summary>The settings.</summary>
-    private readonly PluginSettings _settings;
-
     /// <summary>The site service.</summary>
     private readonly ISitesApi _sites;
-
-    /// <summary>The AI service.</summary>
-    private readonly IAiSitesApi _ai;
 
     /// <summary>Reads the site behind the service.</summary>
     private readonly SiteRoutes _siteRoutes;
@@ -50,16 +43,12 @@ internal sealed class BuilderRoutes
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new instance of the <see cref="BuilderRoutes"/> class.</summary>
-    /// <param name="settings">The settings.</param>
     /// <param name="sites">The site service.</param>
-    /// <param name="ai">The AI service.</param>
     /// <param name="siteRoutes">Reads the site behind the service.</param>
     /// <param name="logger">Logger.</param>
-    public BuilderRoutes(PluginSettings settings, ISitesApi sites, IAiSitesApi ai, SiteRoutes siteRoutes, ILogger logger)
+    public BuilderRoutes(ISitesApi sites, SiteRoutes siteRoutes, ILogger logger)
     {
-        _settings = settings;
         _sites = sites;
-        _ai = ai;
         _siteRoutes = siteRoutes;
         _logger = logger;
     }
@@ -71,28 +60,24 @@ internal sealed class BuilderRoutes
     public async Task<PluginReply> StateAsync(RouteContext route, CancellationToken ct)
     {
         var path = string.Format(CultureInfo.InvariantCulture, BuilderPathFormat, route.ServiceId);
-        var order = _settings.OrderUrl?.ToString();
         var (site, problem) = await _siteRoutes.SiteAsync(route, ct);
         if (problem is not null)
         {
             return problem;
         }
 
-        var credits = await CreditsTextAsync(route, ct);
         if (site is null)
         {
-            var none = Join(Texts.Get(TextKeys.StateNone, route.Language), credits);
+            var none = Texts.Get(TextKeys.StateNone, route.Language);
             return RouteContext.Ok(new BuilderStateView(
                 none,
                 false,
                 false,
                 SiteStatuses.PublishNone,
                 path,
-                order,
                 null,
                 null,
-                Texts.Get(TextKeys.StateNone, route.Language),
-                credits,
+                none,
                 null,
                 new Dictionary<string, string>(StringComparer.Ordinal),
                 SiteStatuses.PublishNone,
@@ -110,19 +95,16 @@ internal sealed class BuilderRoutes
             site.DisplayName,
             site.Prod?.Domain,
             liveText,
-            canPublish ? Texts.Get(TextKeys.StateReady, route.Language, onPreview!.Number) : null,
-            credits);
+            canPublish ? Texts.Get(TextKeys.StateReady, route.Language, onPreview!.Number) : null);
         return RouteContext.Ok(new BuilderStateView(
             headline,
             canPublish,
             canPreview,
             PublishState(latest),
             path,
-            order,
             site.DisplayName,
             site.Prod?.Domain,
             liveText,
-            credits,
             canPublish ? Texts.Get(TextKeys.StatePublish, route.Language, onPreview!.Number) : null,
             LiveNotes(live, route.Language),
             PublishState(await _sites.LatestDeploymentAsync(site.Id, SiteEnvironment.Preview, ct)),
@@ -208,24 +190,6 @@ internal sealed class BuilderRoutes
     /// <returns>The version, or null.</returns>
     private async Task<VersionInfo?> VersionOfAsync(Guid siteId, string? releaseId, CancellationToken ct) =>
         releaseId is null ? null : await _sites.FindVersionByReleaseAsync(siteId, releaseId, ct);
-
-    /// <summary>The credits part of the top line; left out when the AI does not answer, so the rest of the line still shows.</summary>
-    /// <param name="route">The route context.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The sentence, or null.</returns>
-    private async Task<string?> CreditsTextAsync(RouteContext route, CancellationToken ct)
-    {
-        try
-        {
-            var credits = await _ai.GetCreditsAsync(route.Owner, ct);
-            return Texts.Get(TextKeys.StateCredits, route.Language, credits.WholeAvailable().ToString("0", CultureInfo.InvariantCulture));
-        }
-        catch (UpstreamException ex)
-        {
-            _logger.LogWarning("The credits of service {ServiceId} could not be read: {Code} {Status} from {Origin}", route.ServiceId, ex.Code, ex.Status, ex.Origin);
-            return null;
-        }
-    }
 
     /// <summary>Joins the parts of the top line that have a value.</summary>
     /// <param name="parts">The parts.</param>

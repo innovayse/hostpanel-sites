@@ -1,8 +1,8 @@
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.AiAccount;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Chat;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Hosting;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Selection;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Fulfilment;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.Sites.Application;
 
 /// <summary>
-/// What a configured plugin works with: the two upstream ports and every route and fulfilment object over them, built once
+/// What a configured plugin works with: the two upstream ports and every route object over them, built once
 /// per plugin instance by the entry point, which is the only type that names the adapters behind the ports. Every member
 /// holds only read-only references, so one runtime serves concurrent calls.
 /// </summary>
@@ -21,19 +21,21 @@ internal sealed class SitesRuntime
     /// <param name="settings">The checked settings.</param>
     /// <param name="sites">The site service.</param>
     /// <param name="ai">The AI service.</param>
+    /// <param name="protector">Encrypts the clients' AI keys.</param>
     /// <param name="logger">Logger; never handed a key or a private key.</param>
     /// <param name="time">The clock.</param>
-    public SitesRuntime(PluginSettings settings, ISitesApi sites, IAiSitesApi ai, ILogger logger, TimeProvider time)
+    public SitesRuntime(PluginSettings settings, ISitesApi sites, IAiSitesApi ai, IAiKeyProtector protector, ILogger logger, TimeProvider time)
     {
         Settings = settings;
         Sites = sites;
         Ai = ai;
-        Credits = new CreditFulfilment(settings, ai, logger);
-        SiteRoutes = new SiteRoutes(settings, sites, ai, logger);
-        AdminRoutes = new AdminRoutes(settings, sites, ai, SiteRoutes, logger);
-        BuilderRoutes = new BuilderRoutes(settings, sites, ai, SiteRoutes, logger);
+        var connections = new AiConnections(protector, time, logger);
+        SiteRoutes = new SiteRoutes(settings, sites, logger);
+        AdminRoutes = new AdminRoutes(settings, sites, connections, SiteRoutes, logger);
+        AiAccountRoutes = new AiAccountRoutes(settings, ai, connections, logger);
+        BuilderRoutes = new BuilderRoutes(sites, SiteRoutes, logger);
         var selection = new SelectionResolver(sites, logger);
-        ChatRoutes = new ChatRoutes(settings, ai, sites, SiteRoutes, selection, new TurnResults(sites, logger), logger);
+        ChatRoutes = new ChatRoutes(settings, ai, connections, sites, SiteRoutes, selection, new TurnResults(sites, logger), logger);
         SelectionRoutes = new SelectionRoutes(SiteRoutes, selection);
         PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, FrameOrigin.Of(settings.ClientPortalUrl), logger);
         SiteCreation = new SiteCreation(sites, SiteRoutes, logger, time);
@@ -48,14 +50,14 @@ internal sealed class SitesRuntime
     /// <summary>Gets the AI service.</summary>
     public IAiSitesApi Ai { get; }
 
-    /// <summary>Gets the AI credits side of the fulfilment hooks.</summary>
-    public CreditFulfilment Credits { get; }
-
     /// <summary>Gets the routes that read and publish a site.</summary>
     public SiteRoutes SiteRoutes { get; }
 
     /// <summary>Gets the dashboard card and the admin pages.</summary>
     public AdminRoutes AdminRoutes { get; }
+
+    /// <summary>Gets the routes of the client's AI account.</summary>
+    public AiAccountRoutes AiAccountRoutes { get; }
 
     /// <summary>Gets the builder state and undo routes.</summary>
     public BuilderRoutes BuilderRoutes { get; }

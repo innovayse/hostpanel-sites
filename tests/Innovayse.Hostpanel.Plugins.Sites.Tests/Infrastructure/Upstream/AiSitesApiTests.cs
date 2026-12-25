@@ -8,15 +8,24 @@ using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Upstream;
 
-/// <summary><see cref="AiSitesApi"/>: the AI service <c>/internal/sites</c> calls and the chat stream reader.</summary>
+/// <summary><see cref="AiSitesApi"/>: the AI service <c>/v1/key/sites</c> calls with a client's key, and the chat stream reader.</summary>
 public sealed class AiSitesApiTests
 {
-    /// <summary>The AI service service key the client sends.</summary>
-    private const string Key = "sk-AI-SECRET";
+    /// <summary>The header a client's key travels in.</summary>
+    private const string Header = "X-AI-Key";
 
-    /// <summary>A credit grant as the AI service answers it, JSON.</summary>
-    private const string GrantJson =
-        "{\"externalRef\":\"hp1-inv-7\",\"packageCode\":\"isites.credits\",\"granted\":100,\"spent\":30,\"unspent\":70,\"refunded\":0,\"isRefunded\":false,\"expired\":0}";
+    /// <summary>A conversation as the AI service answers it, JSON.</summary>
+    private const string ConversationJson = "{\"id\":\"11111111-1111-1111-1111-111111111111\",\"running\":false,\"turnStartedAt\":null,\"messages\":[]}";
+
+    /// <summary>The client's key, parsed.</summary>
+    private static AiApiKey Key
+    {
+        get
+        {
+            AiApiKey.TryParse(Calls.ClientKey, out var key).Should().BeTrue();
+            return key;
+        }
+    }
 
     /// <summary>The AI service client over a fake upstream.</summary>
     /// <param name="timeout">The upstream timeout, or null for the default.</param>
@@ -25,97 +34,96 @@ public sealed class AiSitesApiTests
     private static (AiSitesApi Api, FakeHttp Http) Create(TimeSpan? timeout = null, TimeProvider? time = null)
     {
         var http = new FakeHttp();
-        return (new AiSitesApi(http, new UpstreamEndpoint(new Uri("https://ai.example.test"), Key, timeout ?? TimeSpan.FromSeconds(20)), time ?? TimeProvider.System), http);
+        return (new AiSitesApi(http, new UpstreamEndpoint(new Uri("https://ai.example.test"), null, timeout ?? TimeSpan.FromSeconds(20)), time ?? TimeProvider.System), http);
     }
 
-    /// <summary>The key check looks up a purchase of a reserved owner, which answers 404, and reads no balance.</summary>
+    /// <summary>The reachability check sends no key and is satisfied by the 401 the key routes give to that.</summary>
     [Fact]
-    public async Task The_key_check_looks_up_a_purchase_of_a_reserved_owner_and_reads_no_balance()
+    public async Task The_reachability_check_sends_no_key_and_expects_to_be_refused()
     {
         var (api, http) = Create();
-        http.On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.NotFound, "{\"type\":\"GRANT_NOT_FOUND\"}");
+        http.On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.Unauthorized, "{\"type\":\"AI_KEY_MISSING\"}");
 
         await api.CheckAccessAsync(CancellationToken.None);
 
         var request = http.Requests.Should().ContainSingle().Which;
-        request.Method.Should().Be(HttpMethod.Get);
-        request.PathAndQuery.Should().Be("/internal/sites/credits/status-check:probe/grants/status-check");
-        request.Headers["X-Service-Key"].Should().Be(Key);
+        request.PathAndQuery.Should().Contain("ownerRef=status-check%3Aprobe");
+        request.Headers.Should().NotContainKey(Header).And.NotContainKey("X-Service-Key");
     }
 
-    /// <summary>The key check fails for a refused key and for a service that fails, so the status line reports it.</summary>
+    /// <summary>The reachability check fails for any answer but 401, so the status line reports it.</summary>
     /// <param name="status">The HTTP status the upstream answers with.</param>
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.OK)]
     [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound)]
     [InlineData(HttpStatusCode.InternalServerError)]
-    public async Task The_key_check_fails_for_a_refused_key_and_for_a_service_that_fails(HttpStatusCode status)
+    public async Task The_reachability_check_fails_for_any_other_answer(HttpStatusCode status)
     {
         var (api, http) = Create();
-        http.On(HttpMethod.Get, "/internal/sites/credits/", status, "{\"type\":\"UNAUTHORIZED\"}");
+        http.On(HttpMethod.Get, "/v1/key/sites/conversations/", status, "{}");
 
         var act = () => api.CheckAccessAsync(CancellationToken.None);
 
-        (await act.Should().ThrowAsync<UpstreamException>()).Which.Status.Should().Be((int)status);
+        await act.Should().ThrowAsync<UpstreamException>();
     }
 
-    /// <summary>Credit calls send the service key and normalised owners on the documented routes.</summary>
-    [Fact]
-    public async Task Credit_calls_send_the_service_key_and_normalised_owners_on_the_documented_routes()
+    /// <summary>A key is taken on 404, refused on 401 and 403, and unchecked on anything else.</summary>
+    /// <param name="status">The HTTP status the upstream answers with.</param>
+    /// <param name="accepted">Whether the key is accepted.</param>
+    /// <param name="refusedCode">The code of a refusal, or null when the answer refuses nothing.</param>
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, true, null)]
+    [InlineData(HttpStatusCode.Unauthorized, false, "AI_KEY_INVALID")]
+    [InlineData(HttpStatusCode.Forbidden, false, "AI_KEY_OWNER_FORBIDDEN")]
+    [InlineData(HttpStatusCode.OK, false, null)]
+    [InlineData(HttpStatusCode.TooManyRequests, false, null)]
+    [InlineData(HttpStatusCode.InternalServerError, false, null)]
+    public async Task The_key_check_tells_accepted_refused_and_unchecked_apart(HttpStatusCode status, bool accepted, string? refusedCode)
     {
         var (api, http) = Create();
-        http.On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, "{\"ownerRef\":\"hp1:abc\",\"balance\":70,\"held\":0,\"available\":70,\"paused\":true}");
-        http.On(HttpMethod.Get, "/internal/sites/credits/hp1:abc/grants/", HttpStatusCode.OK, GrantJson);
-        http.On(HttpMethod.Post, "/internal/sites/credits/grant", HttpStatusCode.OK, GrantJson);
-        http.On(HttpMethod.Post, "/internal/sites/credits/revoke", HttpStatusCode.OK, GrantJson);
-        http.On(HttpMethod.Post, "/internal/sites/owners/", HttpStatusCode.NoContent);
+        http.On(HttpMethod.Get, "/v1/key/sites/conversations/", status, refusedCode is null ? "{}" : $"{{\"type\":\"{refusedCode}\"}}");
 
-        var credits = await api.GetCreditsAsync("HP1:abc", CancellationToken.None);
-        await api.GrantAsync("HP1:abc", 100, "hp1-inv-7", "isites.credits", CancellationToken.None);
-        await api.RevokeAsync("hp1:abc", "hp1-inv-7", 40, CancellationToken.None);
-        var grant = await api.GetGrantAsync("hp1:abc", "hp1-inv-7", CancellationToken.None);
-        await api.PauseAsync("hp1:abc", "hp1-inv-8", CancellationToken.None);
-        await api.ResumeAsync("hp1:abc", "hp1-inv-9", CancellationToken.None);
+        var verdict = await api.CheckKeyAsync(Key, "HP1:abc", CancellationToken.None);
 
-        credits.Available.Should().Be(70);
-        credits.Paused.Should().BeTrue();
-        grant!.Unspent.Should().Be(70);
-        http.Requests.Select(r => $"{r.Method} {r.PathAndQuery}").Should().Equal(
-            "GET /internal/sites/credits/hp1:abc",
-            "POST /internal/sites/credits/grant",
-            "POST /internal/sites/credits/revoke",
-            "GET /internal/sites/credits/hp1:abc/grants/hp1-inv-7",
-            "POST /internal/sites/owners/pause",
-            "POST /internal/sites/owners/resume");
-        http.Requests.Should().OnlyContain(r => r.Headers["X-Service-Key"] == Key && !r.Headers.ContainsKey("X-Api-Key"));
-        var granted = JsonDocument.Parse(http.Requests[1].Body).RootElement;
-        granted.GetProperty("ownerRef").GetString().Should().Be("hp1:abc");
-        granted.GetProperty("credits").GetDecimal().Should().Be(100);
-        granted.GetProperty("externalRef").GetString().Should().Be("hp1-inv-7");
-        granted.GetProperty("packageCode").GetString().Should().Be("isites.credits");
-        JsonDocument.Parse(http.Requests[2].Body).RootElement.GetProperty("refundedCredits").GetDecimal().Should().Be(40);
+        verdict.Accepted.Should().Be(accepted);
+        verdict.RefusedCode.Should().Be(refusedCode);
+        var request = http.Requests.Should().ContainSingle().Which;
+        request.PathAndQuery.Should().Contain("ownerRef=hp1%3Aabc&siteId=");
+        request.Headers[Header].Should().Be(Calls.ClientKey);
     }
 
-    /// <summary>An unknown grant reads as null.</summary>
+    /// <summary>The chat and the conversation reads carry the client's key on the key routes, with the normalised owner.</summary>
     [Fact]
-    public async Task An_unknown_grant_reads_as_null()
+    public async Task The_chat_and_conversation_reads_carry_the_clients_key_on_the_key_routes()
     {
         var (api, http) = Create();
-        http.On(HttpMethod.Get, "/internal/sites/credits/hp1:abc/grants/", HttpStatusCode.NotFound, "{\"type\":\"CREDIT_GRANT_NOT_FOUND\"}");
+        var siteId = Guid.Parse("0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d");
+        var conversationId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) =>
+        {
+            var content = new StringContent("event: done\ndata: {}\n\n", Encoding.UTF8);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        });
+        http.On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.OK, ConversationJson);
 
-        (await api.GetGrantAsync("hp1:abc", "hp1-inv-1", CancellationToken.None)).Should().BeNull();
+        await api.StartChatAsync(Key, new ChatInstruction("hp1:abc", siteId, null, "Hi", "en"), CancellationToken.None);
+        await api.GetConversationAsync(Key, "HP1:abc", siteId, conversationId, CancellationToken.None);
+
+        http.Requests.Should().HaveCount(2).And.OnlyContain(request =>
+            request.Headers[Header] == Calls.ClientKey && !request.Headers.ContainsKey("X-Service-Key"));
+        http.Requests[1].PathAndQuery.Should().Be($"/v1/key/sites/conversations/{conversationId}?ownerRef=hp1%3Aabc&siteId={siteId}");
     }
 
-    /// <summary>A grant conflict is an UpstreamException with its code.</summary>
+    /// <summary>A conversation the service does not know reads as null.</summary>
     [Fact]
-    public async Task A_grant_conflict_is_an_UpstreamException_with_its_code()
+    public async Task An_unknown_conversation_reads_as_null()
     {
         var (api, http) = Create();
-        http.On(HttpMethod.Post, "/internal/sites/credits/grant", HttpStatusCode.Conflict, "{\"type\":\"CREDIT_GRANT_CONFLICT\",\"status\":409}");
+        http.On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.NotFound, "{\"type\":\"CONVERSATION_NOT_FOUND\"}");
 
-        var thrown = (await ((Func<Task>)(() => api.GrantAsync("hp1:abc", 1, "x", "p", CancellationToken.None))).Should().ThrowAsync<UpstreamException>()).Which;
-
-        thrown.Code.Should().Be("CREDIT_GRANT_CONFLICT");
+        (await api.GetConversationAsync(Key, "hp1:abc", Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None)).Should().BeNull();
     }
 
     /// <summary>
@@ -130,14 +138,14 @@ public sealed class AiSitesApiTests
         var time = new ManualTimeProvider();
         var (api, http) = Create(limit, time);
         var payload = ": keep-alive\n\nevent: conversation.started\ndata: {\"conversationId\":\"c-1\"}\n\nevent: message.delta\ndata: {\"text\":\"Hel\"}\n\nevent: message.delta\ndata: {\"text\":\"lo\"}\n\nevent: done\ndata: {}\n\n";
-        http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) =>
+        http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) =>
         {
             var content = new StreamContent(new TrickleStream(Encoding.UTF8.GetBytes(payload), 7, () => time.Advance(TimeSpan.FromMilliseconds(40))));
             content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
         });
 
-        var turn = await api.StartChatAsync(new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", "en"), CancellationToken.None);
+        var turn = await api.StartChatAsync(Key, new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", "en"), CancellationToken.None);
         var frames = new List<SseFrame>();
         await foreach (var frame in turn.Frames!)
         {
@@ -166,14 +174,14 @@ public sealed class AiSitesApiTests
     public async Task A_refusal_before_the_stream_is_a_typed_failure(HttpStatusCode status, string code)
     {
         var (api, http) = Create();
-        http.On(HttpMethod.Post, "/internal/sites/chat", status, $"{{\"type\":\"{code}\",\"detail\":\"{Key}\"}}");
+        http.On(HttpMethod.Post, "/v1/key/sites/chat", status, $"{{\"type\":\"{code}\",\"detail\":\"{Calls.ClientKey}\"}}");
 
-        var turn = await api.StartChatAsync(new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", null), CancellationToken.None);
+        var turn = await api.StartChatAsync(Key, new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", null), CancellationToken.None);
 
         turn.Frames.Should().BeNull();
         turn.Failure!.Code.Should().Be(code);
         turn.Failure.Status.Should().Be((int)status);
-        turn.Failure.Message.Should().NotContain(Key);
+        turn.Failure.Message.Should().NotContain(Calls.ClientKey);
     }
 
     /// <summary>Cancelling the caller cancels the upstream request.</summary>
@@ -182,7 +190,7 @@ public sealed class AiSitesApiTests
     {
         var (api, http) = Create();
         var seenCancel = new TaskCompletionSource();
-        http.On(HttpMethod.Post, "/internal/sites/chat", async (_, ct) =>
+        http.On(HttpMethod.Post, "/v1/key/sites/chat", async (_, ct) =>
         {
             ct.Register(() => seenCancel.TrySetResult());
             await Task.Delay(Timeout.Infinite, ct);
@@ -190,7 +198,7 @@ public sealed class AiSitesApiTests
         });
         using var caller = new CancellationTokenSource();
 
-        var start = api.StartChatAsync(new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", null), caller.Token);
+        var start = api.StartChatAsync(Key, new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", null), caller.Token);
         await caller.CancelAsync();
 
         await ((Func<Task>)(() => start)).Should().ThrowAsync<OperationCanceledException>();
@@ -202,13 +210,13 @@ public sealed class AiSitesApiTests
     public async Task A_chat_whose_headers_do_not_arrive_in_time_is_a_timeout()
     {
         var (api, http) = Create(TimeSpan.FromMilliseconds(100));
-        http.On(HttpMethod.Post, "/internal/sites/chat", async (_, ct) =>
+        http.On(HttpMethod.Post, "/v1/key/sites/chat", async (_, ct) =>
         {
             await Task.Delay(TimeSpan.FromSeconds(30), ct);
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
 
-        var start = () => api.StartChatAsync(new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", "hy"), CancellationToken.None);
+        var start = () => api.StartChatAsync(Key, new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", "hy"), CancellationToken.None);
 
         var thrown = (await start.Should().ThrowAsync<UpstreamException>()).Which;
         thrown.IsTimeout.Should().BeTrue();
@@ -220,9 +228,9 @@ public sealed class AiSitesApiTests
     public async Task A_refusal_message_names_the_service_and_the_code_only()
     {
         var (api, http) = Create();
-        http.On(HttpMethod.Post, "/internal/sites/chat", HttpStatusCode.PaymentRequired, "{\"type\":\"BUDGET_EXCEEDED\",\"detail\":\"secret text\"}");
+        http.On(HttpMethod.Post, "/v1/key/sites/chat", HttpStatusCode.PaymentRequired, "{\"type\":\"BUDGET_EXCEEDED\",\"detail\":\"secret text\"}");
 
-        var turn = await api.StartChatAsync(new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", "ru"), CancellationToken.None);
+        var turn = await api.StartChatAsync(Key, new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", "ru"), CancellationToken.None);
 
         turn.Failure!.Message.Should().Be("innovayse-ai refused the turn: BUDGET_EXCEEDED.");
         JsonDocument.Parse(http.Requests.Single().Body).RootElement.GetProperty("locale").GetString().Should().Be("ru");
