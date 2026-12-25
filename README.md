@@ -7,7 +7,7 @@ Repository: github.com/innovayse/hostpanel-sites. Published by Innovayse; see [L
 [Writing and publishing plugins](https://hostpanel.innovayse.com/docs/developers/write-a-plugin) |
 [Discord](https://discord.gg/KUdQxTkXHC)
 
-Licence: see [LICENSE](LICENSE). The plugin is free: it is listed on the plugin marketplace as a Free plugin under the official publisher, with no licence key. Generating and editing sites uses the Innovayse AI service, which is billed separately by its own plan.
+Licence: see [LICENSE](LICENSE). The plugin is free: it is listed on the plugin marketplace as a Free plugin under the official publisher, with no licence key. Generating and editing sites uses the Sonik AI service, which is billed separately by its own plan.
 
 A free, signed hostpanel plugin (`innovayse-sites`, manifest v2, type `App`) that runs the AI site builder inside a
 hostpanel client panel: one site per live hosting service, a streamed chat with the AI, a private preview and a Publish
@@ -103,7 +103,7 @@ plugin-scoped reference to the client.
 
 ## Brand assets
 
-The plugin icon (`package/icon.svg`), the cover and the screenshots use the Innovayse AI mark from the Innovayse brand set, copied unchanged, in the brand colours. The cover and screenshot sources are in `design/` and the images in `package/screenshots/` are rendered from them at 1600 by 1000.
+The plugin icon (`package/icon.svg`), the cover and the screenshots use the Sonik mark, the one the Sonik website uses. The drawing is unchanged; the icon sets it on a white rounded tile so it reads on light and dark pages. The cover and screenshot sources are in `design/` and the images in `package/screenshots/` are rendered from them at 1600 by 1000.
 
 ## Settings (admin → Apps & Integrations → Sonik Builder)
 
@@ -215,7 +215,7 @@ instead of shipping unsigned.
 
 **Marketplace.** After the GitHub release the `publish` job uploads the signed zip, downloaded from that release, to the plugin marketplace
 (`POST /v1/plugins/innovayse-sites/versions`). The plugin is published as **Free** under the official publisher and listed publicly. Pricing is a marketplace setting
-and the workflow cannot change it. The plugin costs nothing; the Innovayse AI service it talks to is paid separately. Required configuration, by name only:
+and the workflow cannot change it. The plugin costs nothing; the Sonik AI service it talks to is paid separately. Required configuration, by name only:
 
 | Name | Kind | Where | Meaning |
 |---|---|---|---|
