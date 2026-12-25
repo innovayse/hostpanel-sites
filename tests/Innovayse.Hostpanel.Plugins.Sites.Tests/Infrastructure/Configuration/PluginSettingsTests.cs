@@ -45,7 +45,7 @@ public sealed class PluginSettingsTests
         settings.AiApi.Key.Should().BeNull();
         settings.SitesApi.Timeout.Should().Be(TimeSpan.FromSeconds(15));
         settings.OwnerPrefix.Should().Be("hp1");
-        settings.AiAccountUrl!.Url.Should().Be(AiAccountUrl);
+        settings.AiAccountUrl.Url.Should().Be(AiAccountUrl);
         settings.Nameservers.Should().Equal("ns1.example.test", "ns2.example.test");
     }
 
@@ -69,7 +69,7 @@ public sealed class PluginSettingsTests
         var values = Valid();
         values["integration:innovayse-sites:aiAccountUrl"] = $"  {AiAccountUrl}/  ";
 
-        PluginSettingsReader.Read(Config(values)).Settings!.AiAccountUrl!.Url.Should().Be(AiAccountUrl);
+        PluginSettingsReader.Read(Config(values)).Settings!.AiAccountUrl.Url.Should().Be(AiAccountUrl);
     }
 
     /// <summary>
@@ -90,16 +90,60 @@ public sealed class PluginSettingsTests
     public void Optional_settings_have_their_defaults()
     {
         var values = Valid();
-        foreach (var field in new[] { "aiAccountUrl", "nameservers", "upstreamTimeoutSeconds" })
+        foreach (var field in new[] { "nameservers", "upstreamTimeoutSeconds" })
         {
             values.Remove($"integration:innovayse-sites:{field}");
         }
 
         var settings = PluginSettingsReader.Read(Config(values)).Settings!;
 
-        settings.AiAccountUrl.Should().BeNull();
         settings.Nameservers.Should().BeEmpty();
         settings.SitesApi.Timeout.Should().Be(TimeSpan.FromSeconds(20));
+    }
+
+    /// <summary>A service address, the owner prefix or the AI account address that is not set takes its default.</summary>
+    /// <param name="field">The setting's field name.</param>
+    /// <param name="value">A blank value, or null for unset.</param>
+    /// <param name="expected">The default the setting takes.</param>
+    [Theory]
+    [InlineData("sitesApiBaseUrl", null, PluginSettings.DefaultSitesApiBaseUrl)]
+    [InlineData("sitesApiBaseUrl", "  ", PluginSettings.DefaultSitesApiBaseUrl)]
+    [InlineData("aiApiBaseUrl", null, PluginSettings.DefaultAiApiBaseUrl)]
+    [InlineData("aiApiBaseUrl", "", PluginSettings.DefaultAiApiBaseUrl)]
+    [InlineData("ownerPrefix", null, PluginSettings.DefaultOwnerPrefix)]
+    [InlineData("ownerPrefix", " ", PluginSettings.DefaultOwnerPrefix)]
+    [InlineData("aiAccountUrl", null, PluginSettings.DefaultAiAccountUrl)]
+    [InlineData("aiAccountUrl", "", PluginSettings.DefaultAiAccountUrl)]
+    public void A_missing_or_blank_value_takes_its_default(string field, string? value, string expected)
+    {
+        var values = Valid();
+        values[$"integration:innovayse-sites:{field}"] = value;
+
+        var settings = PluginSettingsReader.Read(Config(values)).Settings!;
+
+        var actual = field switch
+        {
+            "sitesApiBaseUrl" => settings.SitesApi.BaseUrl.ToString().TrimEnd('/'),
+            "aiApiBaseUrl" => settings.AiApi.BaseUrl.ToString().TrimEnd('/'),
+            "ownerPrefix" => settings.OwnerPrefix,
+            _ => settings.AiAccountUrl.Url,
+        };
+        actual.Should().Be(expected);
+    }
+
+    /// <summary>A value stored by an earlier version, or set in the host's configuration, wins over the default.</summary>
+    [Fact]
+    public void A_stored_value_wins_over_the_default()
+    {
+        var values = Valid();
+        values["integration:innovayse-sites:ownerPrefix"] = "panel7";
+
+        var settings = PluginSettingsReader.Read(Config(values)).Settings!;
+
+        settings.SitesApi.BaseUrl.Should().Be(new Uri("https://sites.example.test"));
+        settings.AiApi.BaseUrl.Should().Be(new Uri("https://ai.example.test/"));
+        settings.OwnerPrefix.Should().Be("panel7");
+        settings.AiAccountUrl.Url.Should().Be(AiAccountUrl);
     }
 
     /// <summary>A bad value is invalid by field name never by value.</summary>
@@ -109,7 +153,8 @@ public sealed class PluginSettingsTests
     [InlineData("sitesApiBaseUrl", "not a url")]
     [InlineData("sitesApiBaseUrl", "ftp://sites.example.test")]
     [InlineData("sitesApiBaseUrl", "http://sites.example.com")]
-    [InlineData("aiApiBaseUrl", "")]
+    [InlineData("aiApiBaseUrl", "not a url")]
+    [InlineData("aiApiBaseUrl", "http://ai.example.com")]
     [InlineData("sitesApiKey", " ")]
     [InlineData("ownerPrefix", "HP-1")]
     [InlineData("ownerPrefix", "abcdefghijklmnopq")]

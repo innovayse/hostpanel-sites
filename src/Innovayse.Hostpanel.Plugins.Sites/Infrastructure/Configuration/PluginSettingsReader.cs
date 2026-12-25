@@ -7,8 +7,9 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Configuration;
 
 /// <summary>
 /// Reads the plugin's settings from the configuration the host builds for it (keys
-/// <c>integration:innovayse-sites:{field}</c>). A value is checked here, once, and a bad one is reported by its field
-/// name only, so no key ever reaches a status line, a reply or a log.
+/// <c>integration:innovayse-sites:{field}</c>). A missing or blank service address, owner prefix or AI account address
+/// takes its built-in default. A value is checked here, once, and a bad one is reported by its field name only, so no
+/// key ever reaches a status line, a reply or a log.
 /// </summary>
 internal static class PluginSettingsReader
 {
@@ -18,9 +19,10 @@ internal static class PluginSettingsReader
     public static SettingsRead Read(IConfiguration configuration)
     {
         string? Value(string field) => configuration[$"integration:{PluginSettings.PluginId}:{field}"]?.Trim();
+        string ValueOr(string field, string fallback) => Value(field) is { Length: > 0 } value ? value : fallback;
         SettingsRead Invalid(string field) => new(null, field);
 
-        if (ServiceUrl(Value("sitesApiBaseUrl")) is not { } sitesUrl)
+        if (ServiceUrl(ValueOr("sitesApiBaseUrl", PluginSettings.DefaultSitesApiBaseUrl)) is not { } sitesUrl)
         {
             return Invalid("sitesApiBaseUrl");
         }
@@ -30,19 +32,18 @@ internal static class PluginSettingsReader
             return Invalid("sitesApiKey");
         }
 
-        if (ServiceUrl(Value("aiApiBaseUrl")) is not { } aiUrl)
+        if (ServiceUrl(ValueOr("aiApiBaseUrl", PluginSettings.DefaultAiApiBaseUrl)) is not { } aiUrl)
         {
             return Invalid("aiApiBaseUrl");
         }
 
-        var prefix = Value("ownerPrefix");
+        var prefix = ValueOr("ownerPrefix", PluginSettings.DefaultOwnerPrefix);
         if (!OwnerRef.IsValidPrefix(prefix))
         {
             return Invalid("ownerPrefix");
         }
 
-        AiAccountAddress? accountUrl = null;
-        if (Value("aiAccountUrl") is { Length: > 0 } account && !AiAccountAddress.TryParse(account, out accountUrl))
+        if (!AiAccountAddress.TryParse(ValueOr("aiAccountUrl", PluginSettings.DefaultAiAccountUrl), out var accountUrl))
         {
             return Invalid("aiAccountUrl");
         }
@@ -81,7 +82,7 @@ internal static class PluginSettingsReader
             new PluginSettings(
                 new UpstreamEndpoint(sitesUrl, sitesKey, limit),
                 new UpstreamEndpoint(aiUrl, null, limit),
-                prefix!,
+                prefix,
                 accountUrl,
                 nameservers,
                 previewPort,

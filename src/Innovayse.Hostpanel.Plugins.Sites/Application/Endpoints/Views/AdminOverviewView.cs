@@ -5,10 +5,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="Connected">Whether both services answer; keys are part of the status and never shown.</param>
 /// <param name="Problem">What to fix when not connected, in the admin's language; empty when connected.</param>
 /// <param name="Version">The plugin's semantic version, without build metadata.</param>
-/// <param name="AiAccountUrlMissing">Whether no AI account address is set, so clients get no link to create a key or buy credits.</param>
 internal sealed record AdminOverviewView(
     string Status,
     bool Connected,
     string Problem,
-    string Version,
-    bool AiAccountUrlMissing);
+    string Version);

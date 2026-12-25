@@ -39,6 +39,7 @@ public sealed class AiAccountRoutesTests
 
         var account = await AccountAsync(world);
 
+        account.GetProperty("hasKey").GetBoolean().Should().BeFalse();
         account.GetProperty("connected").GetBoolean().Should().BeFalse();
         account.GetProperty("code").GetString().Should().Be(world.Owner);
         account.GetProperty("apiKeysUrl").GetString().Should().Be($"{PluginSettingsTests.AiAccountUrl}/api-keys?scope={Uri.EscapeDataString(world.Owner)}");
@@ -56,14 +57,16 @@ public sealed class AiAccountRoutesTests
         Calls.Json(await ConnectAsync(world, new { key = Calls.ClientKey }));
         var account = await AccountAsync(world);
 
+        account.GetProperty("hasKey").GetBoolean().Should().BeTrue();
         account.GetProperty("connected").GetBoolean().Should().BeTrue();
         account.GetProperty("keyPrefix").GetString().Should().Be(Calls.ClientKey[..12]);
         account.GetProperty("connectedAt").GetDateTimeOffset().Should().BeAfter(DateTimeOffset.UnixEpoch);
         account.GetRawText().Should().NotContain(Calls.ClientKey);
         world.Store.Dump().Should().NotContain(Calls.ClientKey);
-        var check = world.Http.Requests.Should().ContainSingle().Which;
-        check.Headers["X-AI-Key"].Should().Be(Calls.ClientKey);
-        check.PathAndQuery.Should().Contain($"ownerRef={Uri.EscapeDataString(world.Owner)}");
+        world.Http.Requests.Should().HaveCount(2, "the key is checked when it is connected and when the account is read");
+        world.Http.Requests.Should().OnlyContain(check =>
+            check.Headers["X-AI-Key"] == Calls.ClientKey
+            && check.PathAndQuery.Contains($"ownerRef={Uri.EscapeDataString(world.Owner)}", StringComparison.Ordinal));
     }
 
     /// <summary>A refused key is not stored, and the earlier one stays.</summary>
@@ -162,17 +165,63 @@ public sealed class AiAccountRoutesTests
         (await AccountAsync(world)).GetProperty("connected").GetBoolean().Should().BeFalse();
     }
 
-    /// <summary>Without an AI account address there are no links, and the card says why.</summary>
+    /// <summary>
+    /// A stored key the AI service refuses, revoked for example, is not shown as connected and says a new one is needed;
+    /// it stays stored until the client replaces it.
+    /// </summary>
+    /// <param name="status">What the AI service answers the check.</param>
+    /// <param name="code">Its error code.</param>
     /// <returns>A task that completes when the assertions have run.</returns>
-    [Fact]
-    public async Task Without_an_account_address_there_are_no_links()
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "AI_KEY_REVOKED")]
+    [InlineData(HttpStatusCode.Unauthorized, "AI_KEY_EXPIRED")]
+    [InlineData(HttpStatusCode.Forbidden, "AI_KEY_OWNER_FORBIDDEN")]
+    public async Task A_stored_key_the_service_refuses_needs_a_new_key(HttpStatusCode status, string code)
     {
-        var world = new Calls();
-        world.Settings["integration:innovayse-sites:aiAccountUrl"] = null;
+        var world = new Calls().Connect();
+        world.Http.On(HttpMethod.Get, CheckPath, status, $"{{\"type\":\"{code}\"}}");
 
         var account = await AccountAsync(world);
 
-        account.GetProperty("apiKeysUrl").ValueKind.Should().Be(JsonValueKind.Null);
-        account.GetProperty("accountAddress").GetString().Should().Be(Texts.Get(TextKeys.AiAccountNoAddress, "en"));
+        account.GetProperty("connected").GetBoolean().Should().BeFalse();
+        account.GetProperty("hasKey").GetBoolean().Should().BeTrue();
+        account.GetProperty("keyRefused").GetBoolean().Should().BeTrue();
+        account.GetProperty("statusText").GetString().Should().Be(Texts.Get(TextKeys.AiAccountKeyRefused, "en"));
+        account.GetProperty("apiKeysUrl").GetString().Should().NotBeNullOrEmpty();
+        world.Store.Values.Should().ContainKey(AiConnections.StoreKey);
+    }
+
+    /// <summary>An AI service that fails or limits the call does not make a stored key read as refused.</summary>
+    /// <param name="status">What the AI service answers the check.</param>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task A_stored_key_that_cannot_be_checked_stays_connected(HttpStatusCode status)
+    {
+        var world = new Calls().Connect();
+        world.Http.On(HttpMethod.Get, CheckPath, status, "{}");
+
+        var account = await AccountAsync(world);
+
+        account.GetProperty("connected").GetBoolean().Should().BeTrue();
+        account.GetProperty("keyRefused").GetBoolean().Should().BeFalse();
+    }
+
+    /// <summary>An AI service that does not answer holds the page for a few seconds at most, and the key stays connected.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task A_silent_service_does_not_hold_the_page()
+    {
+        var world = new Calls().Connect();
+        world.Http.On(HttpMethod.Get, CheckPath, async (_, ct) =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return FakeHttp.Json(HttpStatusCode.OK, null);
+        });
+
+        var account = await AccountAsync(world).WaitAsync(TimeSpan.FromSeconds(10));
+
+        account.GetProperty("connected").GetBoolean().Should().BeTrue();
     }
 }

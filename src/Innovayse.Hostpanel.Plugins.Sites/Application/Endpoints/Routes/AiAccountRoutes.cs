@@ -8,6 +8,7 @@ using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
+using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
@@ -30,6 +31,9 @@ internal sealed class AiAccountRoutes
     /// <summary>The connected accounts.</summary>
     private readonly AiConnections _connections;
 
+    /// <summary>Reads an account with what the AI service says about its key.</summary>
+    private readonly AiAccountReader _accounts;
+
     /// <summary>Logger; never handed a key.</summary>
     private readonly ILogger _logger;
 
@@ -37,34 +41,52 @@ internal sealed class AiAccountRoutes
     /// <param name="settings">The settings.</param>
     /// <param name="ai">The AI service.</param>
     /// <param name="connections">The connected accounts.</param>
+    /// <param name="accounts">Reads an account with what the AI service says about its key.</param>
     /// <param name="logger">Logger; never handed a key.</param>
-    public AiAccountRoutes(PluginSettings settings, IAiSitesApi ai, AiConnections connections, ILogger logger)
+    public AiAccountRoutes(
+        PluginSettings settings, IAiSitesApi ai, AiConnections connections, AiAccountReader accounts, ILogger logger)
     {
         _settings = settings;
         _ai = ai;
         _connections = connections;
+        _accounts = accounts;
         _logger = logger;
     }
 
-    /// <summary>The state of the caller's AI account.</summary>
+    /// <summary>
+    /// The state of the caller's AI account. A key the AI service refuses reads as not connected, so the builder offers to
+    /// connect a new one.
+    /// </summary>
     /// <param name="call">The call.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The account.</returns>
     public async Task<PluginReply> ReadAsync(PluginCall call, CancellationToken ct)
     {
         var owner = OwnerOf(call);
-        var connection = await _connections.FindAsync(call.Store, owner, ct);
+        var (state, connection) = await _accounts.ReadAsync(call.Store, owner, ct);
         var account = _settings.AiAccountUrl;
         return RouteContext.Ok(new AiAccountView(
-            connection is not null,
-            Texts.Get(connection is null ? TextKeys.AiAccountNotConnected : TextKeys.AiAccountConnected, call.Language),
-            owner,
-            connection?.Key.DisplayPrefix,
-            connection?.ConnectedAt,
-            account?.ApiKeysUrl(owner),
-            account?.Url,
-            account?.Url ?? Texts.Get(TextKeys.AiAccountNoAddress, call.Language)));
+            HasKey: connection is not null,
+            Connected: state == AiAccountState.Connected,
+            KeyRefused: state == AiAccountState.Refused,
+            StatusText: Texts.Get(StateKey(state), call.Language),
+            Code: owner,
+            KeyPrefix: connection?.Key.DisplayPrefix,
+            ConnectedAt: connection?.ConnectedAt,
+            ApiKeysUrl: account.ApiKeysUrl(owner),
+            AccountUrl: account.Url,
+            AccountAddress: account.Url));
     }
+
+    /// <summary>The words of an account's state.</summary>
+    /// <param name="state">The state.</param>
+    /// <returns>The sentence key.</returns>
+    internal static string StateKey(AiAccountState state) => state switch
+    {
+        AiAccountState.Connected => TextKeys.AiAccountConnected,
+        AiAccountState.Refused => TextKeys.AiAccountKeyRefused,
+        _ => TextKeys.AiAccountNotConnected,
+    };
 
     /// <summary>
     /// Connects the caller's key, replacing an earlier one only once the AI service accepted the new one for this caller.

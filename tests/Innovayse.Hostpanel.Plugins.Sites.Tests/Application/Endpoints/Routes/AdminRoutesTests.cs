@@ -42,13 +42,27 @@ public sealed class AdminRoutesTests
         world.Host.With(20, 7);
         if (connected)
         {
-            world.Connect();
+            // 404 is how the AI service answers a key it takes, asked for a conversation that does not exist.
+            world.Connect().Http.On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.NotFound, "{}");
         }
 
         var card = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.Dashboard, null, null), CancellationToken.None));
 
         card.GetProperty("aiAccount").GetString().Should().Be(expected);
         card.GetProperty("sites").GetInt32().Should().Be(1);
+    }
+
+    /// <summary>The dashboard card asks for a new key when the AI service refuses the stored one.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task The_dashboard_card_asks_for_a_new_key_when_the_stored_one_is_refused()
+    {
+        var world = World().Connect();
+        world.Http.On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.Unauthorized, "{\"type\":\"AI_KEY_REVOKED\"}");
+
+        var card = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.Dashboard, null, null), CancellationToken.None));
+
+        card.GetProperty("aiAccount").GetString().Should().Be("Needs a new key");
     }
 
     /// <summary>The admin overview shows short tile values, and never an address, a commit or a key.</summary>
@@ -65,23 +79,6 @@ public sealed class AdminRoutesTests
         overview.GetProperty("problem").GetString().Should().BeEmpty();
         overview.GetProperty("version").GetString().Should().NotBeNullOrEmpty().And.NotContain("+");
         overview.GetRawText().Should().NotContain("example.test").And.NotContain(PluginSettingsTests.SitesKey);
-    }
-
-    /// <summary>The overview warns when no AI account address is set, and only then.</summary>
-    /// <param name="address">The AI account address setting.</param>
-    /// <param name="missing">Whether the warning is expected.</param>
-    /// <returns>A task that completes when the assertions have run.</returns>
-    [Theory]
-    [InlineData(null, true)]
-    [InlineData(PluginSettingsTests.AiAccountUrl, false)]
-    public async Task The_overview_warns_when_the_ai_account_address_is_missing(string? address, bool missing)
-    {
-        var world = World();
-        world.Settings["integration:innovayse-sites:aiAccountUrl"] = address;
-
-        var overview = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminOverview, null, null), CancellationToken.None));
-
-        overview.GetProperty("aiAccountUrlMissing").GetBoolean().Should().Be(missing);
     }
 
     /// <summary>A refused key shows "Not connected" and the sentence saying what to fix, not a connected status.</summary>

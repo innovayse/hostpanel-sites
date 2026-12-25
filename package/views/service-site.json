@@ -30,20 +30,20 @@
       "id": "accountKey",
       "label": "aiAccount.keyPrefix",
       "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "keyPrefix" },
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true }
     },
     {
       "kind": "link",
       "id": "accountCredits",
       "label": "site.addCredits",
       "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "accountUrl" },
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true }
     },
     {
       "kind": "form",
       "id": "accountReplace",
       "title": "aiAccount.replaceTitle",
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true },
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true },
       "fields": [
         { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true }
       ],
@@ -61,7 +61,7 @@
       "route": { "method": "post", "path": "/ai-account/disconnect" },
       "confirm": "aiAccount.disconnectConfirm",
       "style": "danger",
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true },
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true },
       "refresh": ["accountStatus", "accountKey", "accountCredits", "accountReplace", "accountDisconnect"]
     },
     {

@@ -27,7 +27,8 @@ The builder of a client who has not connected one shows a "Connect your AI accou
 
 The key is stored per client in the plugin store, encrypted with the host's ASP.NET data protection for that client's
 owner reference alone. It is never sent back to a browser and never logged; the client sees its first 12 characters and
-the date it was connected, and can replace it, disconnect it, or follow "Add credits" to `aiAccountUrl`. A chat always
+the date it was connected, and can replace it, disconnect it, or follow "Add credits" to the AI account address
+(`aiAccountUrl`, see "Service addresses"). A chat always
 uses the key of the client the host names for the call. Because the key is encrypted with the host's data protection
 keys, keep those keys across restarts and moves (as the host requires for its own secrets); a key that no longer
 decrypts counts as not connected and the client pastes a new one.
@@ -49,7 +50,7 @@ decrypts counts as not connected and the client pastes a new one.
 | `POST /services/{serviceId}/site/publish` | Publishes the version live on the preview to the live site (client button only; `strict` rate limit, `PlaceNewOrders`; the builder sends the `expectedVersion` it showed, from `publishVersion`). |
 | `POST /services/{serviceId}/site/redeploy` | Deploys the version that is live again (same release, fresh deploy job), so platform deploy-layer changes reach the live site (client button "Redeploy live" with confirmation; `strict` rate limit, `PlaceNewOrders`; the builder sends the `expectedVersion` it showed, from `redeployVersion`, and anything but the live version is refused). |
 | `POST` / `GET /services/{serviceId}/site/chat`, `GET …/site/chat/status`, `POST …/site/chat/reset` | Streams an AI turn (a message of at most 8000 characters; `heavy` rate limit) into the host's chat block, with the client's own key, which then reads the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; after a turn whose stream was cut off (a reload), the history and the status read the conversation from the AI service, show that it still runs and keep its answer once it has ended; starts a new conversation. |
-| `GET /dashboard`; admin `GET /overview`, `GET /services/{serviceId}`, `POST /services/{serviceId}/rollback`; client `POST /services/{serviceId}/site/versions/restore` | Dashboard card (AI account state, sites), admin overview (status and version, and a warning while `aiAccountUrl` is empty; the status and its fix-it sentence are the status check in the admin's language, keys are never shown), admin service panel of the service's client with a rollback of the live site; restore puts any earlier version on the preview. |
+| `GET /dashboard`; admin `GET /overview`, `GET /services/{serviceId}`, `POST /services/{serviceId}/rollback`; client `POST /services/{serviceId}/site/versions/restore` | Dashboard card (AI account state, sites), admin overview (status and version; the status and its fix-it sentence are the status check in the admin's language, keys are never shown), admin service panel of the service's client with a rollback of the live site; restore puts any earlier version on the preview. |
 | Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. It asks the site service whether it takes the plugin's key, and the AI service's key routes for the refusal they give a call without a key; it reads no client's data, and its sentences name the "site service" and the "AI service", never the services behind them. |
 
 The client area also gets a full-width builder page, `/services/{serviceId}/builder` (`ui.client.pages`, layout `workspace`, permission `ViewProductsServices`), drawn from `package/views/builder.json`: a header with the state badges, Preview (opens the private preview in a new tab) and Publish, then a split of the chat, versions and domain tabs beside a frame of the live site.
@@ -110,15 +111,30 @@ The plugin icon (`package/icon.svg`), the cover and the screenshots use the Soni
 
 | Key | Type | Meaning |
 |---|---|---|
-| `sitesApiBaseUrl` | url, required | The site service API (https, or http to a container name or a `.local`/`.test` host). |
 | `sitesApiKey` | secret, required | A site service Owner key with `sites:publish`. |
-| `aiApiBaseUrl` | url, required | The AI service API. The plugin holds no key of its own for it: every call carries the key of the client it serves in `X-AI-Key` (`POST /v1/key/sites/chat`, `GET /v1/key/sites/conversations/{id}`). |
-| `aiAccountUrl` | url | The https address where clients manage their AI account: the builder links to `{aiAccountUrl}/api-keys?scope=...` to create a key and to `{aiAccountUrl}` to add credits. Empty by default; while it is, clients get no link and the admin overview warns. For the links to open, the address's origin must be in the package's `externalOrigins` (`PREVIEW_ORIGINS`, see "Build, test, sign and package"). |
-| `ownerPrefix` | text, required | 1-16 lowercase letters or digits, e.g. `hp1`; never change it once clients issued keys or have sites. |
 | `nameservers` | textarea | One per line, shown on the Domain tab. |
 | `previewPort` | number | Optional, 1-65535: the port the live site's address carries. Only for a hosting stand-in that serves the sites on a non-default port; a stand-in that is not one of the customer's hosting services needs its origin in the package's `PREVIEW_ORIGINS` with the same port (`https://*.sites.example.com:8443`). The private preview's own link comes from the site service with its port. Leave empty when sites answer on 443. |
 | `clientPortalUrl` | url | Optional. The host's client portal address (its `ClientBaseUrl`). Its https origin (`https://host[:port]`, lowercase, path dropped) is the only one the site service lets frame the private preview: before the builder frames the preview, the plugin sends it with `PUT /api/v1/sites/{id}/preview-frame-origin` when the site does not carry it yet. An http address, or none, sends nothing, and the preview is not framed. |
 | `upstreamTimeoutSeconds` | number | 1-120, default 20. Bounds every call to the site service and the AI service, the start of a chat turn, and each silence inside a chat stream (a stream quiet for longer is ended). The AI service sends a keepalive every 15 s (its `ChatOptions.KeepAliveSeconds` default), so keep this above that interval. |
+
+### Service addresses
+
+These four keys are not on the settings page. Each has a built-in default, used while no value is set.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `sitesApiBaseUrl` | `http://sites-api:8080` | The site service API (https, or http to a container name or a `.local`/`.test` host). |
+| `aiApiBaseUrl` | `http://ai-api:5101` | The AI service API, under the same rule. The plugin holds no key of its own for it: every call carries the key of the client it serves in `X-AI-Key` (`POST /v1/key/sites/chat`, `GET /v1/key/sites/conversations/{id}`). |
+| `ownerPrefix` | `hp1` | 1-16 lowercase letters or digits. **Never change it once clients have sites or keys.** |
+| `aiAccountUrl` | `https://sonik.innovayse.com` | The https address where clients manage their AI account: the builder links to `{aiAccountUrl}/api-keys?scope=...` to create a key and to `{aiAccountUrl}` to add credits. For the links to open, the address's origin must be in the package's `externalOrigins` (`PREVIEW_ORIGINS`, see "Build, test, sign and package"). |
+
+To override one, set it in the host's configuration, section `integration:innovayse-sites`; as an environment variable of
+the host, for example `integration__innovayse-sites__sitesApiBaseUrl=https://sites.example.com`. A value that is set but
+not valid is refused by its key name.
+
+**After an upgrade from a version before 3.0.1** the values once saved on the settings page are still stored, and the host
+lets a stored value win over its configuration. To change one there, delete its row from the host's `Settings` table (key
+`integration:innovayse-sites:<setting>`), set the new value in the configuration and restart the host.
 
 **Product binding is the host's, not a plugin setting.** On hostpanel's Plugins page the operator binds the plugin's slot
 widgets (the client service tab `site` and the admin service panel `site`) to the hosting product(s) a site is built on,
@@ -262,7 +278,8 @@ and the AI service are separate services; the plugin reaches them only over HTTP
 ## Troubleshooting
 
 - **Routes answer 404 / status "Setting … is missing or invalid":** a required setting is empty or invalid; the host does
-  not activate the plugin until every required setting is set.
+  not activate the plugin until every required setting is set. The named key may be one of the "Service addresses": it is
+  not on the settings page, so correct it as described there.
 - **"Your hosting cannot take the AI site":** the host offers no hosting access, or the account lacks SSH, websites or
   databases (hostpanel admin → Servers; the product is not bound to the plugin; the service is not active). **"Your hosting
   offers no PHP 8.3 or newer":** the server's PHP versions; the plugin uses the highest offered.
@@ -271,8 +288,8 @@ and the AI service are separate services; the plugin reaches them only over HTTP
   the check; nothing was stored.
 - **Chat asks to connect the AI account although the client did:** the stored key no longer decrypts (the host's data
   protection keys changed); the client pastes a key again.
-- **No "Create a key" or "Add credits" link:** set `aiAccountUrl`, and build the package with that origin in
-  `PREVIEW_ORIGINS`.
+- **No "Create a key" or "Add credits" link:** build the package with the origin of the AI account address
+  (`aiAccountUrl`, see "Service addresses") in `PREVIEW_ORIGINS`.
 - **Chat says the AI "has reached its usage limit" or "is temporarily unavailable":** the model vendor throttled or
   failed and the tier had no other route to fall back to. Give the tier the sites product is bound to a secondary route
   (in the AI service's admin, under Tiers; Position 1, ideally on another vendor). The AI service then logs
