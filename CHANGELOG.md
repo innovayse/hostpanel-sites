@@ -17,6 +17,7 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Added
 
+- **Site admin**: a button beside Preview signs the owner in to the admin of their live site, where they edit its texts, images and lists, without a password. New route `POST /services/{serviceId}/site/admin-link`. A site last published before December 2026 has no such admin: publish it again first.
 - The setting `aiAccountUrl` (https only, empty by default): where clients create keys and add credits. The admin overview warns while it is empty.
 
 ### Removed

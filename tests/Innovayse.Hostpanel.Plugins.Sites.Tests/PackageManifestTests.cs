@@ -454,6 +454,8 @@ public sealed partial class PackageManifestTests
         routes[HostRoutes.SitePublish].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.SitePreviewLink].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.SitePreviewLink].Permission.Should().Be("ViewProductsServices");
+        routes[HostRoutes.SiteAdminLink].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[HostRoutes.SiteAdminLink].Permission.Should().Be("PlaceNewOrders", "its link changes the live site");
         routes[HostRoutes.SitePreviewFrame].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.SiteSelection].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.SiteCreate].Permission.Should().Be("PlaceNewOrders");
@@ -779,6 +781,18 @@ public sealed partial class PackageManifestTests
         preview.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be(BuilderStateFields.CanPreview);
         preview.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
         Reads(RouteOf(preview.GetProperty("visibleWhen").GetProperty("route")), HostRoutes.SiteState).Should().BeTrue();
+    }
+
+    /// <summary>The Site admin action opens the address the plugin answers in a new tab, and shows only while a version is live.</summary>
+    [Fact]
+    public void The_site_admin_action_opens_the_issued_link_and_shows_only_on_a_live_site()
+    {
+        var admin = Blocks(View("views/builder.json")).Single(block => block.GetProperty("kind").GetString() == "action"
+            && Reads(RouteOf(block.GetProperty("route")), HostRoutes.SiteAdminLink));
+
+        admin.GetProperty("openUrlFrom").GetString().Should().Be("url");
+        admin.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("canRedeploy");
+        admin.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
     }
 
     /// <summary>The stage product is gone from the manifest: no setting names one, and no label speaks of a stage.</summary>

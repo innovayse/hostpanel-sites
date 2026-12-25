@@ -120,6 +120,15 @@ internal static class TextKeys
     /// <summary>The preview cannot be opened yet: the site has no preview address.</summary>
     public const string PreviewNotReady = "preview.notReady";
 
+    /// <summary>The site's admin opens only once the site is published.</summary>
+    public const string SiteAdminNotLive = "siteAdmin.notLive";
+
+    /// <summary>The client has no email address the site could know the owner by.</summary>
+    public const string SiteAdminNoEmail = "siteAdmin.noEmail";
+
+    /// <summary>The site is an application of its own, so there is no admin of ours to open.</summary>
+    public const string SiteAdminUnsupported = "siteAdmin.unsupported";
+
     /// <summary>A chat message for a service that has no site yet.</summary>
     public const string ChatNoSite = "chat.noSite";
 

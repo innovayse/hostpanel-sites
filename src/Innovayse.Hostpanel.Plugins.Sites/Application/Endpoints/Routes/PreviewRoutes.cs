@@ -144,13 +144,13 @@ internal sealed class PreviewRoutes
         }
     }
 
-    /// <summary>Whether a link opens exactly the preview domain: an absolute address of an allowed scheme and that host, with no user info.</summary>
+    /// <summary>Whether a link opens exactly one domain: an absolute address of an allowed scheme and that host, with no user info.</summary>
     /// <param name="url">The link the site service issued.</param>
-    /// <param name="previewDomain">The preview domain of the client's own site.</param>
+    /// <param name="domain">The preview or live domain of the client's own site.</param>
     /// <returns>True when the link may be handed to the browser.</returns>
-    private static bool Opens(string url, string previewDomain) =>
+    internal static bool Opens(string url, string domain) =>
         Uri.TryCreate(url, UriKind.Absolute, out var address)
-        && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == SiteRoutes.SchemeOf(previewDomain))
+        && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == SiteRoutes.SchemeOf(domain))
         && string.IsNullOrEmpty(address.UserInfo)
-        && string.Equals(address.IdnHost, previewDomain, StringComparison.OrdinalIgnoreCase);
+        && string.Equals(address.IdnHost, domain, StringComparison.OrdinalIgnoreCase);
 }

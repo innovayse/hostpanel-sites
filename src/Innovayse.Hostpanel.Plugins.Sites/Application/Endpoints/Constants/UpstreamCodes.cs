@@ -41,4 +41,10 @@ internal static class UpstreamCodes
 
     /// <summary>The site service: the site has no hosting account or no preview domain yet, so no preview link can be issued.</summary>
     public const string PreviewNotConfigured = "PREVIEW_NOT_CONFIGURED_CONFLICT";
+
+    /// <summary>The site service: nothing is published yet, so there is no live admin to open.</summary>
+    public const string SiteNotLive = "SITE_NOT_LIVE_CONFLICT";
+
+    /// <summary>The site service: the site is an imported application, which has its own admin or none.</summary>
+    public const string SiteAdminUnsupported = "SITE_ADMIN_UNSUPPORTED_CONFLICT";
 }
