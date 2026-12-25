@@ -32,29 +32,6 @@
           }
         },
         {
-          "kind": "badge",
-          "id": "credits",
-          "source": {
-            "route": {
-              "method": "get",
-              "path": "/services/{serviceId}/site/state"
-            },
-            "field": "creditsText"
-          }
-        },
-        {
-          "kind": "link",
-          "id": "addCredits",
-          "label": "site.addCredits",
-          "source": {
-            "route": {
-              "method": "get",
-              "path": "/services/{serviceId}/site/state"
-            },
-            "field": "orderUrl"
-          }
-        },
-        {
           "kind": "action",
           "id": "preview",
           "label": "actions.preview",
@@ -103,8 +80,6 @@
           "refresh": [
             "top",
             "liveState",
-            "credits",
-            "addCredits",
             "preview",
             "publish",
             "redeploy",
@@ -118,8 +93,6 @@
             "refresh": [
               "top",
               "liveState",
-              "credits",
-              "addCredits",
               "preview",
               "publish",
               "redeploy",
@@ -217,6 +190,49 @@
     },
     {
       "kind": "alert",
+      "id": "aiIntro",
+      "tone": "info",
+      "text": "aiAccount.intro",
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false }
+    },
+    {
+      "kind": "stat",
+      "id": "aiCode",
+      "label": "aiAccount.code",
+      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "code" },
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false }
+    },
+    {
+      "kind": "link",
+      "id": "aiKeyLink",
+      "label": "aiAccount.createKey",
+      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "apiKeysUrl" },
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false }
+    },
+    {
+      "kind": "stat",
+      "id": "aiAddress",
+      "label": "aiAccount.address",
+      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "accountAddress" },
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false }
+    },
+    {
+      "kind": "form",
+      "id": "aiConnect",
+      "title": "aiAccount.title",
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false },
+      "fields": [
+        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true }
+      ],
+      "submit": {
+        "route": { "method": "post", "path": "/ai-account" },
+        "label": "aiAccount.connect",
+        "resetOnSuccess": true,
+        "refresh": ["aiIntro", "aiCode", "aiKeyLink", "aiAddress", "aiConnect", "accountStatus", "accountKey", "accountDate", "accountCredits", "accountAddress", "accountReplace", "accountDisconnect", "conversation"]
+      }
+    },
+    {
+      "kind": "alert",
       "id": "publishFailed",
       "tone": "danger",
       "text": "publish.failed",
@@ -283,8 +299,6 @@
           "workspace",
           "top",
           "liveState",
-          "credits",
-          "addCredits",
           "preview",
           "publish",
           "redeploy",
@@ -334,8 +348,6 @@
         "workspace",
         "top",
         "liveState",
-        "credits",
-        "addCredits",
         "preview",
         "publish",
         "redeploy",
@@ -404,8 +416,6 @@
                         "chatCheck",
                         "top",
                         "liveState",
-                        "credits",
-                        "addCredits",
                         "preview",
                         "publish",
                         "redeploy",
@@ -422,8 +432,6 @@
                           "chatCheck",
                           "top",
                           "liveState",
-                          "credits",
-                          "addCredits",
                           "preview",
                           "publish",
                           "redeploy",
@@ -481,8 +489,6 @@
                       "refresh": [
                         "top",
                         "liveState",
-                        "credits",
-                        "addCredits",
                         "preview",
                         "publish",
                         "redeploy",
@@ -623,6 +629,73 @@
                           "label": "dns.nameserver"
                         }
                       ]
+                    }
+                  ]
+                },
+                {
+                  "id": "account",
+                  "title": "tabs.aiAccount",
+                  "blocks": [
+                    {
+                      "kind": "stat",
+                      "id": "accountStatus",
+                      "label": "aiAccount.status",
+                      "format": "badge",
+                      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "statusText" }
+                    },
+                    {
+                      "kind": "stat",
+                      "id": "accountKey",
+                      "label": "aiAccount.keyPrefix",
+                      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "keyPrefix" },
+                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
+                    },
+                    {
+                      "kind": "stat",
+                      "id": "accountDate",
+                      "label": "aiAccount.connectedAt",
+                      "format": "datetime",
+                      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "connectedAt" },
+                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
+                    },
+                    {
+                      "kind": "link",
+                      "id": "accountCredits",
+                      "label": "site.addCredits",
+                      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "accountUrl" },
+                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
+                    },
+                    {
+                      "kind": "stat",
+                      "id": "accountAddress",
+                      "label": "aiAccount.address",
+                      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "accountAddress" },
+                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
+                    },
+                    {
+                      "kind": "form",
+                      "id": "accountReplace",
+                      "title": "aiAccount.replaceTitle",
+                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true },
+                      "fields": [
+                        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true }
+                      ],
+                      "submit": {
+                        "route": { "method": "post", "path": "/ai-account" },
+                        "label": "aiAccount.replace",
+                        "resetOnSuccess": true,
+                        "refresh": ["accountStatus", "accountKey", "accountDate", "conversation"]
+                      }
+                    },
+                    {
+                      "kind": "action",
+                      "id": "accountDisconnect",
+                      "label": "aiAccount.disconnect",
+                      "route": { "method": "post", "path": "/ai-account/disconnect" },
+                      "confirm": "aiAccount.disconnectConfirm",
+                      "style": "danger",
+                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true },
+                      "refresh": ["aiIntro", "aiCode", "aiKeyLink", "aiAddress", "aiConnect", "accountStatus", "accountKey", "accountDate", "accountCredits", "accountAddress", "accountReplace", "accountDisconnect"]
                     }
                   ]
                 }

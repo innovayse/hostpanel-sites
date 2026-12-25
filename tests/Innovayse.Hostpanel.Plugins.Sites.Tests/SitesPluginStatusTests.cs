@@ -3,12 +3,13 @@ using Hostpanel.Sdk.Plugins.Enums;
 using Innovayse.Hostpanel.Plugins.Sites.Application;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests;
 
 /// <summary>
-/// The status check: settings first, then whether both services take their keys. The host's status line is English;
+/// The status check: settings first, then whether the site service takes its key and the AI service answers. The host's status line is English;
 /// the plugin's own admin overview reads the same check in the admin's language.
 /// </summary>
 public sealed class SitesPluginStatusTests
@@ -18,13 +19,13 @@ public sealed class SitesPluginStatusTests
     /// <param name="values">The settings, or null for the valid ones.</param>
     /// <returns>The plugin.</returns>
     private static SitesPlugin Plugin(FakeHttp http, Dictionary<string, string?>? values = null) =>
-        new(PluginSettingsTests.Config(values ?? PluginSettingsTests.Valid()), http, NullLogger<SitesPlugin>.Instance, TimeProvider.System);
+        new(PluginSettingsTests.Config(values ?? PluginSettingsTests.Valid()), http, NullLogger<SitesPlugin>.Instance, TimeProvider.System, new EphemeralDataProtectionProvider());
 
-    /// <summary>Both services answering and taking their keys.</summary>
+    /// <summary>The site service taking its key and the AI service refusing a call without one, as its key routes do.</summary>
     /// <returns>The scripted upstream.</returns>
     private static FakeHttp Healthy() => new FakeHttp()
         .On(HttpMethod.Get, "/api/v1/access/whoami", HttpStatusCode.OK, "{}")
-        .On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, "{\"balance\":0,\"held\":0,\"available\":0,\"paused\":false}");
+        .On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.Unauthorized, "{\"type\":\"AI_KEY_MISSING\"}");
 
     /// <summary>Both services answering is healthy in the overviews language.</summary>
     /// <param name="language">The caller's language code the sentence is written in.</param>
@@ -62,7 +63,7 @@ public sealed class SitesPluginStatusTests
     /// <param name="service">The service the report must name.</param>
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "/api/v1/access/whoami", "Site service")]
-    [InlineData(HttpStatusCode.Forbidden, "/internal/sites/credits/", "AI service")]
+    [InlineData(HttpStatusCode.Forbidden, "/v1/key/sites/conversations/", "AI service")]
     public async Task A_refused_key_is_unavailable_naming_the_service(HttpStatusCode status, string path, string service)
     {
         var http = Healthy().On(HttpMethod.Get, path, status, "{\"type\":\"UNAUTHORIZED\"}");
@@ -70,7 +71,7 @@ public sealed class SitesPluginStatusTests
         var report = await Plugin(http).GetStatusAsync(CancellationToken.None);
 
         report.Health.Should().Be(PluginHealth.Unavailable);
-        report.Detail.Should().Contain(service).And.NotContain("innovayse").And.NotContain(PluginSettingsTests.SitesKey).And.NotContain(PluginSettingsTests.AiKey);
+        report.Detail.Should().Contain(service).And.NotContain("innovayse").And.NotContain(PluginSettingsTests.SitesKey);
     }
 
     /// <summary>A service that does not answer is degraded.</summary>

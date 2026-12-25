@@ -63,26 +63,23 @@ public sealed class RouteDispatchTests
 
     /// <summary>
     /// On a service of the client that holds no AI site (the hosting account a site deploys to), the AI site tab's status
-    /// read answers a note and its credits read the client's credits, never the "no such site" problem (#39).
+    /// read answers a note, never the "no such site" problem (#39).
     /// </summary>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]
-    public async Task The_site_tab_on_a_service_without_an_ai_site_reads_a_note_and_the_credits()
+    public async Task The_site_tab_on_a_service_without_an_ai_site_reads_a_note()
     {
         var world = new Calls();
-        world.Http.On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, "{\"balance\":55.5,\"held\":0,\"available\":55.5,\"paused\":false}");
 
         var site = Calls.Json(await world.ClientAsync(HostRoutes.SiteGet, serviceId: "12"));
-        var credits = Calls.Json(await world.ClientAsync(HostRoutes.SiteCredits, serviceId: "12"));
 
         site.GetProperty("hasSite").GetBoolean().Should().BeFalse();
         site.GetProperty("status").GetString().Should().Be(SiteStatuses.Elsewhere);
         site.GetProperty("statusText").GetString().Should().Be("This service has no AI site. Open the AI site tab of the service your site is built on.");
-        credits.GetProperty("available").GetDecimal().Should().Be(55m);
     }
 
     /// <summary>
-    /// On a service without an AI site the builder's top line reads as no site, with no builder to open and no credits,
+    /// On a service without an AI site the builder's top line reads as no site, with no builder to open,
     /// never the "no such site" problem its badges would print (#71).
     /// </summary>
     /// <returns>A task that completes when the assertions have run.</returns>
@@ -97,7 +94,6 @@ public sealed class RouteDispatchTests
         state.GetProperty("canPublish").GetBoolean().Should().BeFalse();
         state.GetProperty("canPreview").GetBoolean().Should().BeFalse();
         state.GetProperty("builderPath").ValueKind.Should().Be(JsonValueKind.Null);
-        state.GetProperty("creditsText").ValueKind.Should().Be(JsonValueKind.Null);
         world.Http.Requests.Should().BeEmpty();
     }
 
@@ -136,6 +132,5 @@ public sealed class RouteDispatchTests
         { HostRoutes.SiteVersions, "12" },
         { HostRoutes.SiteGet, "999" },
         { HostRoutes.SiteState, "999" },
-        { HostRoutes.SiteCredits, "999" },
     };
 }

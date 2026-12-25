@@ -590,7 +590,7 @@ public sealed class SiteCreateTests
     /// <param name="time">The clock.</param>
     /// <returns>The plugin.</returns>
     private static SitesPlugin Plugin(Calls world, ManualTimeProvider time) =>
-        new(PluginSettingsTests.Config(world.Settings), world.Http, world.Logs.For<SitesPlugin>(), time);
+        new(PluginSettingsTests.Config(world.Settings), world.Http, world.Logs.For<SitesPlugin>(), time, world.Protection);
 
     /// <summary>Makes the binding of the site's account spend the whole step budget of the creation.</summary>
     /// <param name="world">The world.</param>

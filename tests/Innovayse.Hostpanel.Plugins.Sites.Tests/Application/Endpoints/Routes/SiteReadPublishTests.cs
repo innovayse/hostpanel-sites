@@ -5,7 +5,7 @@ using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints.Routes;
 
-/// <summary><c>site.get</c>, <c>site.versions</c>, <c>site.publish</c> and <c>site.credits</c>.</summary>
+/// <summary><c>site.get</c>, <c>site.versions</c> and <c>site.publish</c>.</summary>
 public sealed class SiteReadPublishTests
 {
     /// <summary>A page of versions as the site service answers it, JSON.</summary>
@@ -33,8 +33,7 @@ public sealed class SiteReadPublishTests
             .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(livePreview, owner))
             .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions", HttpStatusCode.OK, Versions)
             .On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r3", HttpStatusCode.OK, "{\"number\":3,\"status\":\"Built\",\"releaseId\":\"r3\",\"createdAt\":\"2026-10-31T10:00:00Z\"}")
-            .On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/versions/", HttpStatusCode.Created, "{\"id\":\"9b2f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d\",\"versionNumber\":3,\"status\":\"Running\"}")
-            .On(HttpMethod.Get, "/internal/sites/credits/", HttpStatusCode.OK, "{\"balance\":720.6,\"held\":0,\"available\":720.6,\"paused\":false}");
+            .On(HttpMethod.Post, $"/api/v1/sites/{Calls.SiteId}/versions/", HttpStatusCode.Created, "{\"id\":\"9b2f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d\",\"versionNumber\":3,\"status\":\"Running\"}");
         return world;
     }
 
@@ -296,18 +295,6 @@ public sealed class SiteReadPublishTests
 
         Calls.Problem(await world.ClientAsync(HostRoutes.SitePublish, new { expectedVersion = 3 }), HttpStatusCode.Conflict).Should().Contain("suspended");
         Calls.Json(await world.ClientAsync(HostRoutes.SiteGet)).GetProperty("hasSite").GetBoolean().Should().BeTrue();
-    }
-
-    /// <summary>Credits show whole available credits and the pause.</summary>
-    [Fact]
-    public async Task Credits_show_whole_available_credits_and_the_pause()
-    {
-        var world = WithSite();
-
-        var credits = Calls.Json(await world.ClientAsync(HostRoutes.SiteCredits));
-
-        credits.GetProperty("available").GetDecimal().Should().Be(720);
-        credits.GetProperty("paused").GetBoolean().Should().BeFalse();
     }
 
     /// <summary>

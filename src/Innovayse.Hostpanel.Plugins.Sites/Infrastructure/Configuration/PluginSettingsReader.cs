@@ -35,38 +35,16 @@ internal static class PluginSettingsReader
             return Invalid("aiApiBaseUrl");
         }
 
-        if (Value("aiServiceKey") is not { Length: > 0 } aiServiceKey)
-        {
-            return Invalid("aiServiceKey");
-        }
-
-        var creditsAiKey = Value("creditsAiKey") is { Length: > 0 } pasted ? pasted : null;
-        if (creditsAiKey is not null && !IsHeaderSafeKey(creditsAiKey))
-        {
-            return Invalid("creditsAiKey");
-        }
-
         var prefix = Value("ownerPrefix");
         if (!OwnerRef.IsValidPrefix(prefix))
         {
             return Invalid("ownerPrefix");
         }
 
-        if (Ids(Value("creditsProductIds")) is not { } credits)
+        AiAccountAddress? accountUrl = null;
+        if (Value("aiAccountUrl") is { Length: > 0 } account && !AiAccountAddress.TryParse(account, out accountUrl))
         {
-            return Invalid("creditsProductIds");
-        }
-
-        if (StartCredits(Value("startCredits")) is not { } startCredits)
-        {
-            return Invalid("startCredits");
-        }
-
-        Uri? orderUrl = null;
-        if (Value("orderUrl") is { Length: > 0 } order
-            && (!Uri.TryCreate(order, UriKind.Absolute, out orderUrl) || orderUrl.Scheme is not ("https" or "http")))
-        {
-            return Invalid("orderUrl");
+            return Invalid("aiAccountUrl");
         }
 
         Uri? clientPortalUrl = null;
@@ -98,32 +76,18 @@ internal static class PluginSettingsReader
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();
         var limit = TimeSpan.FromSeconds(seconds);
-        var sku = Value("creditsSku") is { Length: > 0 } configured ? configured.ToLowerInvariant() : PluginSettings.DefaultCreditsSku;
 
         return new SettingsRead(
             new PluginSettings(
                 new UpstreamEndpoint(sitesUrl, sitesKey, limit),
-                new UpstreamEndpoint(aiUrl, aiServiceKey, limit, creditsAiKey),
+                new UpstreamEndpoint(aiUrl, null, limit),
                 prefix!,
-                credits,
-                sku,
-                orderUrl,
+                accountUrl,
                 nameservers,
-                startCredits,
                 previewPort,
                 clientPortalUrl),
             null);
     }
-
-    /// <summary>
-    /// Whether a pasted AI key can travel in a request header: visible ASCII only (no space, control character or
-    /// non-ASCII letter, which a header cannot carry) and at most <see cref="PluginSettings.MaxAiKeyLength"/> characters.
-    /// The key's own format belongs to the AI service, which refuses a wrong one; it is not judged here.
-    /// </summary>
-    /// <param name="key">The trimmed, non-empty key.</param>
-    /// <returns>True when the key is acceptable.</returns>
-    private static bool IsHeaderSafeKey(string key) =>
-        key.Length <= PluginSettings.MaxAiKeyLength && key.All(c => c is >= '!' and <= '~');
 
     /// <summary>
     /// A service address: https anywhere, or plain http to a container name or a <c>.local</c>/<c>localhost</c> host,
@@ -143,45 +107,5 @@ internal static class PluginSettingsReader
             || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
             || host.EndsWith(".test", StringComparison.OrdinalIgnoreCase);
         return url.Scheme == Uri.UriSchemeHttps || (url.Scheme == Uri.UriSchemeHttp && local) ? url : null;
-    }
-
-    /// <summary>A comma-separated list of <c>productId:credits</c> pairs, both positive whole numbers, each product once.</summary>
-    /// <param name="value">The setting.</param>
-    /// <returns>The credits by product (empty when unset), or null when an item is not such a pair.</returns>
-    private static Dictionary<int, long>? StartCredits(string? value)
-    {
-        var credits = new Dictionary<int, long>();
-        foreach (var item in (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var parts = item.Split(':', StringSplitOptions.TrimEntries);
-            if (parts.Length != 2
-                || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0
-                || !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var amount) || amount <= 0
-                || !credits.TryAdd(id, amount))
-            {
-                return null;
-            }
-        }
-
-        return credits;
-    }
-
-    /// <summary>A comma-separated list of positive product ids.</summary>
-    /// <param name="value">The setting.</param>
-    /// <returns>The ids (none for an empty setting), or null when an item is not one.</returns>
-    private static HashSet<int>? Ids(string? value)
-    {
-        var ids = new HashSet<int>();
-        foreach (var item in (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (!int.TryParse(item, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
-            {
-                return null;
-            }
-
-            ids.Add(id);
-        }
-
-        return ids;
     }
 }

@@ -3,19 +3,19 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 /// <summary>The AI service error codes the chat answers with its own sentence.</summary>
 internal static class AiErrorCodes
 {
-    /// <summary>The owner is out of credits.</summary>
+    /// <summary>The client's AI account is out of credits.</summary>
     public const string BudgetExceeded = UpstreamCodes.BudgetExceeded;
 
-    /// <summary>The AI key the plugin sent is missing: the service has no key for the call.</summary>
+    /// <summary>The call carried no AI key.</summary>
     public const string AiKeyMissing = "AI_KEY_MISSING";
 
-    /// <summary>The AI key the plugin sent is not a key the AI service issued.</summary>
+    /// <summary>The AI key the call carried is not a key the AI service issued.</summary>
     public const string AiKeyInvalid = "AI_KEY_INVALID";
 
-    /// <summary>The AI key the plugin sent was revoked by its owner.</summary>
+    /// <summary>The AI key the call carried was revoked by its owner.</summary>
     public const string AiKeyRevoked = "AI_KEY_REVOKED";
 
-    /// <summary>The AI key the plugin sent has expired.</summary>
+    /// <summary>The AI key the call carried has expired.</summary>
     public const string AiKeyExpired = "AI_KEY_EXPIRED";
 
     /// <summary>The owner's sites are paused.</summary>
@@ -51,9 +51,15 @@ internal static class AiErrorCodes
     /// <summary>The product is unknown to the AI (our setup).</summary>
     public const string AiProductNotFound = "AI_PRODUCT_NOT_FOUND";
 
-    /// <summary>The AI refused the plugin's key (our setup).</summary>
+    /// <summary>The key was issued for another owner.</summary>
+    public const string AiKeyOwnerForbidden = "AI_KEY_OWNER_FORBIDDEN";
+
+    /// <summary>The AI service refused the key without saying why.</summary>
     public const string Http401 = "HTTP_401";
 
-    /// <summary>The AI forbade the plugin's key (our setup).</summary>
+    /// <summary>The AI service forbade the key for this owner without saying why.</summary>
     public const string Http403 = "HTTP_403";
+
+    /// <summary>The AI service asked to slow down without naming a limit.</summary>
+    public const string Http429 = "HTTP_429";
 }

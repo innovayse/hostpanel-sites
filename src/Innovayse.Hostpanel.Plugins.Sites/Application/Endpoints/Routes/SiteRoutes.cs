@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 
 /// <summary>
-/// The site routes of a live hosting service: they read the site, its versions and credits, and publish. Creating the
+/// The site routes of a live hosting service: they read the site and its versions, and publish. Creating the
 /// site is <see cref="SiteCreation"/>.
 /// </summary>
 internal sealed class SiteRoutes
@@ -40,22 +40,17 @@ internal sealed class SiteRoutes
     /// <summary>The site service.</summary>
     private readonly ISitesApi _sites;
 
-    /// <summary>The AI service.</summary>
-    private readonly IAiSitesApi _ai;
-
     /// <summary>Logger; handed ids and codes only.</summary>
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new instance of the <see cref="SiteRoutes"/> class.</summary>
     /// <param name="settings">The settings.</param>
     /// <param name="sites">The site service.</param>
-    /// <param name="ai">The AI service.</param>
     /// <param name="logger">Logger.</param>
-    public SiteRoutes(PluginSettings settings, ISitesApi sites, IAiSitesApi ai, ILogger logger)
+    public SiteRoutes(PluginSettings settings, ISitesApi sites, ILogger logger)
     {
         _settings = settings;
         _sites = sites;
-        _ai = ai;
         _logger = logger;
     }
 
@@ -73,8 +68,8 @@ internal sealed class SiteRoutes
 
     /// <summary>
     /// A read the AI site tab makes on a service of the caller that holds no AI site, such as the hosting account a site's
-    /// stage is deployed to: the site status is a note that names where the site is built, the credits are the client's
-    /// own, the builder's top line reads as no site with no builder to open (#71), and any other read keeps
+    /// stage is deployed to: the site status is a note that names where the site is built,
+    /// the builder's top line reads as no site with no builder to open (#71), and any other read keeps
     /// <paramref name="otherwise"/>.
     /// </summary>
     /// <param name="call">The call, a client read whose service the plugin builds no site on.</param>
@@ -88,9 +83,6 @@ internal sealed class SiteRoutes
             case RouteTemplates.Site:
                 return RouteContext.Ok(new NoSiteView(
                     false, SiteStatuses.Elsewhere, Texts.Get(TextKeys.SiteElsewhere, call.Language), _settings.Nameservers.ToViews(), false));
-            case RouteTemplates.SiteCredits when call.Caller.ClientRef is { Length: > 0 } clientRef:
-                var credits = await _ai.GetCreditsAsync(OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
-                return RouteContext.Ok(credits.ToView());
             case RouteTemplates.SiteState:
                 var none = Texts.Get(TextKeys.StateNone, call.Language);
                 return RouteContext.Ok(new BuilderStateView(
@@ -101,9 +93,7 @@ internal sealed class SiteRoutes
                     null,
                     null,
                     null,
-                    null,
                     none,
-                    null,
                     null,
                     new Dictionary<string, string>(StringComparer.Ordinal),
                     SiteStatuses.PublishNone,
@@ -359,15 +349,6 @@ internal sealed class SiteRoutes
         return RouteContext.Ok(new MessageView(Texts.Get("redeploy.started", route.Language, expected)));
     }
 
-    /// <summary>The caller's AI credits.</summary>
-    /// <param name="route">The route context.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>Available credits and whether the AI is paused.</returns>
-    public async Task<PluginReply> CreditsAsync(RouteContext route, CancellationToken ct)
-    {
-        var credits = await _ai.GetCreditsAsync(route.Owner, ct);
-        return RouteContext.Ok(credits.ToView());
-    }
 
     /// <summary>
     /// The upstream site of the service, checked against the caller's owner: a record that names another owner's site

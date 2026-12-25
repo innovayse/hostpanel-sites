@@ -12,4 +12,12 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Chat;
 /// The sentence of a turn the AI failed, in the caller's language, or null; the routes write it into the reply, because
 /// how it is shown depends on what the reply already holds.
 /// </param>
-internal sealed record ChatStep(PluginEvent? Event, Guid? ConversationId, bool ForgetConversation, string? Text, bool IsDone, string? Failure = null);
+/// <param name="FailureCode">The AI's code of that failure, or null.</param>
+internal sealed record ChatStep(
+    PluginEvent? Event,
+    Guid? ConversationId,
+    bool ForgetConversation,
+    string? Text,
+    bool IsDone,
+    string? Failure = null,
+    string? FailureCode = null);

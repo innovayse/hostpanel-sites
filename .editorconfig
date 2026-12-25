@@ -1,4 +1,4 @@
-# Innovayse Sites plugin: formatting and analyzer settings for every file in this repository.
+# Sonik Builder plugin: formatting and analyzer settings for every file in this repository.
 #
 # dotnet build runs the analyzers (EnforceCodeStyleInBuild in Directory.Build.props), so a rule marked :error
 # fails the build, not the review.

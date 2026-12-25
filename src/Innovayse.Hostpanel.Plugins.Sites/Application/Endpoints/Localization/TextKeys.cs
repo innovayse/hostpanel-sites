@@ -9,18 +9,6 @@ internal static class TextKeys
     /// <summary>The overview's status word when the plugin cannot use its services.</summary>
     public const string AdminStatusNotConnected = "admin.statusNotConnected";
 
-    /// <summary>The overview's purpose of an AI credits product.</summary>
-    public const string AdminPurposeCredits = "admin.purposeCredits";
-
-    /// <summary>The overview's start credits of a product; <c>{0}</c> is the number.</summary>
-    public const string AdminStartCreditsValue = "admin.startCreditsValue";
-
-    /// <summary>The overview's word for a product with no start credits.</summary>
-    public const string AdminStartCreditsNone = "admin.startCreditsNone";
-
-    /// <summary>The note on a refund the AI credits cap: <c>{0}</c> credits already used of <c>{1}</c> granted.</summary>
-    public const string RefundCreditsUsed = "refund.creditsUsed";
-
     /// <summary>The status line of a plugin whose services both answer.</summary>
     public const string StatusConnected = "status.connected";
 
@@ -135,18 +123,11 @@ internal static class TextKeys
     /// <summary>A chat message for a service that has no site yet.</summary>
     public const string ChatNoSite = "chat.noSite";
 
-    /// <summary>The caller has no active AI credits; takes the order address as <c>{0}</c>.</summary>
-    public const string ChatOrderCredits = "chat.orderCredits";
-
-    /// <summary>The caller has no active AI credits and no order page address is set.</summary>
-    public const string ChatOrderCreditsNoLink = "chat.orderCreditsNoLink";
-
     /// <summary>The conversation was reset.</summary>
     public const string ChatReset = "chat.reset";
 
     /// <summary>The AI still works on the last message, which the chat was cut off from.</summary>
     public const string ChatStillWorking = "chat.stillWorking";
-
 
     /// <summary>The AI is reading the site.</summary>
     public const string ToolReading = "tool.reading";
@@ -175,7 +156,7 @@ internal static class TextKeys
     /// <summary>The credits left after a turn; takes the whole credits as <c>{0}</c>.</summary>
     public const string ChatCreditsLeft = "chat.creditsLeft";
 
-    /// <summary>The owner is out of credits.</summary>
+    /// <summary>The client's AI account is out of credits.</summary>
     public const string ChatNoCredits = "chat.noCredits";
 
     /// <summary>The AI key is missing.</summary>
@@ -225,9 +206,6 @@ internal static class TextKeys
 
     /// <summary>The sentence <c>state.ready</c>.</summary>
     public const string StateReady = "state.ready";
-
-    /// <summary>The sentence <c>state.credits</c>.</summary>
-    public const string StateCredits = "state.credits";
 
     /// <summary>The publish button with the version it publishes.</summary>
     public const string StatePublish = "state.publish";
@@ -354,4 +332,31 @@ internal static class TextKeys
 
     /// <summary>A version the site service refused because it changed more than the selected elements.</summary>
     public const string ReasonScope = "result.reason.scope";
+
+    /// <summary>The chat of a client that connected no AI account.</summary>
+    public const string ChatConnectAccount = "chat.connectAccount";
+
+    /// <summary>The key was issued for another owner.</summary>
+    public const string AiKeyOwnerForbidden = "aiKey.ownerForbidden";
+
+    /// <summary>The client's AI account is connected.</summary>
+    public const string AiAccountConnected = "aiAccount.connected";
+
+    /// <summary>The client's AI account is not connected.</summary>
+    public const string AiAccountNotConnected = "aiAccount.notConnected";
+
+    /// <summary>Shown in place of the AI account address while the operator set none.</summary>
+    public const string AiAccountNoAddress = "aiAccount.noAddress";
+
+    /// <summary>A pasted text that is not an AI key.</summary>
+    public const string AiAccountBadKey = "aiAccount.badKey";
+
+    /// <summary>A key that could not be checked, so it was not stored.</summary>
+    public const string AiAccountUnchecked = "aiAccount.unchecked";
+
+    /// <summary>A key was stored.</summary>
+    public const string AiAccountSaved = "aiAccount.saved";
+
+    /// <summary>A key was removed.</summary>
+    public const string AiAccountDisconnected = "aiAccount.removed";
 }

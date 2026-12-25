@@ -38,16 +38,16 @@ public sealed class ChatReservedEventNamesTests
     [MemberData(nameof(Scenarios))]
     public async Task A_chat_turn_never_streams_a_reserved_event_name(string upstream)
     {
-        var world = new Calls();
+        var world = new Calls().Connect();
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson());
         if (upstream == "REFUSE")
         {
-            world.Http.On(HttpMethod.Post, "/internal/sites/chat", HttpStatusCode.PaymentRequired, "{\"type\":\"BUDGET_EXCEEDED\"}");
+            world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", HttpStatusCode.PaymentRequired, "{\"type\":\"BUDGET_EXCEEDED\"}");
         }
         else
         {
-            world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) =>
+            world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) =>
             {
                 var content = new StringContent(upstream, Encoding.UTF8);
                 content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");

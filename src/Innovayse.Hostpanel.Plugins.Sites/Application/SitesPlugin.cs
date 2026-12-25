@@ -1,7 +1,6 @@
 using System.Net;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
-using Hostpanel.Sdk.Plugins.Fulfilment;
 using Hostpanel.Sdk.Plugins.Lifecycle;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
@@ -9,19 +8,21 @@ using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Configuration;
+using Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Security;
 using Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application;
 
 /// <summary>
-/// The plugin's entry point, built by the host once it is enabled and configured: the fulfilment hooks that grant and
-/// take back AI credits, the client and admin routes of the site builder, and the admin status line. It reads the
+/// The plugin's entry point, built by the host once it is enabled and configured: the client and admin routes of the site
+/// builder, the client's AI account, and the admin status line. It reads the
 /// settings once, composes the adapters and routes once for the instance, and dispatches; the work is in the classes it
 /// hands each call to.
 /// </summary>
-public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginStatus
+public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
 {
     /// <summary>The settings, read and checked once, on first use.</summary>
     private readonly Lazy<SettingsRead> _settings;
@@ -37,7 +38,13 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
     /// <param name="httpClients">Creates the clients of the site service and the AI service.</param>
     /// <param name="logger">Logger; never handed a key or a private key.</param>
     /// <param name="time">The clock.</param>
-    public SitesPlugin(IConfiguration configuration, IHttpClientFactory httpClients, ILogger<SitesPlugin> logger, TimeProvider time)
+    /// <param name="dataProtection">The host's data protection, which encrypts the clients' AI keys.</param>
+    public SitesPlugin(
+        IConfiguration configuration,
+        IHttpClientFactory httpClients,
+        ILogger<SitesPlugin> logger,
+        TimeProvider time,
+        IDataProtectionProvider dataProtection)
     {
         _logger = logger;
         _settings = new Lazy<SettingsRead>(() => PluginSettingsReader.Read(configuration));
@@ -48,22 +55,11 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                 settings,
                 new SitesApi(httpClients, settings.SitesApi),
                 new AiSitesApi(httpClients, settings.AiApi, time),
+                new DataProtectionAiKeyProtector(dataProtection),
                 logger,
                 time)
             : null);
     }
-
-    /// <inheritdoc />
-    public Task OnInvoicePaidAsync(InvoicePaidContext context, CancellationToken ct) => Runtime().Credits.PaidAsync(context, ct);
-
-    /// <inheritdoc />
-    public Task<RefundAdvice> AdviseRefundAsync(RefundAdviceContext context, CancellationToken ct) => Runtime().Credits.AdviseAsync(context, ct);
-
-    /// <inheritdoc />
-    public Task OnInvoiceRefundedAsync(InvoiceRefundedContext context, CancellationToken ct) => Runtime().Credits.RefundedAsync(context, ct);
-
-    /// <inheritdoc />
-    public Task OnSubscriptionLapsedAsync(SubscriptionLapsedContext context, CancellationToken ct) => Runtime().Credits.LapsedAsync(context, ct);
 
     /// <summary>
     /// Dispatches a call the host matched and authorised, by area, method and the declared route template:
@@ -83,10 +79,16 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
         {
             switch (call.Area, call.Method, call.Route)
             {
-                case (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.DashboardCredits):
+                case (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.AiAccount):
+                    return await runtime.AiAccountRoutes.ReadAsync(call, ct);
+                case (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.AiAccount):
+                    return await runtime.AiAccountRoutes.ConnectAsync(call, ct);
+                case (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.AiAccountDisconnect):
+                    return await runtime.AiAccountRoutes.DisconnectAsync(call, ct);
+                case (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Dashboard):
                     return await runtime.AdminRoutes.DashboardAsync(call, ct);
                 case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminOverview):
-                    return await runtime.AdminRoutes.OverviewAsync(call, await CheckAsync(call.Language, ct), ct);
+                    return runtime.AdminRoutes.Overview(call, await CheckAsync(call.Language, ct));
                 case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminService):
                     return await AdminServiceAsync(call, runtime, runtime.AdminRoutes.ServiceAsync, ct);
                 case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminServiceRollback):
@@ -116,7 +118,6 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteResync) => await runtime.SiteCreation.ResyncAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteVersionRemove) => await runtime.SiteRoutes.RemoveVersionAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteVersionRestore) => await runtime.SiteRoutes.RestoreVersionAsync(route, ct),
-                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteCredits) => await runtime.SiteRoutes.CreditsAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteState) => await runtime.BuilderRoutes.StateAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteUndo) => await runtime.BuilderRoutes.UndoAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.Chat) => await runtime.ChatRoutes.SendAsync(route, ct),
@@ -174,12 +175,6 @@ public sealed class SitesPlugin : IFulfilmentPlugin, IPluginEndpoints, IPluginSt
             ?? await ProbeAsync(AiSitesApi.ClientName, TextKeys.StatusServiceAi, runtime.Ai.CheckAccessAsync, language, ct)
             ?? new PluginStatusReport(PluginHealth.Healthy, Texts.Get(TextKeys.StatusConnected, language));
     }
-
-    /// <summary>The configured plugin, or a throw naming the field at fault: a hook must never pass as done unconfigured.</summary>
-    /// <returns>The runtime.</returns>
-    /// <exception cref="InvalidOperationException">A setting is missing or invalid.</exception>
-    private SitesRuntime Runtime() =>
-        _runtime.Value ?? throw new InvalidOperationException(Texts.Get(TextKeys.StatusSettings, null, _settings.Value.InvalidField!));
 
     /// <summary>Calls one service and turns a failure into its status line.</summary>
     /// <param name="service">The service's client name, for the log.</param>

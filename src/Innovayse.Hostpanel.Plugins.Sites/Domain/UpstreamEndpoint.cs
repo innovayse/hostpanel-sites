@@ -2,18 +2,16 @@ using System.Globalization;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 
-/// <summary>Where an upstream service is, the key it is called with, and how long an ordinary call may take.</summary>
+/// <summary>Where an upstream service is, the plugin's key of it if it has one, and how long an ordinary call may take.</summary>
 /// <param name="BaseUrl">The service's base address.</param>
-/// <param name="Key">The key; never logged, echoed or stored by the plugin.</param>
+/// <param name="Key">
+/// The plugin's own key of the service, never logged, echoed or stored by the plugin; null for the AI service, which is
+/// called with each client's key.
+/// </param>
 /// <param name="Timeout">
 /// The limit of one call, of the start of a chat turn and of each silence of its stream (never of the whole stream).
 /// </param>
-/// <param name="AiKey">
-/// The AI key the operator pasted from the AI service (the AI service endpoint only): the chat and its conversations go
-/// to the key routes with it, so the key organization's credits pay; null when
-/// none is set and the service key flow is used as before. Never logged, echoed or stored by the plugin.
-/// </param>
-internal sealed record UpstreamEndpoint(Uri BaseUrl, string Key, TimeSpan Timeout, string? AiKey = null)
+internal sealed record UpstreamEndpoint(Uri BaseUrl, string? Key, TimeSpan Timeout)
 {
     /// <summary>Describes the endpoint without its key.</summary>
     /// <returns>The address and timeout.</returns>

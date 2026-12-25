@@ -35,7 +35,6 @@ public sealed class BuilderRoutesTests
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r2", HttpStatusCode.OK, Version(2, "r2"));
         var items = deployment is null ? string.Empty : $$"""{"id":"{{Guid.NewGuid()}}","versionNumber":2,"status":"{{deployment}}"}""";
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/deployments", HttpStatusCode.OK, $$"""{"items":[{{items}}],"totalCount":0,"pageNumber":1,"pageSize":1}""");
-        world.Http.On(HttpMethod.Get, "/internal/sites/credits", HttpStatusCode.OK, """{"available":1240.5,"paused":false}""");
         return world;
     }
 
@@ -48,7 +47,6 @@ public sealed class BuilderRoutesTests
         state.GetProperty("name").GetString().Should().Be("Bakery");
         state.GetProperty("domain").GetString().Should().Be("bakery.example.test");
         state.GetProperty("liveText").GetString().Should().Be("Live: version 2");
-        state.GetProperty("creditsText").GetString().Should().Be("1240 AI credits");
         state.GetProperty("publishLabel").GetString().Should().Be("Publish version 3");
         state.GetProperty("previewNotes").EnumerateObject().Select(note => note.Name).Should().Equal("live");
         state.GetProperty("previewNotes").GetProperty("live").GetString().Should().Be("Live, version 2");
@@ -86,7 +84,6 @@ public sealed class BuilderRoutesTests
     public async Task A_service_without_a_site_has_nothing_to_preview()
     {
         var world = new Calls();
-        world.Http.On(HttpMethod.Get, "/internal/sites/credits", HttpStatusCode.OK, """{"available":1,"paused":false}""");
 
         var state = Calls.Json(await world.ClientAsync(HostRoutes.SiteState));
 
@@ -189,7 +186,6 @@ public sealed class BuilderRoutesTests
     public async Task Without_a_site_nothing_can_be_published()
     {
         var world = new Calls();
-        world.Http.On(HttpMethod.Get, "/internal/sites/credits", HttpStatusCode.OK, """{"available":5,"paused":false}""");
 
         var state = Calls.Json(await world.ClientAsync(HostRoutes.SiteState));
 

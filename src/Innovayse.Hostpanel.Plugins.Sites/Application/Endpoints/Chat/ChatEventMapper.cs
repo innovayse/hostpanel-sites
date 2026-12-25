@@ -96,7 +96,8 @@ internal static class ChatEventMapper
                     : new ChatStep(null, null, false, null, false);
             case AiFrameNames.Error:
                 // The turn is over once the AI reports a failure; the routes write the sentence into the reply.
-                return new ChatStep(null, null, false, null, true, ErrorText(Str(data, AiFrameFields.Code), language));
+                var code = Str(data, AiFrameFields.Code);
+                return new ChatStep(null, null, false, null, true, ErrorText(code, language), code);
             case AiFrameNames.Done:
                 // The end of the stream is the end of the turn for the chat block, so the AI's done shows nothing.
                 return new ChatStep(null, null, false, null, true);
@@ -131,11 +132,12 @@ internal static class ChatEventMapper
     {
         AiErrorCodes.BudgetExceeded => Texts.Get(TextKeys.ChatNoCredits, language),
         AiErrorCodes.AiKeyMissing => Texts.Get(TextKeys.AiKeyMissing, language),
-        AiErrorCodes.AiKeyInvalid => Texts.Get(TextKeys.AiKeyInvalid, language),
+        AiErrorCodes.AiKeyInvalid or AiErrorCodes.Http401 => Texts.Get(TextKeys.AiKeyInvalid, language),
         AiErrorCodes.AiKeyRevoked => Texts.Get(TextKeys.AiKeyRevoked, language),
         AiErrorCodes.AiKeyExpired => Texts.Get(TextKeys.AiKeyExpired, language),
+        AiErrorCodes.AiKeyOwnerForbidden or AiErrorCodes.Http403 => Texts.Get(TextKeys.AiKeyOwnerForbidden, language),
         AiErrorCodes.SitesOwnerPaused => Texts.Get(TextKeys.ChatPaused, language),
-        AiErrorCodes.AiRateLimited or AiErrorCodes.QuotaExceeded => Texts.Get(TextKeys.ChatRateLimited, language),
+        AiErrorCodes.AiRateLimited or AiErrorCodes.QuotaExceeded or AiErrorCodes.Http429 => Texts.Get(TextKeys.ChatRateLimited, language),
         AiErrorCodes.ConcurrencyLimited => Texts.Get(TextKeys.ChatOneAtATime, language),
         AiErrorCodes.AiUnavailable => Texts.Get(TextKeys.ChatUnavailable, language),
         AiErrorCodes.AiTimeout => Texts.Get(TextKeys.ChatTimeout, language),
@@ -145,16 +147,14 @@ internal static class ChatEventMapper
     };
 
     /// <summary>
-    /// Whether a code means our own setup is wrong (a provider credential or model id, a tier with no route, a plugin
-    /// key the AI refuses, an AI key that is missing, invalid, revoked or expired): the client cannot fix it by retrying,
-    /// so <c>ChatRoutes</c> logs a refused turn start with one of these codes as an error, and any other code as information.
-    /// The reader sees the generic administrator sentence, except for the four AI key codes, which have their own sentences.
+    /// Whether a code means our own setup is wrong (a provider credential or model id, a tier with no route): the client
+    /// cannot fix it by retrying, so <c>ChatRoutes</c> logs a refused turn start with one of these codes as an error, and
+    /// any other code as information. The client's own key and credit codes are not among them.
     /// </summary>
     /// <param name="code">The code, or null.</param>
     /// <returns>True for a configuration problem.</returns>
-    public static bool IsAdminSide(string? code) => code is AiErrorCodes.AiProviderMisconfigured or AiErrorCodes.AiTierNotRoutable or AiErrorCodes.AiTierNotFound
-        or AiErrorCodes.AiProductNotFound or AiErrorCodes.Http401 or AiErrorCodes.Http403
-        or AiErrorCodes.AiKeyMissing or AiErrorCodes.AiKeyInvalid or AiErrorCodes.AiKeyRevoked or AiErrorCodes.AiKeyExpired;
+    public static bool IsAdminSide(string? code) => code is AiErrorCodes.AiProviderMisconfigured or AiErrorCodes.AiTierNotRoutable
+        or AiErrorCodes.AiTierNotFound or AiErrorCodes.AiProductNotFound;
 
     /// <summary>A chat block event carrying a text.</summary>
     /// <param name="type">The event type.</param>

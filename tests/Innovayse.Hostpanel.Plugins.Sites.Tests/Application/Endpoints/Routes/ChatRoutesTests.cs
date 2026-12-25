@@ -5,21 +5,25 @@ using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.AiAccount;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Upstream;
+using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
+using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints.Routes;
 
 /// <summary><c>chat.send</c>, <c>chat.history</c> and <c>chat.reset</c>.</summary>
 public sealed class ChatRoutesTests
 {
-    /// <summary>A client world whose live service already has a ready site, which the site service answers.</summary>
+    /// <summary>A client world with a connected AI account whose live service already has a ready site, which the site service answers.</summary>
     /// <returns>The prepared world.</returns>
     private static Calls WithSite()
     {
-        var world = new Calls();
+        var world = new Calls().Connect();
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson());
         return world;
@@ -64,7 +68,7 @@ public sealed class ChatRoutesTests
     {
         var world = WithSite();
         var conversation = Guid.NewGuid();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
             $"event: conversation.started\ndata: {{\"conversationId\":\"{conversation}\"}}\n\nevent: message.delta\ndata: {{\"text\":\"Hi \"}}\n\nevent: message.delta\ndata: {{\"text\":\"there\"}}\n\nevent: done\ndata: {{}}\n\n")));
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Rename my site" }));
@@ -74,7 +78,7 @@ public sealed class ChatRoutesTests
         var history = Calls.Json(await world.ClientAsync(HostRoutes.ChatHistory));
         history.EnumerateArray().Select(m => $"{m.GetProperty("role").GetString()}:{m.GetProperty("text").GetString()}")
             .Should().Equal("user:Rename my site", "assistant:Hi there");
-        var sent = JsonDocument.Parse(world.Http.Requests.Single(r => r.Url.AbsolutePath == "/internal/sites/chat").Body).RootElement;
+        var sent = JsonDocument.Parse(world.Http.Requests.Single(r => r.Url.AbsolutePath == "/v1/key/sites/chat").Body).RootElement;
         sent.GetProperty("ownerRef").GetString().Should().Be(world.Owner);
         sent.GetProperty("siteId").GetGuid().Should().Be(Calls.SiteId);
     }
@@ -101,7 +105,7 @@ public sealed class ChatRoutesTests
                       {"number":2,"message":"m","status":"Built","releaseId":"r2","createdAt":"2026-10-01T00:00:00Z"}],
              "totalCount":2,"pageNumber":1,"pageSize":100}
             """);
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
             "event: tool.call\ndata: {\"tool\":\"check_version\"}\n\nevent: tool.result\ndata: {\"tool\":\"check_version\",\"ok\":true}\n\n" +
             $"event: message.delta\ndata: {{\"text\":\"{claim}\"}}\n\nevent: done\ndata: {{}}\n\n")));
         return world;
@@ -131,7 +135,7 @@ public sealed class ChatRoutesTests
     public async Task A_card_says_what_the_turn_charged_and_how_many_checks_passed()
     {
         var world = WithNewVersion("Built", "r4", "r4", """{"checks":[{"name":"tests","ok":true},{"name":"phpstan","ok":true}]}""", "Done.");
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
             "event: usage\ndata: {\"chargedCredits\":3.5,\"remainingCredits\":90}\n\nevent: done\ndata: {}\n\n")));
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Add a gallery" }));
@@ -203,7 +207,6 @@ public sealed class ChatRoutesTests
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r4", HttpStatusCode.OK, """{"number":4,"status":"Built","releaseId":"r4","createdAt":"2026-11-01T00:00:00Z"}""");
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/by-release/r2", HttpStatusCode.OK, """{"number":2,"status":"Built","releaseId":"r2","createdAt":"2026-10-01T00:00:00Z"}""");
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/deployments", HttpStatusCode.OK, """{"items":[],"totalCount":0,"pageNumber":1,"pageSize":1}""");
-        world.Http.On(HttpMethod.Get, "/internal/sites/credits", HttpStatusCode.OK, """{"available":10,"paused":false}""");
 
         var card = (await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "x" }))).Last().Json();
         var state = Calls.Json(await world.ClientAsync(HostRoutes.SiteState));
@@ -288,7 +291,7 @@ public sealed class ChatRoutesTests
     public async Task A_turn_without_a_new_version_shows_no_card()
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
             "event: message.delta\ndata: {\"text\":\"Which colour?\"}\n\nevent: done\ndata: {}\n\n")));
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Change the colour" }));
@@ -304,7 +307,7 @@ public sealed class ChatRoutesTests
         var reads = 0;
         world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", (_, _) => Task.FromResult(
             Interlocked.Increment(ref reads) == 1 ? FakeHttp.Json(HttpStatusCode.OK, world.SiteJson()) : FakeHttp.Json(HttpStatusCode.BadGateway, "{}")));
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse("event: done\ndata: {}\n\n")));
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse("event: done\ndata: {}\n\n")));
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
 
@@ -338,7 +341,7 @@ public sealed class ChatRoutesTests
     {
         var world = WithSite();
         var release = new TaskCompletionSource();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) =>
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) =>
         {
             var pipe = new System.IO.Pipelines.Pipe();
             _ = Task.Run(async () =>
@@ -391,12 +394,12 @@ public sealed class ChatRoutesTests
     /// <param name="code">The refusal code the AI service answers before streaming.</param>
     /// <param name="expected">A fragment the shown sentence must contain.</param>
     [Theory]
-    [InlineData("BUDGET_EXCEEDED", "Not enough")]
+    [InlineData("BUDGET_EXCEEDED", "out of AI credits")]
     [InlineData("SITES_OWNER_PAUSED", "paused")]
     public async Task A_refusal_before_the_stream_is_one_message_event_and_keeps_nothing(string code, string expected)
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", HttpStatusCode.PaymentRequired, $"{{\"type\":\"{code}\"}}");
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", HttpStatusCode.PaymentRequired, $"{{\"type\":\"{code}\"}}");
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
 
@@ -411,13 +414,13 @@ public sealed class ChatRoutesTests
     public async Task A_message_refused_twice_is_never_kept_and_kept_once_when_a_later_turn_is_taken()
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", HttpStatusCode.PaymentRequired, "{\"type\":\"BUDGET_EXCEEDED\"}");
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", HttpStatusCode.PaymentRequired, "{\"type\":\"BUDGET_EXCEEDED\"}");
 
         await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
         await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
         world.Store.Values.Should().NotContainKey("chat:10");
 
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse("event: message.delta\ndata: {\"text\":\"Hello\"}\n\nevent: done\ndata: {}\n\n")));
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse("event: message.delta\ndata: {\"text\":\"Hello\"}\n\nevent: done\ndata: {}\n\n")));
         await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
 
         var history = Calls.Json(await world.ClientAsync(HostRoutes.ChatHistory));
@@ -449,7 +452,7 @@ public sealed class ChatRoutesTests
         var world = WithSite();
         world.Store.Values["conv:10"] = JsonSerializer.Serialize(new { conversationId = Guid.NewGuid() });
         var calls = 0;
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (request, _) => Task.FromResult(++calls == 1
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (request, _) => Task.FromResult(++calls == 1
             ? FakeHttp.Json(HttpStatusCode.NotFound, "{\"type\":\"CONVERSATION_NOT_FOUND\"}")
             : Sse("event: done\ndata: {}\n\n")));
 
@@ -457,42 +460,74 @@ public sealed class ChatRoutesTests
 
         events.Should().BeEmpty();
         calls.Should().Be(2);
-        JsonDocument.Parse(world.Http.Requests.Last(r => r.Url.AbsolutePath == "/internal/sites/chat").Body).RootElement.TryGetProperty("conversationId", out _).Should().BeFalse();
+        JsonDocument.Parse(world.Http.Requests.Last(r => r.Url.AbsolutePath == "/v1/key/sites/chat").Body).RootElement.TryGetProperty("conversationId", out _).Should().BeFalse();
         world.Store.Values.Should().NotContainKey("conv:10");
     }
 
-    /// <summary>Without an active credits service the client is told to order credits.</summary>
+    /// <summary>A client who connected no AI account is told to connect one, and nothing reaches the AI service.</summary>
     [Fact]
-    public async Task Without_an_active_credits_service_the_client_is_told_to_order_credits()
+    public async Task Without_a_connected_ai_account_the_client_is_told_to_connect_one()
     {
         var world = WithSite();
-        world.Host.Services.RemoveAll(service => service.ProductId == 6);
+        world.Store.Values.Remove(AiConnections.StoreKey);
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
 
-        events.Single().Json().GetProperty("text").GetString().Should().Contain("https://panel.example.test/store/ai-hosting");
-        world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath == "/internal/sites/chat");
+        events.Single().Json().GetProperty("text").GetString().Should().Be(Texts.Get(TextKeys.ChatConnectAccount, "en"));
+        world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath.StartsWith("/v1/key/", StringComparison.Ordinal));
+        world.Store.Values.Should().NotContainKey("chat:10");
     }
 
-    /// <summary>Without credits and with no order page address, the sentence names none rather than ending on an empty address (#72).</summary>
+    /// <summary>The key of a turn is the owning client's: another client's stored key does not read and is not sent.</summary>
     [Fact]
-    public async Task Without_credits_and_an_order_address_the_client_is_told_to_contact_support()
+    public async Task A_key_stored_for_another_owner_is_never_sent()
     {
         var world = WithSite();
-        world.Settings["integration:innovayse-sites:orderUrl"] = null;
-        world.Host.Services.RemoveAll(service => service.ProductId == 6);
+        world.ClientRef = "another-client-ref";
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(owner: OwnerRef.FromClientRef("hp1", world.ClientRef)));
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
 
-        events.Single().Json().GetProperty("text").GetString().Should().Be("The AI needs AI credits. Please contact support to get them.");
-        world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath == "/internal/sites/chat");
+        events.Single().Json().GetProperty("text").GetString().Should().Be(Texts.Get(TextKeys.ChatConnectAccount, "en"));
+        world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath.StartsWith("/v1/key/", StringComparison.Ordinal));
+    }
+
+    /// <summary>A turn is sent with the connected client's own key, whatever the request names.</summary>
+    [Fact]
+    public async Task A_turn_is_sent_with_the_clients_own_key_whatever_the_request_names()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse("event: done\ndata: {}\n\n")));
+
+        await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi", key = "aik_from-the-request", ownerRef = "hp1:someone-else" }));
+
+        var sent = world.Http.Requests.Single(r => r.Url.AbsolutePath == "/v1/key/sites/chat");
+        sent.Headers["X-AI-Key"].Should().Be(Calls.ClientKey);
+        JsonDocument.Parse(sent.Body).RootElement.GetProperty("ownerRef").GetString().Should().Be(world.Owner);
+    }
+
+    /// <summary>Running out of credits says so and links to the AI account, before the turn and during it.</summary>
+    /// <param name="duringTheTurn">Whether the refusal arrives as a frame of the stream.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Running_out_of_credits_links_to_the_ai_account(bool duringTheTurn)
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(duringTheTurn
+            ? Sse("event: error\ndata: {\"code\":\"BUDGET_EXCEEDED\"}\n\n")
+            : FakeHttp.Json(HttpStatusCode.PaymentRequired, "{\"type\":\"BUDGET_EXCEEDED\"}")));
+
+        var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
+
+        events.Single().Json().GetProperty("text").GetString().Should().Contain(PluginSettingsTests.AiAccountUrl);
     }
 
     /// <summary>Without a site the client is told to create one.</summary>
     [Fact]
     public async Task Without_a_site_the_client_is_told_to_create_one()
     {
-        var world = new Calls();
+        var world = new Calls().Connect();
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
 
@@ -505,7 +540,7 @@ public sealed class ChatRoutesTests
     {
         var world = WithSite();
         var cancelled = new TaskCompletionSource();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", async (_, ct) =>
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", async (_, ct) =>
         {
             ct.Register(() => cancelled.TrySetResult());
             await Task.Delay(Timeout.Infinite, ct);
@@ -532,12 +567,12 @@ public sealed class ChatRoutesTests
     public async Task An_unread_stream_starts_no_turn_and_keeps_no_message()
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse("event: done\ndata: {}\n\n")));
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse("event: done\ndata: {}\n\n")));
 
         var reply = await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" });
 
         reply.Kind.Should().Be(PluginReplyKind.Stream);
-        world.Http.Requests.Should().NotContain(request => request.PathAndQuery.Contains("/internal/sites/chat", StringComparison.Ordinal));
+        world.Http.Requests.Should().NotContain(request => request.PathAndQuery.Contains("/v1/key/sites/chat", StringComparison.Ordinal));
         world.Store.Values.Should().NotContainKey("chat:10");
     }
 
@@ -547,7 +582,7 @@ public sealed class ChatRoutesTests
     {
         var world = WithSite();
         var cancelled = new TaskCompletionSource();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", async (_, _) =>
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", async (_, _) =>
         {
             var pipe = new System.IO.Pipelines.Pipe();
             await pipe.Writer.WriteAsync(Encoding.UTF8.GetBytes("event: message.delta\ndata: {\"text\":\"first\"}\n\n"));
@@ -620,7 +655,7 @@ public sealed class ChatRoutesTests
     public async Task An_ai_failure_during_the_turn_ends_it_with_a_sentence_and_a_closed_exchange()
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
             "event: message.delta\ndata: {\"text\":\"Working\"}\n\nevent: error\ndata: {\"code\":\"AI_UNAVAILABLE\",\"message\":\"sk-x\"}\n\nevent: done\ndata: {}\n\n")));
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Add a page" }));
@@ -637,7 +672,7 @@ public sealed class ChatRoutesTests
     public async Task An_ai_failure_before_any_answer_is_the_whole_reply()
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
             "event: error\ndata: {\"code\":\"AI_TIMEOUT\"}\n\n")));
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
@@ -659,7 +694,7 @@ public sealed class ChatRoutesTests
     }
 
     /// <summary>The path of the AI service's conversation read.</summary>
-    private const string ConversationPath = "/internal/sites/conversations/";
+    private const string ConversationPath = "/v1/key/sites/conversations/";
 
     /// <summary>A world whose last turn was cut off: the user's message is kept, its answer is not, and the turn is pending.</summary>
     /// <param name="world">The world.</param>
@@ -722,7 +757,7 @@ public sealed class ChatRoutesTests
     {
         var world = WithSite();
         var conversation = Guid.NewGuid();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
             $"event: conversation.started\ndata: {{\"conversationId\":\"{conversation}\"}}\n\nevent: message.delta\ndata: {{\"text\":\"Adding\"}}\n\nevent: done\ndata: {{}}\n\n")));
 
         // The reader leaves after the first word: the host disposes the stream.
@@ -765,7 +800,7 @@ public sealed class ChatRoutesTests
     {
         var world = WithSite();
         var conversation = Guid.NewGuid();
-        world.Http.On(HttpMethod.Post, "/internal/sites/chat", (_, _) => Task.FromResult(Sse(
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
             $"event: conversation.started\ndata: {{\"conversationId\":\"{conversation}\"}}\n\nevent: message.delta\ndata: {{\"text\":\"Done.\"}}\n\nevent: done\ndata: {{}}\n\n")));
         world.Http.On(HttpMethod.Get, ConversationPath, HttpStatusCode.OK, ConversationJson(conversation, false, "Done."));
 

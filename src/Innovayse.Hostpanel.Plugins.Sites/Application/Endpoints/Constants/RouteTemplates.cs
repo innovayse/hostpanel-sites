@@ -31,9 +31,6 @@ internal static class RouteTemplates
     /// <summary>Puts any earlier version on the preview, so the owner can look at it and publish it (POST).</summary>
     public const string SiteVersionRestore = "/services/{serviceId}/site/versions/restore";
 
-    /// <summary>The caller's AI credits (GET).</summary>
-    public const string SiteCredits = "/services/{serviceId}/site/credits";
-
     /// <summary>The chat: POST sends a message as a stream, GET reads the history.</summary>
     public const string Chat = "/services/{serviceId}/site/chat";
 
@@ -55,8 +52,14 @@ internal static class RouteTemplates
     /// <summary>Looks up the elements a reader selected on the preview (POST).</summary>
     public const string SiteSelection = "/services/{serviceId}/site/selection";
 
+    /// <summary>The client's AI account: GET reads its state, POST connects or replaces its key.</summary>
+    public const string AiAccount = "/ai-account";
+
+    /// <summary>Forgets the client's AI key (POST).</summary>
+    public const string AiAccountDisconnect = "/ai-account/disconnect";
+
     /// <summary>The client dashboard card (GET).</summary>
-    public const string DashboardCredits = "/credits";
+    public const string Dashboard = "/dashboard";
 
     /// <summary>The admin overview (GET, admin area).</summary>
     public const string AdminOverview = "/overview";

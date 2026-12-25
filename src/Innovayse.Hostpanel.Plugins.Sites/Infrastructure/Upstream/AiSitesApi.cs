@@ -9,72 +9,37 @@ using Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream.Extensions;
 namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream;
 
 /// <summary>
-/// The calls the plugin makes to the <c>/internal/sites</c> routes of the AI service with its service key (<c>X-Service-Key</c>, Sites
-/// scope): owners' credits, grants, partial revokes, pause and resume, the streamed chat turn and the read of a conversation. The chat's start is
-/// held to the call timeout and its stream to the same limit per silence, never to a total, so a long turn survives.
+/// The calls the plugin makes to the <c>/v1/key/sites</c> routes of the AI service, each with the key of the client it is
+/// for (<c>X-AI-Key</c>), so that client's credits pay: the key check, the streamed chat turn and the read of a conversation.
+/// The plugin holds no key of its own for this service. The chat's start is held to the call timeout and its stream to the
+/// same limit per silence, never to a total, so a long turn survives.
 /// </summary>
 internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
 {
     /// <summary>The named client.</summary>
     public const string ClientName = "innovayse-ai";
 
-    /// <summary>The header the service key goes in.</summary>
-    private const string ServiceKeyHeader = "X-Service-Key";
-
-    /// <summary>The credits of owners; an owner's are below it.</summary>
-    private const string CreditsRoute = "internal/sites/credits";
-
-    /// <summary>The grant of an invoice's credits.</summary>
-    private const string GrantRoute = "internal/sites/credits/grant";
-
-    /// <summary>The partial take-back of an invoice's credits.</summary>
-    private const string RevokeRoute = "internal/sites/credits/revoke";
-
-    /// <summary>The pause of an owner after a lapsed renewal.</summary>
-    private const string PauseRoute = "internal/sites/owners/pause";
-
-    /// <summary>The resume of an owner after a payment.</summary>
-    private const string ResumeRoute = "internal/sites/owners/resume";
-
-    /// <summary>The streamed chat turn.</summary>
-    private const string ChatRoute = "internal/sites/chat";
-
-    /// <summary>The conversations of sites; one is below it.</summary>
-    private const string ConversationsRoute = "internal/sites/conversations";
-
-    /// <summary>The header the operator's AI key goes in, on the key routes, instead of the service key.</summary>
+    /// <summary>The header a client's AI key goes in.</summary>
     private const string AiKeyHeader = "X-AI-Key";
 
-    /// <summary>The prefix of the routes that take an AI key; the service answers them for the key's organization.</summary>
-    private const string KeyRoutes = "v1/key/sites/";
+    /// <summary>The streamed chat turn.</summary>
+    private const string ChatRoute = "v1/key/sites/chat";
 
-    /// <summary>The streamed chat turn, paid with an AI key.</summary>
-    private const string KeyChatRoute = KeyRoutes + "chat";
-
-    /// <summary>The conversations of sites read with an AI key; one is below it.</summary>
-    private const string KeyConversationsRoute = KeyRoutes + "conversations";
+    /// <summary>The conversations of sites; one is below it.</summary>
+    private const string ConversationsRoute = "v1/key/sites/conversations";
 
     /// <summary>The media type of a chat stream; any other answer to a turn is not the contract.</summary>
     private const string EventStreamMediaType = "text/event-stream";
 
-    /// <summary>The escaped form of the colon in an owner reference.</summary>
-    private const string EscapedColon = "%3A";
-
-    /// <summary>The colon, which the AI service routes take unescaped in an owner reference.</summary>
-    private const string Colon = ":";
-
-    /// <summary>The owner of the key check; an owner prefix never holds a dash, so no client has it.</summary>
+    /// <summary>The owner of the reachability check; an owner prefix never holds a dash, so no client has it.</summary>
     private const string ProbeOwner = "status-check:probe";
-
-    /// <summary>The purchase the key check looks up.</summary>
-    private const string ProbePurchase = "status-check";
 
     /// <summary>The clock the chat stream's idle limit is measured on.</summary>
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new instance of the <see cref="AiSitesApi"/> class.</summary>
     /// <param name="clients">Creates the named client.</param>
-    /// <param name="endpoint">The AI service: its address, the service key and the call time limit.</param>
+    /// <param name="endpoint">The AI service: its address and the call time limit; it has no key of the plugin's.</param>
     /// <param name="time">The clock the chat stream's idle limit runs on.</param>
     public AiSitesApi(IHttpClientFactory clients, UpstreamEndpoint endpoint, TimeProvider time)
         : base(clients, endpoint)
@@ -86,136 +51,76 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     protected override string Name => ClientName;
 
     /// <inheritdoc />
-    protected override string KeyHeader => ServiceKeyHeader;
+    protected override string KeyHeader => AiKeyHeader;
 
     /// <summary>
-    /// Gets whether the operator set an AI key. Then the chat and the conversation reads go to the key routes and spend the
-    /// key organization's credits; every other call, and every call without a key, goes as before with the service key.
+    /// Reads a conversation under a reserved owner without a key. The key routes answer 401 to that; any other answer means
+    /// the address is not the AI service, or the service is failing.
     /// </summary>
-    private bool KeyMode => Endpoint.AiKey is not null;
-
-    /// <summary>The key routes carry the AI key and no service key; every other route carries the service key.</summary>
-    /// <param name="request">The request being built.</param>
-    /// <param name="path">The path and query, relative to the base address.</param>
-    protected override void Authenticate(HttpRequestMessage request, string path)
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The service did not answer 401.</exception>
+    public async Task CheckAccessAsync(CancellationToken ct)
     {
-        if (Endpoint.AiKey is { } key && path.StartsWith(KeyRoutes, StringComparison.Ordinal))
+        try
         {
-            request.Headers.Add(AiKeyHeader, key);
+            await SendAsync<object>(HttpMethod.Get, ConversationPath(ProbeOwner, Guid.NewGuid(), Guid.NewGuid()), null, ct);
+        }
+        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.Unauthorized)
+        {
             return;
         }
 
-        base.Authenticate(request, path);
+        throw new UpstreamException(Name, UpstreamErrorCodes.MalformedResponse, 0);
     }
 
     /// <summary>
-    /// Checks the service key with a lookup of a purchase under a reserved owner that no client can have (an owner prefix
-    /// never holds a dash). The service answers 404 for it, which reads no balance and creates nothing; only a refused
-    /// key, a failure or silence is an error.
+    /// Reads a random conversation of a random site with the key: 404 means the service took the key, 401 or 403 that it
+    /// refused it, and anything else that it could not be checked.
     /// </summary>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>A task.</returns>
-    /// <exception cref="UpstreamException">The AI service refused the key, failed or did not answer in time.</exception>
-    public async Task CheckAccessAsync(CancellationToken ct) => _ = await GetGrantAsync(ProbeOwner, ProbePurchase, ct);
-
-    /// <summary>An owner's credits; zero for an owner that never bought any.</summary>
+    /// <param name="key">The key.</param>
     /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The credits.</returns>
-    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
-    public Task<CreditsInfo> GetCreditsAsync(string ownerRef, CancellationToken ct) =>
-        SendForAsync<CreditsInfo>(HttpMethod.Get, OwnerCreditsPath(ownerRef), null, ct);
-
-    /// <summary>Grants an invoice's credits; a replay of the same purchase answers the same.</summary>
-    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
-    /// <param name="credits">The credits the invoice bought.</param>
-    /// <param name="externalRef">The invoice reference.</param>
-    /// <param name="packageCode">The credit package sold.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The grant.</returns>
-    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
-    public Task<GrantInfo> GrantAsync(
-        string ownerRef, decimal credits, string externalRef, string packageCode, CancellationToken ct) =>
-        SendForAsync<GrantInfo>(
-            HttpMethod.Post,
-            GrantRoute,
-            new GrantBody(OwnerRef.Normalize(ownerRef), credits, externalRef, packageCode),
-            ct);
-
-    /// <summary>Takes back an invoice's credits up to a cumulative target.</summary>
-    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
-    /// <param name="externalRef">The invoice reference.</param>
-    /// <param name="refundedCredits">The credits that should have been taken back in total.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The grant after it.</returns>
-    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
-    public Task<GrantInfo> RevokeAsync(
-        string ownerRef, string externalRef, decimal refundedCredits, CancellationToken ct) =>
-        SendForAsync<GrantInfo>(
-            HttpMethod.Post,
-            RevokeRoute,
-            new RevokeBody(OwnerRef.Normalize(ownerRef), externalRef, refundedCredits),
-            ct);
-
-    /// <summary>One purchase of an owner, or null when the owner has none under that reference.</summary>
-    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
-    /// <param name="externalRef">The invoice reference.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The grant, or null.</returns>
-    /// <exception cref="UpstreamException">The AI service refused (other than 404), failed or timed out.</exception>
-    public async Task<GrantInfo?> GetGrantAsync(string ownerRef, string externalRef, CancellationToken ct)
+    /// <returns>The verdict.</returns>
+    public async Task<AiKeyVerdict> CheckKeyAsync(AiApiKey key, string ownerRef, CancellationToken ct)
     {
-        var path = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{OwnerCreditsPath(ownerRef)}/grants/{Uri.EscapeDataString(externalRef)}");
         try
         {
-            return await SendForAsync<GrantInfo>(HttpMethod.Get, path, null, ct);
+            await SendAsync<object>(HttpMethod.Get, ConversationPath(ownerRef, Guid.NewGuid(), Guid.NewGuid()), null, ct, key.Value);
+            return AiKeyVerdict.Unchecked;
         }
         catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
         {
-            return null;
+            return AiKeyVerdict.Taken;
+        }
+        catch (UpstreamException ex) when (ex.Status is (int)HttpStatusCode.Unauthorized or (int)HttpStatusCode.Forbidden)
+        {
+            return new AiKeyVerdict(false, ex.Code, ex.Status);
+        }
+        catch (UpstreamException)
+        {
+            return AiKeyVerdict.Unchecked;
         }
     }
-
-    /// <summary>Pauses an owner after a lapsed renewal.</summary>
-    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
-    /// <param name="externalRef">The lapsed invoice.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>A task.</returns>
-    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
-    public Task PauseAsync(string ownerRef, string externalRef, CancellationToken ct) =>
-        SendAsync<object>(
-            HttpMethod.Post, PauseRoute, new OwnerInvoiceBody(OwnerRef.Normalize(ownerRef), externalRef), ct);
-
-    /// <summary>Resumes an owner after a payment.</summary>
-    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
-    /// <param name="externalRef">The paid invoice.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>A task.</returns>
-    /// <exception cref="UpstreamException">The AI service refused, failed or did not answer in time.</exception>
-    public Task ResumeAsync(string ownerRef, string externalRef, CancellationToken ct) =>
-        SendAsync<object>(
-            HttpMethod.Post, ResumeRoute, new OwnerInvoiceBody(OwnerRef.Normalize(ownerRef), externalRef), ct);
 
     /// <summary>
     /// A conversation of an owner's site; null for 404 (unknown to that owner and site) and 405 (an older AI service
     /// without the route), so the caller keeps its own history as it is.
     /// </summary>
+    /// <param name="key">The key of the site's owner.</param>
     /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
     /// <param name="siteId">The site.</param>
     /// <param name="conversationId">The conversation.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The conversation, or null.</returns>
     /// <exception cref="UpstreamException">The AI service refused otherwise, failed or did not answer in time.</exception>
-    public async Task<ConversationInfo?> GetConversationAsync(string ownerRef, Guid siteId, Guid conversationId, CancellationToken ct)
+    public async Task<ConversationInfo?> GetConversationAsync(
+        AiApiKey key, string ownerRef, Guid siteId, Guid conversationId, CancellationToken ct)
     {
-        var path = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{(KeyMode ? KeyConversationsRoute : ConversationsRoute)}/{conversationId}?ownerRef={Uri.EscapeDataString(OwnerRef.Normalize(ownerRef))}&siteId={siteId}");
         try
         {
-            return await SendForAsync<ConversationInfo>(HttpMethod.Get, path, null, ct);
+            return await SendForAsync<ConversationInfo>(
+                HttpMethod.Get, ConversationPath(ownerRef, siteId, conversationId), null, ct, key.Value);
         }
         catch (UpstreamException ex) when (ex.Status is (int)HttpStatusCode.NotFound or (int)HttpStatusCode.MethodNotAllowed)
         {
@@ -228,11 +133,12 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// are read, so the turn starts only when someone reads it. The headers must arrive within the call timeout; after
     /// that the stream is held only to the same limit per silence (see <see cref="SseReader"/>).
     /// </summary>
+    /// <param name="key">The key of the site's owner.</param>
     /// <param name="request">The turn.</param>
     /// <param name="ct">Cancels the turn, while starting and while its frames are read.</param>
     /// <returns>The turn.</returns>
     /// <exception cref="UpstreamException">The AI service could not be reached or did not start the turn in time.</exception>
-    public async Task<ChatTurn> StartChatAsync(ChatInstruction request, CancellationToken ct)
+    public async Task<ChatTurn> StartChatAsync(AiApiKey key, ChatInstruction request, CancellationToken ct)
     {
         // The start's own token: it bounds the wait for the headers and for a refusal's body, and is disposed before
         // the frames are read, so it can never cut a stream that is still talking.
@@ -243,7 +149,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
         try
         {
             response = await SendRawAsync(
-                HttpMethod.Post, KeyMode ? KeyChatRoute : ChatRoute, request.ToBody(), HttpCompletionOption.ResponseHeadersRead, start.Token);
+                HttpMethod.Post, ChatRoute, request.ToBody(), HttpCompletionOption.ResponseHeadersRead, start.Token, key.Value);
             if (response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == EventStreamMediaType)
             {
                 var streaming = response;
@@ -272,6 +178,15 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
         }
     }
 
+    /// <summary>The path of one conversation of an owner's site.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
+    /// <param name="siteId">The site.</param>
+    /// <param name="conversationId">The conversation.</param>
+    /// <returns>The path and query.</returns>
+    private static string ConversationPath(string ownerRef, Guid siteId, Guid conversationId) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{ConversationsRoute}/{conversationId}?ownerRef={Uri.EscapeDataString(OwnerRef.Normalize(ownerRef))}&siteId={siteId}");
+
     /// <summary>Reads the frames of a stream lazily, one event at a time, and disposes the response at the end.</summary>
     /// <param name="response">The streaming response.</param>
     /// <param name="ct">Cancellation token, which ends the turn.</param>
@@ -288,16 +203,4 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
             }
         }
     }
-
-    /// <summary>The credits path of an owner.</summary>
-    /// <param name="ownerRef">The owner reference.</param>
-    /// <returns>The path, e.g. <c>internal/sites/credits/hp1:abc</c>.</returns>
-    private static string OwnerCreditsPath(string ownerRef) =>
-        string.Create(CultureInfo.InvariantCulture, $"{CreditsRoute}/{Owner(ownerRef)}");
-
-    /// <summary>An owner reference as a path segment.</summary>
-    /// <param name="ownerRef">The owner reference.</param>
-    /// <returns>The normalised, escaped reference, its colon left as is.</returns>
-    private static string Owner(string ownerRef) =>
-        Uri.EscapeDataString(OwnerRef.Normalize(ownerRef)).Replace(EscapedColon, Colon, StringComparison.Ordinal);
 }

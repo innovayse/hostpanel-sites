@@ -5,13 +5,16 @@ using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Host;
 using Innovayse.Hostpanel.Plugins.Sites.Application;
-using Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Fulfilment;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.AiAccount;
+using Innovayse.Hostpanel.Plugins.Sites.Domain;
+using Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Security;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
 /// <summary>
-/// One client's world for route tests: its services (live 10 on product 4, credits 12 on product 6), its store, the fake upstreams, a capturing logger, and calls of the plugin as the host makes them.
+/// One client's world for route tests: its services (live 10 on product 4, another 12 on product 6), its store, the fake upstreams, a capturing logger, and calls of the plugin as the host makes them.
 /// </summary>
 public sealed class Calls
 {
@@ -24,7 +27,19 @@ public sealed class Calls
     /// <summary>The preview domain of the site: a subdomain of the live service's domain.</summary>
     public const string PreviewDomain = "preview.bakery.example.test";
 
-    /// <summary>The host API of a client call: the live and credits services of this client.</summary>
+    /// <summary>The plugin-scoped client reference of the test client.</summary>
+    public const string TestClientRef = "Zq-8_client-ref";
+
+    /// <summary>The API key the test client issued in their AI account; invented.</summary>
+    public const string ClientKey = "aik_CLIENTSECRET0123456789abcdefghijklmnopqrs-_";
+
+    /// <summary>The test client's owner reference under the <c>hp1</c> prefix.</summary>
+    public static string TestOwner => OwnerRef.FromClientRef("hp1", TestClientRef);
+
+    /// <summary>The data protection the plugins of this world share, as one host's plugins share its key ring.</summary>
+    public EphemeralDataProtectionProvider Protection { get; } = new();
+
+    /// <summary>The host API of a client call: the services of this client.</summary>
     public FakeHostApi Host { get; } = new FakeHostApi().With(Prod, 4, domain: "bakery.example.test").With(12, 6).WithoutBinding(12);
 
     /// <summary>Whether the host of a client call offers the hosting capability; false makes it an older host with the base API only.</summary>
@@ -58,10 +73,10 @@ public sealed class Calls
     public Dictionary<string, string?> Settings { get; } = PluginSettingsTests.Valid();
 
     /// <summary>The plugin-scoped client reference the host binds to a client call; empty means no client.</summary>
-    public string ClientRef { get; set; } = FulfilmentTestData.ClientRef;
+    public string ClientRef { get; set; } = TestClientRef;
 
     /// <summary>This client's owner reference, as the plugin derives it from the client reference.</summary>
-    public string Owner => FulfilmentTestData.Owner;
+    public string Owner => TestOwner;
 
     /// <summary>The site as the site service answers it.</summary>
     /// <param name="livePreview">The release live on the preview, or null.</param>
@@ -76,7 +91,17 @@ public sealed class Calls
 
     /// <summary>The plugin, built as the host builds it.</summary>
     /// <returns>The plugin.</returns>
-    public SitesPlugin Plugin() => new(PluginSettingsTests.Config(Settings), Http, Logs.For<SitesPlugin>(), TimeProvider.System);
+    public SitesPlugin Plugin() => new(PluginSettingsTests.Config(Settings), Http, Logs.For<SitesPlugin>(), TimeProvider.System, Protection);
+
+    /// <summary>Stores <see cref="ClientKey"/> as the client's connected AI account, encrypted as the plugin stores it.</summary>
+    /// <returns>This world.</returns>
+    public Calls Connect()
+    {
+        AiApiKey.TryParse(ClientKey, out var key).Should().BeTrue();
+        var cipher = new DataProtectionAiKeyProtector(Protection).Protect(key!, Owner);
+        Store.Values[AiConnections.StoreKey] = JsonSerializer.Serialize(new { cipher, connectedAt = DateTimeOffset.UnixEpoch }, HostJson);
+        return this;
+    }
 
     /// <summary>Calls a route on the live service.</summary>
     /// <param name="route">The route.</param>

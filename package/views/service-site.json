@@ -20,15 +20,49 @@
     },
     {
       "kind": "stat",
-      "id": "credits",
-      "label": "site.credits",
-      "source": {
-        "route": {
-          "method": "get",
-          "path": "/services/{serviceId}/site/credits"
-        },
-        "field": "available"
+      "id": "accountStatus",
+      "label": "site.aiAccount",
+      "format": "badge",
+      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "statusText" }
+    },
+    {
+      "kind": "stat",
+      "id": "accountKey",
+      "label": "aiAccount.keyPrefix",
+      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "keyPrefix" },
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
+    },
+    {
+      "kind": "link",
+      "id": "accountCredits",
+      "label": "site.addCredits",
+      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "accountUrl" },
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
+    },
+    {
+      "kind": "form",
+      "id": "accountReplace",
+      "title": "aiAccount.replaceTitle",
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true },
+      "fields": [
+        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true }
+      ],
+      "submit": {
+        "route": { "method": "post", "path": "/ai-account" },
+        "label": "aiAccount.replace",
+        "resetOnSuccess": true,
+        "refresh": ["accountStatus", "accountKey"]
       }
+    },
+    {
+      "kind": "action",
+      "id": "accountDisconnect",
+      "label": "aiAccount.disconnect",
+      "route": { "method": "post", "path": "/ai-account/disconnect" },
+      "confirm": "aiAccount.disconnectConfirm",
+      "style": "danger",
+      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true },
+      "refresh": ["accountStatus", "accountKey", "accountCredits", "accountReplace", "accountDisconnect"]
     },
     {
       "kind": "link",

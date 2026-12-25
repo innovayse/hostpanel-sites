@@ -90,7 +90,7 @@ public sealed class ChatEventMapperTests
     /// <param name="code">The error code the upstream answers with.</param>
     /// <param name="expected">A fragment the shown sentence must contain.</param>
     [Theory]
-    [InlineData("BUDGET_EXCEEDED", "Not enough")]
+    [InlineData("BUDGET_EXCEEDED", "out of AI credits")]
     [InlineData("SITES_OWNER_PAUSED", "paused")]
     [InlineData("AI_UNAVAILABLE", "temporarily unavailable")]
     public void An_error_is_a_sentence_by_code_never_the_upstream_message(string code, string expected)
@@ -114,13 +114,16 @@ public sealed class ChatEventMapperTests
     [InlineData("AI_TIMEOUT", "en", "too long")]
     [InlineData("AI_PROVIDER_MISCONFIGURED", "en", "We have been notified")]
     [InlineData("AI_TIER_NOT_ROUTABLE", "en", "We have been notified")]
-    [InlineData("HTTP_401", "en", "We have been notified")]
-    [InlineData("BUDGET_EXCEEDED", "en", "Not enough AI credits")]
-    [InlineData("AI_KEY_MISSING", "en", "AI key is missing")]
+    [InlineData("HTTP_401", "en", "not valid")]
+    [InlineData("HTTP_403", "en", "issued for another account")]
+    [InlineData("HTTP_429", "en", "usage limit")]
+    [InlineData("BUDGET_EXCEEDED", "en", "out of AI credits")]
+    [InlineData("AI_KEY_MISSING", "en", "No AI key reached")]
     [InlineData("AI_KEY_INVALID", "en", "not valid")]
     [InlineData("AI_KEY_REVOKED", "en", "AI key was revoked")]
+    [InlineData("AI_KEY_OWNER_FORBIDDEN", "en", "issued for another account")]
     [InlineData("AI_KEY_EXPIRED", "ru", "истёк")]
-    [InlineData("AI_KEY_MISSING", "hy", "բացակայում է")]
+    [InlineData("AI_KEY_MISSING", "hy", "չի հասել")]
     [InlineData("SOMETHING_ELSE", "en", "could not finish")]
     [InlineData("AI_RATE_LIMITED", "ru", "лимит")]
     [InlineData("AI_PROVIDER_MISCONFIGURED", "ru", "уведомлены")]
@@ -134,7 +137,7 @@ public sealed class ChatEventMapperTests
     [Fact]
     public void Failure_classes_do_not_collapse_into_one_sentence()
     {
-        string[] codes = ["AI_RATE_LIMITED", "CONCURRENCY_LIMITED", "AI_UNAVAILABLE", "AI_TIMEOUT", "AI_PROVIDER_MISCONFIGURED", "BUDGET_EXCEEDED", "AI_KEY_MISSING", "AI_KEY_INVALID", "AI_KEY_REVOKED", "AI_KEY_EXPIRED", "AI_INVALID_REQUEST"];
+        string[] codes = ["AI_RATE_LIMITED", "CONCURRENCY_LIMITED", "AI_UNAVAILABLE", "AI_TIMEOUT", "AI_PROVIDER_MISCONFIGURED", "BUDGET_EXCEEDED", "AI_KEY_MISSING", "AI_KEY_INVALID", "AI_KEY_REVOKED", "AI_KEY_EXPIRED", "AI_KEY_OWNER_FORBIDDEN", "AI_INVALID_REQUEST"];
 
         codes.Select(code => ChatEventMapper.ErrorText(code, "en")).Distinct().Should().HaveCount(codes.Length);
     }

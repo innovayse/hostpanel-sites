@@ -3,14 +3,13 @@ using System.Net.Sockets;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
-using Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Fulfilment;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Security;
 
 /// <summary>
-/// Every route and hook, against upstreams that fail in every way and echo the keys back: no reply, event, stored
+/// Every route and the status line, against upstreams that fail in every way and echo the keys back: no reply, event, stored
 /// record, exception message or log line carries a key, a private key, an owner reference, a site id, an account user
 /// or an internal address.
 /// </summary>
@@ -19,7 +18,7 @@ public sealed class NoSecretLeakTests
     /// <summary>What must never reach a client: keys, private keys, the owner, the site id, upstream accounts, names and paths.</summary>
     private static readonly string[] Secrets =
     [
-        PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, PluginSettingsTests.CreditsAiKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix, FulfilmentTestData.Owner,
+        PluginSettingsTests.SitesKey, Calls.ClientKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix, Calls.TestOwner,
         Calls.SiteId.ToString(), "u10", "sites.example.test", "ai.example.test", "/srv/secret",
     ];
 
@@ -32,11 +31,10 @@ public sealed class NoSecretLeakTests
     /// <returns>The prepared world.</returns>
     private static Calls Hostile(string failure)
     {
-        var world = new Calls();
+        var world = new Calls().Connect();
         world.Settings["integration:innovayse-sites:upstreamTimeoutSeconds"] = "1";
-        world.Settings["integration:innovayse-sites:creditsAiKey"] = PluginSettingsTests.CreditsAiKey;
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
-        var echo = $"{{\"type\":\"BOOM\",\"detail\":\"{PluginSettingsTests.SitesKey} {PluginSettingsTests.AiKey} {PluginSettingsTests.CreditsAiKey} /srv/secret u10\"}}";
+        var echo = $"{{\"type\":\"BOOM\",\"detail\":\"{PluginSettingsTests.SitesKey} {Calls.ClientKey} /srv/secret u10\"}}";
         Func<SeenRequest, CancellationToken, Task<HttpResponseMessage>> answer = failure switch
         {
             "401" => (_, _) => Task.FromResult(FakeHttp.Json(HttpStatusCode.Unauthorized, echo)),
@@ -46,7 +44,7 @@ public sealed class NoSecretLeakTests
                 HttpRequestError.ConnectionError, "Connection refused (ai.example.test:5101) /srv/secret u10", new SocketException((int)SocketError.ConnectionRefused)),
             "malformed" => (_, _) => Task.FromResult(FakeHttp.Json(HttpStatusCode.OK, "{not json " + PluginSettingsTests.SitesKey)),
             _ => (request, _) => Task.FromResult(request.Url.AbsolutePath.EndsWith("/chat", StringComparison.Ordinal)
-                ? Sse($"event: error\ndata: {{\"code\":\"X\",\"message\":\"{PluginSettingsTests.AiKey} /srv/secret\"}}\n\nevent: done\ndata: {{}}\n\n")
+                ? Sse($"event: error\ndata: {{\"code\":\"X\",\"message\":\"{Calls.ClientKey} /srv/secret\"}}\n\nevent: done\ndata: {{}}\n\n")
                 : FakeHttp.Json(HttpStatusCode.InternalServerError, echo)),
         };
         foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post, HttpMethod.Put })
@@ -102,7 +100,7 @@ public sealed class NoSecretLeakTests
     }
 
     /// <summary>What the plugin's own server-side records may hold (the site id) but never a key.</summary>
-    private static readonly string[] Keys = [PluginSettingsTests.SitesKey, PluginSettingsTests.AiKey, PluginSettingsTests.CreditsAiKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix];
+    private static readonly string[] Keys = [PluginSettingsTests.SitesKey, Calls.ClientKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix];
 
     /// <summary>Asserts a text holds none of the secrets.</summary>
     /// <param name="text">What was shown, stored or logged.</param>
@@ -122,7 +120,11 @@ public sealed class NoSecretLeakTests
     [MemberData(nameof(Failures))]
     public async Task No_route_leaks_whatever_the_upstream_does(string failure)
     {
-        foreach (var route in new[] { HostRoutes.SiteGet, HostRoutes.SiteVersions, HostRoutes.SitePublish, HostRoutes.SiteCredits, HostRoutes.ChatSend, HostRoutes.ChatHistory, HostRoutes.SiteCreate, HostRoutes.SitePreviewLink, HostRoutes.DashboardCredits })
+        foreach (var route in new[]
+        {
+            HostRoutes.SiteGet, HostRoutes.SiteVersions, HostRoutes.SitePublish, HostRoutes.ChatSend, HostRoutes.ChatHistory, HostRoutes.SiteCreate, HostRoutes.SitePreviewLink,
+            HostRoutes.Dashboard, HostRoutes.AiAccountConnect, HostRoutes.AiAccountDisconnect,
+        })
         {
             var world = Hostile(failure);
             if (route == HostRoutes.SiteCreate)
@@ -130,13 +132,32 @@ public sealed class NoSecretLeakTests
                 world.Store.Values.Clear();
             }
 
-            var body = route == HostRoutes.ChatSend ? (object)new { message = "Hi" } : new { name = "Bakery", slug = "bakery" };
-            var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(route, body, route == HostRoutes.DashboardCredits ? null : "10"), CancellationToken.None));
+            var body = route == HostRoutes.ChatSend ? (object)new { message = "Hi" }
+                : route == HostRoutes.AiAccountConnect ? (object)new { key = Calls.ClientKey }
+                : new { name = "Bakery", slug = "bakery" };
+            var ofNoService = route == HostRoutes.Dashboard || route == HostRoutes.AiAccountConnect || route == HostRoutes.AiAccountDisconnect;
+            var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(route, body, ofNoService ? null : "10"), CancellationToken.None));
 
             ShouldNotLeak(text, $"{route} reply ({failure})");
             ShouldNotLeak(world.Store.Dump(), $"{route} store ({failure})", Keys);
             ShouldNotLeak(string.Join("\n", world.Logs.Lines), $"{route} logs ({failure})");
         }
+    }
+
+    /// <summary>
+    /// The account read shows the owner reference, which the client needs to create a key, and never the key itself.
+    /// </summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task The_account_read_shows_the_connection_code_and_never_the_key()
+    {
+        var world = new Calls().Connect();
+
+        var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(HostRoutes.AiAccountGet, null, null), CancellationToken.None));
+
+        text.Should().Contain(world.Owner).And.NotContain(Calls.ClientKey);
+        world.Store.Dump().Should().NotContain(Calls.ClientKey);
+        string.Join("\n", world.Logs.Lines).Should().NotContain(Calls.ClientKey);
     }
 
     /// <summary>
@@ -167,35 +188,17 @@ public sealed class NoSecretLeakTests
             .Should().OnlyContain(request => !request.Body.Contains(FakeHostApi.PasswordPrefix, StringComparison.Ordinal));
     }
 
-    /// <summary>No hook or status line leaks whatever the upstream does.</summary>
+    /// <summary>No status line leaks whatever the upstream does.</summary>
     /// <param name="failure">Which way the upstreams fail.</param>
     [Theory]
     [MemberData(nameof(Failures))]
-    public async Task No_hook_or_status_line_leaks_whatever_the_upstream_does(string failure)
+    public async Task No_status_line_leaks_whatever_the_upstream_does(string failure)
     {
         var world = Hostile(failure);
-        var plugin = world.Plugin();
-        var hooks = new Func<Task>[]
-        {
-            () => plugin.OnInvoicePaidAsync(FulfilmentTestData.Paid(FulfilmentTestData.CreditsLine()), CancellationToken.None),
-            () => plugin.AdviseRefundAsync(FulfilmentTestData.Advice(10m, FulfilmentTestData.CreditsLine()), CancellationToken.None),
-            () => plugin.OnInvoiceRefundedAsync(FulfilmentTestData.Refunded(10m, FulfilmentTestData.CreditsLine()), CancellationToken.None),
-            () => plugin.OnSubscriptionLapsedAsync(FulfilmentTestData.Lapsed(FulfilmentTestData.CreditsLine()), CancellationToken.None),
-        };
 
-        foreach (var hook in hooks)
-        {
-            try
-            {
-                await hook();
-            }
-            catch (Exception ex)
-            {
-                ShouldNotLeak(ex.ToString(), $"hook exception ({failure})");
-            }
-        }
+        var report = await world.Plugin().GetStatusAsync(CancellationToken.None);
 
-        ShouldNotLeak((await plugin.GetStatusAsync(CancellationToken.None)).Detail!, $"status ({failure})");
-        ShouldNotLeak(string.Join("\n", world.Logs.Lines), $"hook logs ({failure})");
+        ShouldNotLeak(report.Detail!, $"status ({failure})");
+        ShouldNotLeak(string.Join("\n", world.Logs.Lines), $"status logs ({failure})");
     }
 }

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Ui;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.AiAccount;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Chat;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
@@ -52,6 +53,9 @@ internal sealed class ChatRoutes
     /// <summary>The AI service.</summary>
     private readonly IAiSitesApi _ai;
 
+    /// <summary>The clients' connected AI accounts; a chat spends the credits of the site owner's.</summary>
+    private readonly AiConnections _connections;
+
     /// <summary>The site service, for the edit scope of a turn.</summary>
     private readonly ISitesApi _sitesApi;
 
@@ -70,16 +74,18 @@ internal sealed class ChatRoutes
     /// <summary>Initializes a new instance of the <see cref="ChatRoutes"/> class.</summary>
     /// <param name="settings">The settings.</param>
     /// <param name="ai">The AI service.</param>
+    /// <param name="connections">The clients' connected AI accounts.</param>
     /// <param name="sitesApi">The site service, for the edit scope of a turn.</param>
     /// <param name="sites">Reads the site behind the service.</param>
     /// <param name="selection">Checks the elements selected on the preview.</param>
     /// <param name="results">Writes the card closing a turn.</param>
     /// <param name="logger">Logger.</param>
     public ChatRoutes(
-        PluginSettings settings, IAiSitesApi ai, ISitesApi sitesApi, SiteRoutes sites, SelectionResolver selection, TurnResults results, ILogger logger)
+        PluginSettings settings, IAiSitesApi ai, AiConnections connections, ISitesApi sitesApi, SiteRoutes sites, SelectionResolver selection, TurnResults results, ILogger logger)
     {
         _settings = settings;
         _ai = ai;
+        _connections = connections;
         _sitesApi = sitesApi;
         _sites = sites;
         _selection = selection;
@@ -88,7 +94,7 @@ internal sealed class ChatRoutes
     }
 
     /// <summary>
-    /// Sends a message. A refusal before the turn (no site, no credits, suspended hosting) is a one-event stream the chat
+    /// Sends a message. A refusal before the turn (no site, no connected AI account, suspended hosting) is a one-event stream the chat
     /// block shows. The turn itself, from keeping the message to the last event, runs only while the host reads the stream.
     /// </summary>
     /// <param name="route">The route context.</param>
@@ -133,21 +139,18 @@ internal sealed class ChatRoutes
             return problem ?? One(Texts.Get(TextKeys.ChatNoSite, route.Language));
         }
 
-        if (!route.Services.HasActiveCredits)
+        if (await _connections.FindAsync(route.Call.Store, route.Owner, ct) is not { } connection)
         {
-            // Without an order page the sentence names none rather than ending on an empty address (#72).
-            return One(_settings.OrderUrl is { } order
-                ? Texts.Get(TextKeys.ChatOrderCredits, route.Language, order.ToString())
-                : Texts.Get(TextKeys.ChatOrderCreditsNoLink, route.Language));
+            return One(Texts.Get(TextKeys.ChatConnectAccount, route.Language));
         }
 
         if (claim is null)
         {
             await EndScopeAsync(site.Id, ct);
-            return PluginReply.Stream(TurnAsync(route, site, message, message, CancellationToken.None));
+            return PluginReply.Stream(TurnAsync(route, connection.Key, site, message, message, CancellationToken.None));
         }
 
-        return await ScopedAsync(route, site, message, claim, ct);
+        return await ScopedAsync(route, connection.Key, site, message, claim, ct);
     }
 
     /// <summary>
@@ -156,12 +159,13 @@ internal sealed class ChatRoutes
     /// that lookup alone.
     /// </summary>
     /// <param name="route">The route context.</param>
+    /// <param name="key">The key of the site's owner.</param>
     /// <param name="site">The site.</param>
     /// <param name="message">The customer's message.</param>
     /// <param name="claim">The well-formed claim.</param>
     /// <param name="ct">The request's cancellation token.</param>
     /// <returns>The stream, or a problem; the selection stays the reader's to make again.</returns>
-    private async Task<PluginReply> ScopedAsync(RouteContext route, SiteInfo site, string message, SelectionClaim claim, CancellationToken ct)
+    private async Task<PluginReply> ScopedAsync(RouteContext route, AiApiKey key, SiteInfo site, string message, SelectionClaim claim, CancellationToken ct)
     {
         var selected = await _selection.ResolveAsync(site, claim, ct);
         switch (selected.Check)
@@ -194,7 +198,7 @@ internal sealed class ChatRoutes
         }
 
         var prompt = SelectionPrompt.Compose(message, version, selected.Known);
-        return PluginReply.Stream(TurnAsync(route, site, message, prompt, CancellationToken.None));
+        return PluginReply.Stream(TurnAsync(route, key, site, message, prompt, CancellationToken.None));
     }
 
     /// <summary>
@@ -264,7 +268,7 @@ internal sealed class ChatRoutes
         }
 
         var (site, _) = await _sites.SiteAsync(route, ct);
-        if (site is null)
+        if (site is null || await _connections.FindAsync(route.Call.Store, route.Owner, ct) is not { } connection)
         {
             return (chat, false);
         }
@@ -272,7 +276,7 @@ internal sealed class ChatRoutes
         ConversationInfo? conversation;
         try
         {
-            conversation = await _ai.GetConversationAsync(route.Owner, site.Id, conversationId, ct);
+            conversation = await _ai.GetConversationAsync(connection.Key, route.Owner, site.Id, conversationId, ct);
         }
         catch (UpstreamException ex)
         {
@@ -332,14 +336,15 @@ internal sealed class ChatRoutes
     }
 
     /// <summary>Starts a turn; an AI service out of reach is a refusal like any other, shown in the stream.</summary>
+    /// <param name="key">The key of the site's owner.</param>
     /// <param name="request">The turn.</param>
     /// <param name="ct">The stream's cancellation token.</param>
     /// <returns>The turn.</returns>
-    private async Task<ChatTurn> StartAsync(ChatInstruction request, CancellationToken ct)
+    private async Task<ChatTurn> StartAsync(AiApiKey key, ChatInstruction request, CancellationToken ct)
     {
         try
         {
-            return await _ai.StartChatAsync(request, ct);
+            return await _ai.StartChatAsync(key, request, ct);
         }
         catch (UpstreamException ex)
         {
@@ -362,9 +367,15 @@ internal sealed class ChatRoutes
             _logger.LogInformation("The AI refused a turn of service {ServiceId}: {Code}", route.ServiceId, failure.Code);
         }
 
-        var text = ChatEventMapper.ErrorText(failure.Code, route.Language);
-        return failure.Code == UpstreamCodes.BudgetExceeded && _settings.OrderUrl is { } order ? $"{text} {order}" : text;
+        return WithTopUp(failure.Code, ChatEventMapper.ErrorText(failure.Code, route.Language));
     }
+
+    /// <summary>A failure sentence, followed by the AI account address when the account is out of credits and the operator set one.</summary>
+    /// <param name="code">The AI service's code, or null.</param>
+    /// <param name="text">The sentence.</param>
+    /// <returns>The sentence as shown.</returns>
+    private string WithTopUp(string? code, string text) =>
+        code == UpstreamCodes.BudgetExceeded && _settings.AiAccountUrl is { } account ? $"{text} {account.Url}" : text;
 
     /// <summary>A stream of one refusal sentence, which the chat block shows as the reply.</summary>
     /// <param name="text">The sentence.</param>
@@ -423,19 +434,20 @@ internal sealed class ChatRoutes
     /// and the chat block take that as the end of the turn.
     /// </summary>
     /// <param name="route">The route context.</param>
+    /// <param name="key">The key of the site's owner.</param>
     /// <param name="site">The site.</param>
     /// <param name="message">The customer's message, which the history keeps.</param>
     /// <param name="prompt">What the AI receives: the message, with a scoped turn's instructions around it.</param>
     /// <param name="ct">The token the host enumerates the stream with; it ends the turn when the caller leaves.</param>
     /// <returns>The chat block's events.</returns>
-    private async IAsyncEnumerable<PluginEvent> TurnAsync(RouteContext route, SiteInfo site, string message, string prompt, [EnumeratorCancellation] CancellationToken ct)
+    private async IAsyncEnumerable<PluginEvent> TurnAsync(RouteContext route, AiApiKey key, SiteInfo site, string message, string prompt, [EnumeratorCancellation] CancellationToken ct)
     {
         var conversation = await route.Links.ConversationAsync(route.ServiceId, ct);
-        var turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, conversation, prompt, route.Language), ct);
+        var turn = await StartAsync(key, new ChatInstruction(route.Owner, site.Id, conversation, prompt, route.Language), ct);
         if (turn.Failure is { Code: UpstreamCodes.ConversationNotFound } && conversation is not null)
         {
             await route.Links.ForgetConversationAsync(route.ServiceId, ct);
-            turn = await StartAsync(new ChatInstruction(route.Owner, site.Id, null, prompt, route.Language), ct);
+            turn = await StartAsync(key, new ChatInstruction(route.Owner, site.Id, null, prompt, route.Language), ct);
         }
 
         if (turn.Failure is { } failure)
@@ -483,8 +495,9 @@ internal sealed class ChatRoutes
                 continue;
             }
 
-            if (step.Failure is { } sentence)
+            if (step.Failure is { } failed)
             {
+                var sentence = WithTopUp(step.FailureCode, failed);
                 answer.Append(answer.Length == 0 ? sentence : PartSeparator + sentence);
                 yield return ChatEventMapper.Event(PluginChatEvents.Issue, sentence);
             }

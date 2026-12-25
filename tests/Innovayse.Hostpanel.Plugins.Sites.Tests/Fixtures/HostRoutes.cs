@@ -30,9 +30,6 @@ public static class HostRoutes
     /// <summary>Puts any earlier version on the preview.</summary>
     public static readonly HostRoute SiteVersionRestore = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteVersionRestore);
 
-    /// <summary>Reads the caller's AI credits on the service tab.</summary>
-    public static readonly HostRoute SiteCredits = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteCredits);
-
     /// <summary>Reads the top line of the builder.</summary>
     public static readonly HostRoute SiteState = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteState);
 
@@ -60,8 +57,17 @@ public static class HostRoutes
     /// <summary>Reads whether the AI still works on the last message.</summary>
     public static readonly HostRoute ChatStatus = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.ChatStatus);
 
+    /// <summary>Reads the client's AI account connection.</summary>
+    public static readonly HostRoute AiAccountGet = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.AiAccount);
+
+    /// <summary>Connects or replaces the client's AI account key.</summary>
+    public static readonly HostRoute AiAccountConnect = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.AiAccount);
+
+    /// <summary>Removes the client's AI account key.</summary>
+    public static readonly HostRoute AiAccountDisconnect = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.AiAccountDisconnect);
+
     /// <summary>Reads the client dashboard card.</summary>
-    public static readonly HostRoute DashboardCredits = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.DashboardCredits);
+    public static readonly HostRoute Dashboard = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Dashboard);
 
     /// <summary>Reads the admin overview.</summary>
     public static readonly HostRoute AdminOverview = new(PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminOverview);
