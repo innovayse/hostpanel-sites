@@ -12,9 +12,9 @@ public sealed class AiApiKeyTests
     {
         AiApiKey.TryParse($"  {Calls.ClientKey}\n", out var key).Should().BeTrue();
 
-        key.Value.Should().Be(Calls.ClientKey);
-        key.DisplayPrefix.Should().Be(Calls.ClientKey[..12]);
-        key.ToString().Should().NotContain(Calls.ClientKey);
+        key!.Value.Should().Be(Calls.ClientKey);
+        key!.DisplayPrefix.Should().Be(Calls.ClientKey[..12]);
+        key!.ToString().Should().NotContain(Calls.ClientKey);
     }
 
     /// <summary>Anything else is not a key.</summary>

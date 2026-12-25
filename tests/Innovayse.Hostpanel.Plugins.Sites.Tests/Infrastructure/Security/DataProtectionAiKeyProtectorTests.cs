@@ -15,7 +15,7 @@ public sealed class DataProtectionAiKeyProtectorTests
         var protector = new DataProtectionAiKeyProtector(new EphemeralDataProtectionProvider());
         AiApiKey.TryParse(Calls.ClientKey, out var key).Should().BeTrue();
 
-        var cipher = protector.Protect(key, "hp1:one");
+        var cipher = protector.Protect(key!, "hp1:one");
 
         cipher.Should().NotContain(Calls.ClientKey);
         protector.Unprotect(cipher, "hp1:one")!.Value.Should().Be(Calls.ClientKey);
@@ -27,7 +27,7 @@ public sealed class DataProtectionAiKeyProtectorTests
     public void Text_of_another_key_ring_reads_as_nothing()
     {
         AiApiKey.TryParse(Calls.ClientKey, out var key).Should().BeTrue();
-        var cipher = new DataProtectionAiKeyProtector(new EphemeralDataProtectionProvider()).Protect(key, "hp1:one");
+        var cipher = new DataProtectionAiKeyProtector(new EphemeralDataProtectionProvider()).Protect(key!, "hp1:one");
         var other = new DataProtectionAiKeyProtector(new EphemeralDataProtectionProvider());
 
         other.Unprotect(cipher, "hp1:one").Should().BeNull();

@@ -33,7 +33,7 @@ public sealed class UpstreamUnreachableTests
     private static AiApiKey Key()
     {
         AiApiKey.TryParse(ClientKey, out var key).Should().BeTrue();
-        return key;
+        return key!;
     }
 
     /// <summary>Reads a conversation with the key.</summary>

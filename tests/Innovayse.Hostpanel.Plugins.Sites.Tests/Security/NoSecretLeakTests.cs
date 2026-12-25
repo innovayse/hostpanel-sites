@@ -160,6 +160,7 @@ public sealed class NoSecretLeakTests
         string.Join("\n", world.Logs.Lines).Should().NotContain(Calls.ClientKey);
     }
 
+    /// <summary>
     /// A database password lives in memory for the call that creates the database: it reaches the site service and nothing
     /// else, on the way to a finished site and on the way to a failed preparing alike.
     /// </summary>

@@ -23,7 +23,7 @@ public sealed class AiSitesApiTests
         get
         {
             AiApiKey.TryParse(Calls.ClientKey, out var key).Should().BeTrue();
-            return key;
+            return key!;
         }
     }
 

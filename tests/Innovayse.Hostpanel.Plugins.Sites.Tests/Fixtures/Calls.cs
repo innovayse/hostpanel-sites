@@ -98,7 +98,7 @@ public sealed class Calls
     public Calls Connect()
     {
         AiApiKey.TryParse(ClientKey, out var key).Should().BeTrue();
-        var cipher = new DataProtectionAiKeyProtector(Protection).Protect(key, Owner);
+        var cipher = new DataProtectionAiKeyProtector(Protection).Protect(key!, Owner);
         Store.Values[AiConnections.StoreKey] = JsonSerializer.Serialize(new { cipher, connectedAt = DateTimeOffset.UnixEpoch }, HostJson);
         return this;
     }
