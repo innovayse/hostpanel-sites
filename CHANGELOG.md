@@ -6,6 +6,13 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.11.2] - 2026-12-25
+
+### Fixed
+
+- The builder on a hosting service that is not bound to an AI site no longer shows "No such site." twice and a create form that is always refused: it shows a note that the service has no site here, and the form appears only when the service has no site at all (#71).
+- The chat no longer says "Order them:" followed by nothing when the credits order link is not configured: it asks the customer to contact support for credits. The admin overview warns when credit products are set but the order URL is missing (#72).
+
 ## [2.11.1] - 2026-12-19
 
 ### Fixed
