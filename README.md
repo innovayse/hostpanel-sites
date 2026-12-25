@@ -129,8 +129,12 @@ These four keys are not on the settings page. Each has a built-in default, used 
 | `aiAccountUrl` | `https://sonik.innovayse.com` | The https address where clients manage their AI account: the builder links to `{aiAccountUrl}/api-keys?scope=...` to create a key and to `{aiAccountUrl}` to add credits. For the links to open, the address's origin must be in the package's `externalOrigins` (`PREVIEW_ORIGINS`, see "Build, test, sign and package"). |
 
 To override one, set it in the host's configuration, section `integration:innovayse-sites`; as an environment variable of
-the host, for example `integration__innovayse-sites__sitesApiBaseUrl=https://sites.example.com`. A value stored by an
-earlier version of the plugin is still used. A value that is set but not valid is refused by its key name.
+the host, for example `integration__innovayse-sites__sitesApiBaseUrl=https://sites.example.com`. A value that is set but
+not valid is refused by its key name.
+
+**After an upgrade from a version before 3.0.1** the values once saved on the settings page are still stored, and the host
+lets a stored value win over its configuration. To change one there, delete its row from the host's `Settings` table (key
+`integration:innovayse-sites:<setting>`), set the new value in the configuration and restart the host.
 
 **Product binding is the host's, not a plugin setting.** On hostpanel's Plugins page the operator binds the plugin's slot
 widgets (the client service tab `site` and the admin service panel `site`) to the hosting product(s) a site is built on,
@@ -275,7 +279,7 @@ and the AI service are separate services; the plugin reaches them only over HTTP
 
 - **Routes answer 404 / status "Setting … is missing or invalid":** a required setting is empty or invalid; the host does
   not activate the plugin until every required setting is set. The named key may be one of the "Service addresses": it is
-  not on the settings page, so correct or remove it in the host's configuration.
+  not on the settings page, so correct it as described there.
 - **"Your hosting cannot take the AI site":** the host offers no hosting access, or the account lacks SSH, websites or
   databases (hostpanel admin → Servers; the product is not bound to the plugin; the service is not active). **"Your hosting
   offers no PHP 8.3 or newer":** the server's PHP versions; the plugin uses the highest offered.

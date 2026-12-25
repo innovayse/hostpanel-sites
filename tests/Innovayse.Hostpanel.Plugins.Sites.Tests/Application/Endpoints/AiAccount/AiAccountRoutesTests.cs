@@ -39,6 +39,7 @@ public sealed class AiAccountRoutesTests
 
         var account = await AccountAsync(world);
 
+        account.GetProperty("hasKey").GetBoolean().Should().BeFalse();
         account.GetProperty("connected").GetBoolean().Should().BeFalse();
         account.GetProperty("code").GetString().Should().Be(world.Owner);
         account.GetProperty("apiKeysUrl").GetString().Should().Be($"{PluginSettingsTests.AiAccountUrl}/api-keys?scope={Uri.EscapeDataString(world.Owner)}");
@@ -56,6 +57,7 @@ public sealed class AiAccountRoutesTests
         Calls.Json(await ConnectAsync(world, new { key = Calls.ClientKey }));
         var account = await AccountAsync(world);
 
+        account.GetProperty("hasKey").GetBoolean().Should().BeTrue();
         account.GetProperty("connected").GetBoolean().Should().BeTrue();
         account.GetProperty("keyPrefix").GetString().Should().Be(Calls.ClientKey[..12]);
         account.GetProperty("connectedAt").GetDateTimeOffset().Should().BeAfter(DateTimeOffset.UnixEpoch);
@@ -182,6 +184,7 @@ public sealed class AiAccountRoutesTests
         var account = await AccountAsync(world);
 
         account.GetProperty("connected").GetBoolean().Should().BeFalse();
+        account.GetProperty("hasKey").GetBoolean().Should().BeTrue();
         account.GetProperty("keyRefused").GetBoolean().Should().BeTrue();
         account.GetProperty("statusText").GetString().Should().Be(Texts.Get(TextKeys.AiAccountKeyRefused, "en"));
         account.GetProperty("apiKeysUrl").GetString().Should().NotBeNullOrEmpty();

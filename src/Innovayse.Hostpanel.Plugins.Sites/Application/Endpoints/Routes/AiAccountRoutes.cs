@@ -66,6 +66,7 @@ internal sealed class AiAccountRoutes
         var (state, connection) = await _accounts.ReadAsync(call.Store, owner, ct);
         var account = _settings.AiAccountUrl;
         return RouteContext.Ok(new AiAccountView(
+            HasKey: connection is not null,
             Connected: state == AiAccountState.Connected,
             KeyRefused: state == AiAccountState.Refused,
             StatusText: Texts.Get(StateKey(state), call.Language),

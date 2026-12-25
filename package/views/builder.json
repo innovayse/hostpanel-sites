@@ -682,7 +682,7 @@
                       "id": "accountKey",
                       "label": "aiAccount.keyPrefix",
                       "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "keyPrefix" },
-                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
+                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true }
                     },
                     {
                       "kind": "stat",
@@ -690,7 +690,7 @@
                       "label": "aiAccount.connectedAt",
                       "format": "datetime",
                       "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "connectedAt" },
-                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
+                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true }
                     },
                     {
                       "kind": "link",
@@ -728,7 +728,7 @@
                       "route": { "method": "post", "path": "/ai-account/disconnect" },
                       "confirm": "aiAccount.disconnectConfirm",
                       "style": "danger",
-                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true },
+                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true },
                       "refresh": ["aiKeyRefused", "aiIntro", "aiCode", "aiKeyLink", "aiAddress", "aiConnect", "accountStatus", "accountKey", "accountDate", "accountCredits", "accountAddress", "accountReplace", "accountDisconnect"]
                     }
                   ]
