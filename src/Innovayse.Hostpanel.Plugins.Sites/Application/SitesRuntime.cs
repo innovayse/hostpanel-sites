@@ -38,6 +38,7 @@ internal sealed class SitesRuntime
         ChatRoutes = new ChatRoutes(settings, ai, connections, sites, SiteRoutes, selection, new TurnResults(sites, logger), logger);
         SelectionRoutes = new SelectionRoutes(SiteRoutes, selection);
         PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, FrameOrigin.Of(settings.ClientPortalUrl), logger);
+        SiteAdminRoutes = new SiteAdminRoutes(sites, SiteRoutes, logger);
         SiteCreation = new SiteCreation(sites, SiteRoutes, logger, time);
     }
 
@@ -67,6 +68,9 @@ internal sealed class SitesRuntime
 
     /// <summary>Gets the preview link route.</summary>
     public PreviewRoutes PreviewRoutes { get; }
+
+    /// <summary>Gets the route that opens the live site's admin.</summary>
+    public SiteAdminRoutes SiteAdminRoutes { get; }
 
     /// <summary>Gets the lookup behind the preview's selection chips.</summary>
     public SelectionRoutes SelectionRoutes { get; }

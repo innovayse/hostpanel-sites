@@ -122,7 +122,7 @@ public sealed class NoSecretLeakTests
     {
         foreach (var route in new[]
         {
-            HostRoutes.SiteGet, HostRoutes.SiteVersions, HostRoutes.SitePublish, HostRoutes.ChatSend, HostRoutes.ChatHistory, HostRoutes.SiteCreate, HostRoutes.SitePreviewLink,
+            HostRoutes.SiteGet, HostRoutes.SiteVersions, HostRoutes.SitePublish, HostRoutes.ChatSend, HostRoutes.ChatHistory, HostRoutes.SiteCreate, HostRoutes.SitePreviewLink, HostRoutes.SiteAdminLink,
             HostRoutes.Dashboard, HostRoutes.AiAccountConnect, HostRoutes.AiAccountDisconnect,
         })
         {

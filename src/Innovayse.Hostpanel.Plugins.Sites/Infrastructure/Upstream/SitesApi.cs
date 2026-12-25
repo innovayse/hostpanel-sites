@@ -112,6 +112,15 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     public Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct) =>
         SendForAsync<PreviewLinkInfo>(HttpMethod.Post, $"{SitePath(siteId)}/preview-link", null, ct);
 
+    /// <summary>Issues a link that signs the owner in to the admin of the live site.</summary>
+    /// <param name="siteId">The site's id in the site service.</param>
+    /// <param name="email">The address the owner is signed in with.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The link and its expiry.</returns>
+    /// <exception cref="UpstreamException">The site service refused (409 before the first publish), failed or did not answer in time.</exception>
+    public Task<PreviewLinkInfo> IssueAdminLinkAsync(Guid siteId, string email, CancellationToken ct) =>
+        SendForAsync<PreviewLinkInfo>(HttpMethod.Post, $"{SitePath(siteId)}/admin-link", new AdminLinkBody(email), ct);
+
     /// <summary>Sets the one origin allowed to frame the site's private preview.</summary>
     /// <param name="siteId">The site's id in the site service.</param>
     /// <param name="origin">The origin, <c>https://host[:port]</c>.</param>

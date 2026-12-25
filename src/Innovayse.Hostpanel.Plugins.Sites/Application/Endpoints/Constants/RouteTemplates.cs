@@ -16,6 +16,9 @@ internal static class RouteTemplates
     /// <summary>Issues the link that opens the private preview in a new tab (POST).</summary>
     public const string SitePreviewLink = "/services/{serviceId}/site/preview-link";
 
+    /// <summary>Issues the link that signs the owner in to the admin of the live site (POST).</summary>
+    public const string SiteAdminLink = "/services/{serviceId}/site/admin-link";
+
     /// <summary>Publishes the version live on the preview (POST).</summary>
     public const string SitePublish = "/services/{serviceId}/site/publish";
 

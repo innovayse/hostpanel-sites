@@ -29,6 +29,7 @@
       "actions.preview": "Preview",
       "actions.publish": "Publish",
       "actions.publishConfirm": "Publish the version that is on the preview to your live site?",
+      "actions.siteAdmin": "Site admin",
       "actions.redeploy": "Redeploy live",
       "actions.redeployConfirm": "Deploy the version that is live to your live site again? Nothing in the site changes; the platform's latest deployment settings are applied to it.",
       "admin.intro": "This page shows whether the AI site builder is connected to its services. Each client connects their own AI account and pays for the AI with their own credits.",
@@ -125,6 +126,7 @@
       "actions.preview": "Предпросмотр",
       "actions.publish": "Опубликовать",
       "actions.publishConfirm": "Опубликовать версию из предпросмотра на рабочий сайт?",
+      "actions.siteAdmin": "Админка сайта",
       "actions.redeploy": "Переразвернуть рабочую версию",
       "actions.redeployConfirm": "Заново развернуть рабочую версию на рабочем сайте? Сайт не меняется; к нему применяются последние настройки развёртывания платформы.",
       "admin.intro": "Здесь видно, подключён ли конструктор сайтов с ИИ к своим сервисам. Каждый клиент подключает свой аккаунт ИИ и оплачивает ИИ своими кредитами.",
@@ -221,6 +223,7 @@
       "actions.preview": "Նախադիտում",
       "actions.publish": "Հրապարակել",
       "actions.publishConfirm": "Հրապարակե՞լ նախադիտման տարբերակը ձեր գործող կայքում։",
+      "actions.siteAdmin": "Կայքի կառավարում",
       "actions.redeploy": "Կրկին տեղակայել գործողը",
       "actions.redeployConfirm": "Կրկին տեղակայե՞լ գործող տարբերակը ձեր գործող կայքում։ Կայքը չի փոխվում. դրան կիրառվում են հարթակի տեղակայման վերջին կարգավորումները։",
       "admin.intro": "Այստեղ երևում է՝ ԱԲ կայքերի կառուցիչը միացված է իր ծառայություններին, թե ոչ։ Յուրաքանչյուր հաճախորդ միացնում է իր ԱԲ հաշիվը և ԱԲ-ի համար վճարում իր կրեդիտներով։",
@@ -435,6 +438,12 @@
         "method": "post",
         "path": "/services/{serviceId}/site/preview-link",
         "permission": "ViewProductsServices",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/site/admin-link",
+        "permission": "PlaceNewOrders",
         "rateLimit": "strict"
       },
       {

@@ -52,6 +52,25 @@
         },
         {
           "kind": "action",
+          "id": "siteAdmin",
+          "label": "actions.siteAdmin",
+          "route": {
+            "method": "post",
+            "path": "/services/{serviceId}/site/admin-link"
+          },
+          "openUrlFrom": "url",
+          "style": "neutral",
+          "visibleWhen": {
+            "route": {
+              "method": "get",
+              "path": "/services/{serviceId}/site/state"
+            },
+            "field": "canRedeploy",
+            "equals": true
+          }
+        },
+        {
+          "kind": "action",
           "id": "publish",
           "label": "actions.publish",
           "route": {
@@ -81,6 +100,7 @@
             "top",
             "liveState",
             "preview",
+            "siteAdmin",
             "publish",
             "redeploy",
             "publishFailed",
@@ -94,6 +114,7 @@
               "top",
               "liveState",
               "preview",
+              "siteAdmin",
               "publish",
               "redeploy",
               "publishFailed",
@@ -300,6 +321,7 @@
           "top",
           "liveState",
           "preview",
+          "siteAdmin",
           "publish",
           "redeploy",
           "publishFailed",
@@ -349,6 +371,7 @@
         "top",
         "liveState",
         "preview",
+        "siteAdmin",
         "publish",
         "redeploy",
         "publishFailed",
@@ -417,6 +440,7 @@
                         "top",
                         "liveState",
                         "preview",
+                        "siteAdmin",
                         "publish",
                         "redeploy",
                         "publishFailed",
@@ -433,6 +457,7 @@
                           "top",
                           "liveState",
                           "preview",
+                          "siteAdmin",
                           "publish",
                           "redeploy",
                           "publishFailed",
@@ -490,6 +515,7 @@
                         "top",
                         "liveState",
                         "preview",
+                        "siteAdmin",
                         "publish",
                         "redeploy",
                         "publishFailed",
@@ -561,6 +587,7 @@
                         "refresh": [
                           "top",
                           "preview",
+                          "siteAdmin",
                           "publish",
                           "redeploy",
                           "sitePreview",
