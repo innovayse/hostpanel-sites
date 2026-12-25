@@ -282,7 +282,8 @@ public sealed partial class PackageManifestTests
 
         var path = Path.Combine(PackageFolder, icon!);
         File.Exists(path).Should().BeTrue("the icon plugin.json names must ship in the package");
-        new FileInfo(path).Length.Should().BeLessThan(4096);
+        // The host and the marketplace refuse an icon over 256 KB. The Sonik mark is a detailed drawing, so it needs room.
+        new FileInfo(path).Length.Should().BeLessThan(256 * 1024);
 
         // XDocument.Load refuses a DTD by default, so an entity cannot pull in anything external.
         var root = System.Xml.Linq.XDocument.Load(path).Root!;
