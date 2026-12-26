@@ -136,6 +136,7 @@ public sealed class AdminRoutesTests
     public async Task The_admin_service_panel_shows_a_launch_refusal(bool refused)
     {
         var world = World(withSite: false);
+        world.Http.On(HttpMethod.Get, AllowedOwners, HttpStatusCode.OK, "[]");
         if (refused)
         {
             world.Store.Values["launch:10"] = JsonSerializer.Serialize(new { at = DateTimeOffset.UnixEpoch });
@@ -174,13 +175,15 @@ public sealed class AdminRoutesTests
     [Fact]
     public async Task The_admin_service_panel_stays_when_the_allow_list_cannot_be_read()
     {
-        var world = World();
+        var world = World(withSite: false);
+        world.Store.Values["launch:10"] = JsonSerializer.Serialize(new { at = DateTimeOffset.UnixEpoch });
         world.Http.On(HttpMethod.Get, AllowedOwners, HttpStatusCode.ServiceUnavailable, "{}");
 
         var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminService, null, "10"), CancellationToken.None));
 
-        panel.GetProperty("status").GetString().Should().Be("Active");
+        panel.GetProperty("status").GetString().Should().Be("none");
         panel.GetProperty("access").GetString().Should().Be("Unknown");
+        panel.GetProperty("launchRefused").GetBoolean().Should().BeFalse("the warning names a button that is not offered now");
         panel.GetProperty("canAllow").GetBoolean().Should().BeFalse();
         panel.GetProperty("canRemove").GetBoolean().Should().BeFalse();
     }

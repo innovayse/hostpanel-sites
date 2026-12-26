@@ -125,7 +125,7 @@ internal sealed class AdminRoutes
             Status: site?.Status ?? SiteStatuses.None,
             Domain: site?.Prod?.Domain,
             Versions: versions?.Items.Select(version => version.ToAdminView(SiteRoutes.VersionStatusText(version.Status, route.Language))).ToList(),
-            LaunchRefused: site is null && admitted != true && await route.Links.LaunchRefusedAsync(route.ServiceId, ct) is not null,
+            LaunchRefused: site is null && admitted == false && await route.Links.LaunchRefusedAsync(route.ServiceId, ct) is not null,
             Access: Texts.Get(
                 admitted switch
                 {
