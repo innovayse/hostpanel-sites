@@ -6,6 +6,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-26
+
 ### Changed
 
 - The AI account form says that building a site usually takes more than the free daily credits, so the account is topped up first (#84).
