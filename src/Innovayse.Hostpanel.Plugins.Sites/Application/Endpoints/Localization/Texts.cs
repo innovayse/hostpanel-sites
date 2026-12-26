@@ -54,6 +54,7 @@ internal static class Texts
         ["create.hostConflict"] = new("The site's address, or its preview address, already belongs to another website of your hosting account. Remove that website and try again.", "Адрес сайта или его предпросмотра уже принадлежит другому сайту вашего хостинга. Удалите тот сайт и попробуйте снова.", "Կայքի հասցեն կամ նրա նախադիտման հասցեն արդեն պատկանում է ձեր հոսթինգի մեկ այլ կայքի։ Հեռացրեք այդ կայքը և կրկին փորձեք։"),
         ["create.slugTaken"] = new("That address name is taken; choose another.", "Это имя адреса занято, выберите другое.", "Այդ հասցեի անունը զբաղված է, ընտրեք այլ անուն։"),
         ["create.targetShared"] = new("That hosting account is already used by another site.", "Этот хостинг уже используется другим сайтом.", "Այդ հոսթինգն արդեն օգտագործվում է այլ կայքի կողմից։"),
+        ["create.progress"] = new("Setting up your site: step {0} of {1}", "Настраиваем сайт: шаг {0} из {1}", "Կարգավորում ենք կայքը (քայլ {0}՝ {1}-ից)"),
         ["create.finishStep"] = new("Finish setup (step {0} of {1})", "Завершить настройку (шаг {0} из {1})", "Ավարտել կարգավորումը (քայլ {0}՝ {1}-ից)"),
         ["create.done"] = new("Your site is created. Describe it to the AI on the Chat tab.", "Сайт создан. Опишите его ИИ на вкладке «Чат».", "Կայքը ստեղծված է։ Նկարագրեք այն ԱԲ-ին «Զրույց» ներդիրում։"),
         ["site.state.active"] = new("Active", "Активен", "Ակտիվ"),

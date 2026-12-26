@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
@@ -9,10 +10,12 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="Nameservers">The name servers a domain is pointed at.</param>
 /// <param name="SetupPending">Whether the creation is begun and the next create call goes on with it.</param>
 /// <param name="FinishLabel">The finish button's text with the step it goes on from, or null when no creation is pending.</param>
+/// <param name="Message">The sentence a create call that has steps left answers with; left out of a plain read.</param>
 internal sealed record NoSiteView(
     bool HasSite,
     string Status,
     string StatusText,
     IReadOnlyList<NameserverView> Nameservers,
     bool SetupPending,
-    string? FinishLabel = null);
+    string? FinishLabel = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null);

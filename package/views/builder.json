@@ -320,6 +320,10 @@
           "path": "/services/{serviceId}/site"
         },
         "label": "create.submit",
+        "repeatUntil": {
+          "field": "hasSite",
+          "equals": true
+        },
         "refresh": [
           "createForm",
           "setupPending",
@@ -363,6 +367,10 @@
           "path": "/services/{serviceId}/site"
         },
         "field": "finishLabel"
+      },
+      "repeatUntil": {
+        "field": "hasSite",
+        "equals": true
       },
       "route": {
         "method": "post",
