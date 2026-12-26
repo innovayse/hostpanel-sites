@@ -81,11 +81,12 @@ public sealed class Calls
     /// <summary>The site as the site service answers it.</summary>
     /// <param name="livePreview">The release live on the preview, or null.</param>
     /// <param name="owner">The owner, or this client's.</param>
+    /// <param name="liveProd">The release live on the live site, or null.</param>
     /// <returns>The JSON.</returns>
-    public string SiteJson(string? livePreview = "r3", string? owner = null) => $$"""
+    public string SiteJson(string? livePreview = "r3", string? owner = null, string? liveProd = null) => $$"""
         {"id":"{{SiteId}}","slug":"bakery","displayName":"Bakery","ownerRef":"{{owner ?? Owner}}","status":"Active",
          "prod":{"host":"sites-host","port":22,"user":"u10","domain":"bakery.example.test","hasKey":true,"keyFingerprint":"SHA256:y","previewDomain":"preview.bakery.example.test"},
-         "lastVersionNumber":3,"liveStageRelease":{{(livePreview is null ? "null" : $"\"{livePreview}\"")}},"liveProdRelease":null,
+         "lastVersionNumber":3,"liveStageRelease":{{(livePreview is null ? "null" : $"\"{livePreview}\"")}},"liveProdRelease":{{(liveProd is null ? "null" : $"\"{liveProd}\"")}},
          "createdAt":"2026-10-31T10:00:00Z","updatedAt":"2026-10-31T10:00:00Z"}
         """;
 

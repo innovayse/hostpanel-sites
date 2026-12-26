@@ -6,6 +6,17 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The AI account form says that building a site usually takes more than the free daily credits, so the account is topped up first (#84).
+- While a site is being set up, the finish button names the step it goes on from ("Finish setup (step 2 of 4)") and the notice says that several presses are needed (#83).
+
+### Fixed
+
+- The builder's live frame stays empty until a version is published. It used to load the domain at once, which showed a browser error or the hosting server's default page (#82). `GET /services/{serviceId}/site` answers `prodUrl: null` while no version is live.
+- The builder's top line reads "Being set up" instead of "No site yet" while a site's creation is pending (#83).
+- A turn that stops part way for lack of AI credits ends with the out of credits sentence and the AI account address, as a refused turn already did (#84).
+
 ## [3.1.0] - 2026-12-26
 
 ### Added

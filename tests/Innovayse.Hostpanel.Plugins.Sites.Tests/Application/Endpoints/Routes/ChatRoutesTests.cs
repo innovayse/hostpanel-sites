@@ -523,6 +523,39 @@ public sealed class ChatRoutesTests
         events.Single().Json().GetProperty("text").GetString().Should().Contain(PluginSettingsTests.AiAccountUrl);
     }
 
+    /// <summary>
+    /// A turn the AI stops part way for lack of credits ends as an ordinary done, not as an error: it still says where to top
+    /// up, after what the AI wrote, and the kept answer says it too (#84).
+    /// </summary>
+    [Fact]
+    public async Task A_turn_stopped_for_lack_of_credits_links_to_the_ai_account()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
+            "event: message.delta\ndata: {\"text\":\"I read the site.\"}\n\nevent: done\ndata: {\"stopReason\":\"credits_exhausted\"}\n\n")));
+
+        var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
+
+        events.Should().HaveCount(2);
+        events[1].Name.Should().Be("issue");
+        events[1].Json().GetProperty("text").GetString().Should().Contain("out of AI credits").And.Contain(PluginSettingsTests.AiAccountUrl);
+        var kept = (await HistoryLinesAsync(world))[^1];
+        kept.Should().StartWith("assistant:I read the site.").And.Contain("out of AI credits").And.Contain(PluginSettingsTests.AiAccountUrl);
+    }
+
+    /// <summary>A turn that ends in any other way adds no sentence about credits.</summary>
+    [Fact]
+    public async Task A_turn_that_ends_normally_says_nothing_about_credits()
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
+            "event: message.delta\ndata: {\"text\":\"Hello.\"}\n\nevent: done\ndata: {\"stopReason\":\"end_turn\"}\n\n")));
+
+        var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
+
+        events.Single().Json().GetProperty("text").GetString().Should().Be("Hello.");
+    }
+
     /// <summary>Without a site the client is told to create one.</summary>
     [Fact]
     public async Task Without_a_site_the_client_is_told_to_create_one()

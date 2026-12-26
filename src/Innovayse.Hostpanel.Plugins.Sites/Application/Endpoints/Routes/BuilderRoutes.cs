@@ -67,7 +67,8 @@ internal sealed class BuilderRoutes
 
         if (site is null)
         {
-            var none = Texts.Get(TextKeys.StateNone, route.Language);
+            var pending = await _siteRoutes.PendingSetupAsync(route, ct) is not null;
+            var none = Texts.Get(pending ? TextKeys.SiteSettingUp : TextKeys.StateNone, route.Language);
             return RouteContext.Ok(new BuilderStateView(
                 none,
                 false,

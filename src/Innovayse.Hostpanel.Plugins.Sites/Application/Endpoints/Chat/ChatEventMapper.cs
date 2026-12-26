@@ -99,8 +99,11 @@ internal static class ChatEventMapper
                 var code = Str(data, AiFrameFields.Code);
                 return new ChatStep(null, null, false, null, true, ErrorText(code, language), code);
             case AiFrameNames.Done:
-                // The end of the stream is the end of the turn for the chat block, so the AI's done shows nothing.
-                return new ChatStep(null, null, false, null, true);
+                // The end of the stream is the end of the turn for the chat block, so the AI's done shows nothing, unless the
+                // turn stopped part way for lack of credits: the AI reports that as an ordinary end, not as an error.
+                return Str(data, AiFrameFields.StopReason) == AiStopReasons.CreditsExhausted
+                    ? new ChatStep(null, null, false, null, true, ErrorText(AiErrorCodes.BudgetExceeded, language), AiErrorCodes.BudgetExceeded)
+                    : new ChatStep(null, null, false, null, true);
             default:
                 return new ChatStep(null, null, false, null, false);
         }

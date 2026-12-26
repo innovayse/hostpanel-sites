@@ -23,6 +23,12 @@ internal sealed class SiteRoutes
     /// <summary>The query parameter a preview address names its live release in.</summary>
     public const string ReleaseQuery = "release";
 
+    /// <summary>
+    /// The steps of a creation once its site exists: the live target, the websites, the live environment and the preview
+    /// environment, one after each unfinished <see cref="SiteState"/>.
+    /// </summary>
+    private const int SetupSteps = 4;
+
     /// <summary>The version statuses of the site service, each with its sentence.</summary>
     private static readonly Dictionary<string, string> VersionStatusKeys = new(StringComparer.Ordinal)
     {
@@ -54,11 +60,39 @@ internal sealed class SiteRoutes
         _logger = logger;
     }
 
+    /// <summary>
+    /// How far the service's creation got, when it has made its site and waits, at whatever step it stopped, for the next create
+    /// call to finish it.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The state, or null when no creation is pending.</returns>
+    internal async Task<SiteState?> PendingSetupAsync(RouteContext route, CancellationToken ct) =>
+        await route.Links.SiteAsync(route.ServiceId, ct) is { State: not SiteState.Ready } begun && begun.SiteId != Guid.Empty ? begun.State : null;
+
     /// <summary>A service whose creation was begun and waits for the next create call to finish it.</summary>
     /// <param name="route">The route context.</param>
+    /// <param name="state">How far the creation got.</param>
     /// <returns>The view.</returns>
-    private NoSiteView Pending(RouteContext route) =>
-        new(false, SiteStatuses.SettingUp, Texts.Get("site.state.settingUp", route.Language), _settings.Nameservers.ToViews(), true);
+    private NoSiteView Pending(RouteContext route, SiteState state) =>
+        new(
+            false,
+            SiteStatuses.SettingUp,
+            Texts.Get(TextKeys.SiteSettingUp, route.Language),
+            _settings.Nameservers.ToViews(),
+            true,
+            Texts.Get(TextKeys.CreateFinishStep, route.Language, SetupStep(state), SetupSteps));
+
+    /// <summary>The step of the setup the next create call starts with, counted from 1.</summary>
+    /// <param name="state">How far the creation got.</param>
+    /// <returns>The step.</returns>
+    private static int SetupStep(SiteState state) => state switch
+    {
+        SiteState.Targeted => 2,
+        SiteState.WebsitesReady => 3,
+        SiteState.LivePrepared => SetupSteps,
+        _ => 1,
+    };
 
     /// <summary>The site of the service, as the client sees it: no host, user, key, site id or owner.</summary>
     /// <param name="route">The route context.</param>
@@ -125,9 +159,8 @@ internal sealed class SiteRoutes
 
         if (site is null)
         {
-            // A creation that has made its site, at whatever step it stopped, waits for the next create call to finish it.
-            return await route.Links.SiteAsync(route.ServiceId, ct) is { State: not SiteState.Ready } begun && begun.SiteId != Guid.Empty
-                ? RouteContext.Ok(Pending(route))
+            return await PendingSetupAsync(route, ct) is { } state
+                ? RouteContext.Ok(Pending(route, state))
                 : RouteContext.Ok(new NoSiteView(false, SiteStatuses.None, Texts.Get("site.state.none", route.Language), nameservers, false));
         }
 
@@ -386,23 +419,23 @@ internal sealed class SiteRoutes
     }
 
     /// <summary>
-    /// The address of the live site: plain http on a reserved test, local or localhost domain, https otherwise. With a
-    /// release live the address names it as <c>?release=</c>, so a new publish is a new address: the builder's preview frame
-    /// loads it afresh instead of showing the page the browser cached for the same address before.
+    /// The address of the live site: plain http on a reserved test, local or localhost domain, https otherwise. It names the
+    /// release live as <c>?release=</c>, so a new publish is a new address: the builder's preview frame loads it afresh
+    /// instead of showing the page the browser cached for the same address before. With no release live there is no address:
+    /// the domain then serves the hosting server's own default page, which is not the client's site.
     /// </summary>
     /// <param name="target">The hosting account.</param>
     /// <param name="release">The release live on the live site, or null.</param>
     /// <returns>The address, or null.</returns>
     internal string? Url(TargetInfo? target, string? release)
     {
-        if (target is null)
+        if (target is null || string.IsNullOrEmpty(release))
         {
             return null;
         }
 
         var port = _settings.PreviewPort is { } number ? $":{number.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
-        var query = string.IsNullOrEmpty(release) ? string.Empty : $"?{ReleaseQuery}={Uri.EscapeDataString(release)}";
-        return $"{SchemeOf(target.Domain)}://{target.Domain}{port}/{query}";
+        return $"{SchemeOf(target.Domain)}://{target.Domain}{port}/?{ReleaseQuery}={Uri.EscapeDataString(release)}";
     }
 
     /// <summary>The scheme a domain is served on: plain http on a reserved test, local or localhost domain, https otherwise.</summary>

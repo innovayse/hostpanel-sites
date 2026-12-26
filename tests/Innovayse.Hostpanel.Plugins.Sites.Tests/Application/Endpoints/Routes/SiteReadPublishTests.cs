@@ -58,10 +58,11 @@ public sealed class SiteReadPublishTests
     {
         var world = WithSite();
         world.Settings["integration:innovayse-sites:previewPort"] = "8088";
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(liveProd: "r3"));
 
         var site = Calls.Json(await world.ClientAsync(HostRoutes.SiteGet));
 
-        site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test:8088/");
+        site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test:8088/?release=r3");
     }
 
     /// <summary>A localhost domain, the one name a local frame may show, stays on plain http.</summary>
@@ -69,11 +70,11 @@ public sealed class SiteReadPublishTests
     public async Task A_localhost_domain_stays_on_plain_http()
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("\"domain\":\"bakery.example.test\"", "\"domain\":\"bakery.localhost\"", StringComparison.Ordinal));
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(liveProd: "r3").Replace("\"domain\":\"bakery.example.test\"", "\"domain\":\"bakery.localhost\"", StringComparison.Ordinal));
 
         var site = Calls.Json(await world.ClientAsync(HostRoutes.SiteGet));
 
-        site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.localhost/");
+        site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.localhost/?release=r3");
     }
 
     /// <summary>
@@ -84,23 +85,31 @@ public sealed class SiteReadPublishTests
     public async Task The_live_address_names_the_release_live()
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson().Replace("\"liveProdRelease\":null", "\"liveProdRelease\":\"r 4/5\"", StringComparison.Ordinal));
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(liveProd: "r 4/5"));
 
         var site = Calls.Json(await world.ClientAsync(HostRoutes.SiteGet));
 
         site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test/?release=r%204%2F5");
     }
 
-    /// <summary>A site with no release live yet has its plain live address.</summary>
-    [Fact]
-    public async Task A_site_with_no_release_live_has_its_plain_address()
+    /// <summary>
+    /// A site with no release live has no live address, whatever is on its preview: the frame would show the hosting server's
+    /// default page as the client's site (#82). Its domain is still named.
+    /// </summary>
+    /// <param name="livePreview">The release on the preview, or null.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("r3")]
+    public async Task A_site_with_no_release_live_has_no_live_address(string? livePreview)
     {
         var world = WithSite();
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(livePreview: null));
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(livePreview));
 
         var site = Calls.Json(await world.ClientAsync(HostRoutes.SiteGet));
 
-        site.GetProperty("prodUrl").GetString().Should().Be("http://bakery.example.test/");
+        site.GetProperty("prodUrl").ValueKind.Should().Be(JsonValueKind.Null);
+        site.GetProperty("domain").GetString().Should().Be("bakery.example.test");
+        site.GetProperty("liveProd").GetBoolean().Should().BeFalse();
     }
 
     /// <summary>Without a site the service has none.</summary>

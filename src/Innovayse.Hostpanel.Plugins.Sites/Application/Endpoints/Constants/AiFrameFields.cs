@@ -18,6 +18,9 @@ internal static class AiFrameFields
     /// <summary>Whether a tool's step worked, a JSON boolean.</summary>
     public const string Ok = "ok";
 
+    /// <summary>Why a finished turn ended, on the done event; see <see cref="AiStopReasons"/>.</summary>
+    public const string StopReason = "stopReason";
+
     /// <summary>The owner's credits left after the turn, a JSON number.</summary>
     public const string RemainingCredits = "remainingCredits";
 

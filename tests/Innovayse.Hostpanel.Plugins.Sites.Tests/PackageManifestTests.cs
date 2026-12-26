@@ -722,6 +722,8 @@ public sealed partial class PackageManifestTests
         form.GetProperty("visibleWhen").GetProperty("equals").GetString().Should().NotBe(SiteStatuses.SettingUp);
         finish.GetProperty("kind").GetString().Should().Be("action");
         Reads(RouteOf(finish.GetProperty("route")), HostRoutes.SiteCreate).Should().BeTrue();
+        Reads(RouteOf(finish.GetProperty("labelSource").GetProperty("route")), HostRoutes.SiteGet).Should().BeTrue();
+        finish.GetProperty("labelSource").GetProperty("field").GetString().Should().Be("finishLabel");
         finish.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("setupPending");
         finish.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
         StringsOf(finish, "refresh").Should().Contain(["createForm", "finishSetup", "workspace", "sitePreview", "liveState"])
