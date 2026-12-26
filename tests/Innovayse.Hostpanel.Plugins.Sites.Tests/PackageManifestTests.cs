@@ -724,6 +724,13 @@ public sealed partial class PackageManifestTests
         Reads(RouteOf(finish.GetProperty("route")), HostRoutes.SiteCreate).Should().BeTrue();
         Reads(RouteOf(finish.GetProperty("labelSource").GetProperty("route")), HostRoutes.SiteGet).Should().BeTrue();
         finish.GetProperty("labelSource").GetProperty("field").GetString().Should().Be("finishLabel");
+        foreach (var repeating in new[] { form.GetProperty("submit"), finish })
+        {
+            // One press: the page calls create again until the reply holds the site. No SDK constant names the member yet.
+            repeating.GetProperty("repeatUntil").GetProperty("field").GetString().Should().Be("hasSite");
+            repeating.GetProperty("repeatUntil").GetProperty("equals").GetBoolean().Should().BeTrue();
+        }
+
         finish.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("setupPending");
         finish.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeTrue();
         StringsOf(finish, "refresh").Should().Contain(["createForm", "finishSetup", "workspace", "sitePreview", "liveState"])

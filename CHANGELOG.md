@@ -6,6 +6,11 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Creating a site takes one press (#83). The page repeats the create call by itself until the site is ready and shows the step under way ("Setting up your site: step 2 of 4"); **Finish setup** stays for a setup that was interrupted and also needs one press. This uses `repeatUntil`, which Hostpanel 0.16.1 adds; an older Hostpanel ignores it and asks for a press per step, as before.
+- `POST /services/{serviceId}/site` answers a `message` with the step when steps are left.
+
 ## [3.1.1] - 2026-12-26
 
 ### Changed

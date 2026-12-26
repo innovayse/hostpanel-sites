@@ -684,6 +684,7 @@ public sealed class SiteCreateTests
 
         reply.GetProperty("hasSite").GetBoolean().Should().BeFalse();
         reply.GetProperty("setupPending").GetBoolean().Should().BeTrue();
+        reply.GetProperty("message").GetString().Should().Be("Setting up your site: step 2 of 4");
         State(world).Should().Be("Targeted");
         world.Host.Calls.Should().Equal("capabilities:10", "issue:10");
         world.Host.LiveKeys.Should().HaveCount(1);

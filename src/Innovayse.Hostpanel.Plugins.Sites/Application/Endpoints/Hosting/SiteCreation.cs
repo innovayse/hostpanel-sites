@@ -68,7 +68,10 @@ internal sealed partial class SiteCreation
     /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The site, as <see cref="SiteRoutes.GetAsync"/> shows it, or a problem.</returns>
+    /// <returns>
+    /// The site, as <see cref="SiteRoutes.GetAsync"/> shows it; the step the next call does (<see cref="SiteRoutes.Progress"/>);
+    /// or a problem.
+    /// </returns>
     public async Task<PluginReply> CreateAsync(RouteContext route, CancellationToken ct)
     {
         var started = _time.GetUtcNow();
@@ -112,7 +115,7 @@ internal sealed partial class SiteCreation
                 current = targeted;
                 if (OutOfTime(started))
                 {
-                    return await _siteRoutes.GetAsync(route, ct);
+                    return _siteRoutes.Progress(route, current.State);
                 }
             }
 
@@ -122,7 +125,7 @@ internal sealed partial class SiteCreation
                 current = await AdvanceAsync(route, current with { LivePhpCli = livePhp, PreviewPhpCli = previewPhp }, SiteState.WebsitesReady, ct);
                 if (OutOfTime(started))
                 {
-                    return await _siteRoutes.GetAsync(route, ct);
+                    return _siteRoutes.Progress(route, current.State);
                 }
             }
 
@@ -132,7 +135,7 @@ internal sealed partial class SiteCreation
                 current = await AdvanceAsync(route, current, SiteState.LivePrepared, ct);
                 if (OutOfTime(started))
                 {
-                    return await _siteRoutes.GetAsync(route, ct);
+                    return _siteRoutes.Progress(route, current.State);
                 }
             }
 
@@ -277,8 +280,8 @@ internal sealed partial class SiteCreation
     }
 
     /// <summary>
-    /// Whether this call has used its <see cref="StepBudget"/>. A call that has ends with the site as it reads while being set
-    /// up, so the builder offers Finish setup, which resumes from the step the record names. The budget is checked only between
+    /// Whether this call has used its <see cref="StepBudget"/>. A call that has ends with the step the next one does, and the
+    /// page sends that next call by itself, which resumes from the step the record names. The budget is checked only between
     /// steps, so one slow step can still carry a call past it.
     /// </summary>
     /// <param name="started">When the call began.</param>

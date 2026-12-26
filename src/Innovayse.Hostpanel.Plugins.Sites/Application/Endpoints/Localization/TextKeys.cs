@@ -225,6 +225,9 @@ internal static class TextKeys
     /// <summary>The status of a site whose creation is begun and not finished.</summary>
     public const string SiteSettingUp = "site.state.settingUp";
 
+    /// <summary>The progress of a creation under way: the step being done and how many there are.</summary>
+    public const string CreateProgress = "create.progress";
+
     /// <summary>The finish button, with the step it goes on from and how many there are.</summary>
     public const string CreateFinishStep = "create.finishStep";
 

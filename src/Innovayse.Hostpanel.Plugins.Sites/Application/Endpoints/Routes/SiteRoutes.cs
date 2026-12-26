@@ -83,6 +83,17 @@ internal sealed class SiteRoutes
             true,
             Texts.Get(TextKeys.CreateFinishStep, route.Language, SetupStep(state), SetupSteps));
 
+    /// <summary>
+    /// The answer of a create call that stopped at a step boundary: the site as it reads while being set up, and the step the
+    /// next call does. The page sends that call by itself (<c>repeatUntil</c> in <c>views/builder.json</c>) and shows the
+    /// sentence as the progress.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="state">How far the creation got.</param>
+    /// <returns>The reply.</returns>
+    internal PluginReply Progress(RouteContext route, SiteState state) =>
+        RouteContext.Ok(Pending(route, state) with { Message = Texts.Get(TextKeys.CreateProgress, route.Language, SetupStep(state), SetupSteps) });
+
     /// <summary>The step of the setup the next create call starts with, counted from 1.</summary>
     /// <param name="state">How far the creation got.</param>
     /// <returns>The step.</returns>
