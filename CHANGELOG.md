@@ -15,7 +15,7 @@ All notable changes to this plugin are documented here. The format follows
 
 - The builder's live frame stays empty until a version is published. It used to load the domain at once, which showed a browser error or the hosting server's default page (#82). `GET /services/{serviceId}/site` answers `prodUrl: null` while no version is live.
 - The builder's top line reads "Being set up" instead of "No site yet" while a site's creation is pending (#83).
-- A turn that stops part way for lack of AI credits ends with the out of credits sentence and the AI account address, as a refused turn already did (#84).
+- A turn that stops part way for lack of AI credits says so and gives the AI account address while the client watches it, and keeps both in the chat (#84). A turn that ends after the client left the page still shows only the AI's own notice.
 
 ## [3.1.0] - 2026-12-26
 

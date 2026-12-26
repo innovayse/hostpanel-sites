@@ -204,6 +204,9 @@ internal static class TextKeys
     /// <summary>Too many messages; try again shortly.</summary>
     public const string ChatRateLimited = "chat.rateLimited";
 
+    /// <summary>The AI stopped part way, for the credits left do not cover its next step.</summary>
+    public const string ChatCreditsShort = "chat.creditsShort";
+
     /// <summary>One turn at a time.</summary>
     public const string ChatOneAtATime = "chat.oneAtATime";
 

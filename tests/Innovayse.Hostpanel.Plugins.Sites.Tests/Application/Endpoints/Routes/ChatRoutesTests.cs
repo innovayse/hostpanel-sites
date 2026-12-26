@@ -538,9 +538,9 @@ public sealed class ChatRoutesTests
 
         events.Should().HaveCount(2);
         events[1].Name.Should().Be("issue");
-        events[1].Json().GetProperty("text").GetString().Should().Contain("out of AI credits").And.Contain(PluginSettingsTests.AiAccountUrl);
+        events[1].Json().GetProperty("text").GetString().Should().Contain("do not cover its next step").And.Contain(PluginSettingsTests.AiAccountUrl);
         var kept = (await HistoryLinesAsync(world))[^1];
-        kept.Should().StartWith("assistant:I read the site.").And.Contain("out of AI credits").And.Contain(PluginSettingsTests.AiAccountUrl);
+        kept.Should().StartWith("assistant:I read the site.").And.Contain("do not cover its next step").And.Contain(PluginSettingsTests.AiAccountUrl);
     }
 
     /// <summary>A turn that ends in any other way adds no sentence about credits.</summary>
