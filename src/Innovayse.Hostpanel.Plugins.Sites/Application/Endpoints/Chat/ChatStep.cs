@@ -9,7 +9,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Chat;
 /// <param name="Text">Assistant text to add to the reply being written, or null.</param>
 /// <param name="IsDone">Whether the turn ended.</param>
 /// <param name="Failure">
-/// The sentence of a turn the AI failed, in the caller's language, or null; the routes write it into the reply, because
+/// The sentence of a turn the AI failed or stopped for lack of credits, in the caller's language, or null; the routes write it into the reply, because
 /// how it is shown depends on what the reply already holds.
 /// </param>
 /// <param name="FailureCode">The AI's code of that failure, or null.</param>

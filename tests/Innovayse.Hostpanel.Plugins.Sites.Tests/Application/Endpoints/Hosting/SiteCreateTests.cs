@@ -421,7 +421,30 @@ public sealed class SiteCreateTests
         site.GetProperty("status").GetString().Should().Be("settingUp");
         site.GetProperty("statusText").GetString().Should().Be("Being set up");
         site.TryGetProperty("message", out _).Should().BeFalse();
+        site.GetProperty("finishLabel").GetString().Should().Be("Finish setup (step 2 of 4)");
+        var state = Calls.Json(await world.ClientAsync(HostRoutes.SiteState));
+        state.GetProperty("headline").GetString().Should().Be("Being set up");
+        state.GetProperty("liveText").GetString().Should().Be("Being set up");
+        state.GetProperty("canPublish").GetBoolean().Should().BeFalse();
         Calls.Json(await world.ClientAsync(HostRoutes.SiteCreate, "not json")).GetProperty("hasSite").GetBoolean().Should().BeTrue();
+    }
+
+    /// <summary>The finish button names the step the next call goes on from, so several presses read as progress (#83).</summary>
+    /// <param name="state">How far the creation got.</param>
+    /// <param name="step">The step named.</param>
+    [Theory]
+    [InlineData("Creating", 1)]
+    [InlineData("Targeted", 2)]
+    [InlineData("WebsitesReady", 3)]
+    [InlineData("LivePrepared", 4)]
+    public async Task The_finish_button_names_the_step_it_goes_on_from(string state, int step)
+    {
+        var world = World();
+        world.Store.Values["site:10"] = $$"""{"siteId":"{{Calls.SiteId}}","stageServiceId":null,"stageKeyId":null,"prodKeyId":null,"state":"{{state}}","createdAt":"1970-01-01T00:00:00+00:00"}""";
+
+        var site = Calls.Json(await world.ClientAsync(HostRoutes.SiteGet));
+
+        site.GetProperty("finishLabel").GetString().Should().Be($"Finish setup (step {step} of 4)");
     }
 
     /// <summary>A failed preparing of the live site removes the fresh database; the retry makes a new one and carries on.</summary>

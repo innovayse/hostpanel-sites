@@ -7,7 +7,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="Status">The status the site service reports.</param>
 /// <param name="StatusText">The status in the reader's language.</param>
 /// <param name="Name">The site's display name.</param>
-/// <param name="ProdUrl">The live address, if any.</param>
+/// <param name="ProdUrl">The live address, or null while no version is live.</param>
 /// <param name="Domain">The live domain, if any.</param>
 /// <param name="Nameservers">The name servers a domain is pointed at.</param>
 /// <param name="LastVersion">The number of the newest version.</param>

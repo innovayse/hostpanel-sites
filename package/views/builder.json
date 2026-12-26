@@ -357,6 +357,13 @@
       "kind": "action",
       "id": "finishSetup",
       "label": "create.finish",
+      "labelSource": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}/site"
+        },
+        "field": "finishLabel"
+      },
       "route": {
         "method": "post",
         "path": "/services/{serviceId}/site"

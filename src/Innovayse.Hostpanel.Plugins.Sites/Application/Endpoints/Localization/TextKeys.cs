@@ -204,6 +204,9 @@ internal static class TextKeys
     /// <summary>Too many messages; try again shortly.</summary>
     public const string ChatRateLimited = "chat.rateLimited";
 
+    /// <summary>The AI stopped part way, for the credits left do not cover its next step.</summary>
+    public const string ChatCreditsShort = "chat.creditsShort";
+
     /// <summary>One turn at a time.</summary>
     public const string ChatOneAtATime = "chat.oneAtATime";
 
@@ -218,6 +221,12 @@ internal static class TextKeys
 
     /// <summary>The turn failed.</summary>
     public const string ChatFailed = "chat.failed";
+
+    /// <summary>The status of a site whose creation is begun and not finished.</summary>
+    public const string SiteSettingUp = "site.state.settingUp";
+
+    /// <summary>The finish button, with the step it goes on from and how many there are.</summary>
+    public const string CreateFinishStep = "create.finishStep";
 
     /// <summary>The sentence <c>state.none</c>.</summary>
     public const string StateNone = "state.none";
