@@ -6,6 +6,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The admin service panel shows whether the site builder is open for the service's client, with **Open builder** and **Close builder**. They put the client on the site service's launch allow-list or take them off it, so an operator needs no other tool. A closed client's published sites stay live. New admin routes `POST /services/{serviceId}/access/allow` and `POST /services/{serviceId}/access/remove`.
+
 ### Fixed
 
 - A client the site service has not admitted to its launch allow-list no longer sees "try again shortly": creating the site, the builder chat and every other site call answer 403 with a sentence asking them to contact support (#80). The admin service panel warns the operator that the client is not admitted yet.

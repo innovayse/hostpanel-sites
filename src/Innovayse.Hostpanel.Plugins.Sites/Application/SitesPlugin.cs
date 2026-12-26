@@ -93,6 +93,10 @@ public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
                     return await AdminServiceAsync(call, runtime, runtime.AdminRoutes.ServiceAsync, ct);
                 case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminServiceRollback):
                     return await AdminServiceAsync(call, runtime, runtime.AdminRoutes.RollbackAsync, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminServiceAccessAllow):
+                    return await AdminServiceAsync(call, runtime, runtime.AdminRoutes.AllowAsync, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminServiceAccessRemove):
+                    return await AdminServiceAsync(call, runtime, runtime.AdminRoutes.RemoveAccessAsync, ct);
             }
 
             var read = await RouteContext.ReadAsync(call, runtime.Settings, _logger, ct);

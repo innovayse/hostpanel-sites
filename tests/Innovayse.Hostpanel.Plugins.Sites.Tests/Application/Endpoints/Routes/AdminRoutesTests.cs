@@ -9,6 +9,9 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints.Routes;
 /// <summary>The dashboard card, the admin overview and the admin service panel.</summary>
 public sealed class AdminRoutesTests
 {
+    /// <summary>The site service's launch allow-list.</summary>
+    private const string AllowedOwners = "/api/v1/access/allowed-owners";
+
     /// <summary>A world whose client has the site on service 10, with the site service and the AI service answering for it.</summary>
     /// <param name="withSite">Whether the client's store already records the site of service 10.</param>
     /// <returns>The world.</returns>
@@ -142,6 +145,102 @@ public sealed class AdminRoutesTests
 
         panel.GetProperty("status").GetString().Should().Be("none");
         panel.GetProperty("launchRefused").GetBoolean().Should().Be(refused);
+    }
+
+    /// <summary>The panel says whether the builder is open for the service's client and offers the one action that changes it, never naming the owner.</summary>
+    /// <param name="admitted">Whether the client is on the launch allow-list.</param>
+    /// <param name="access">What the panel says.</param>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Theory]
+    [InlineData(true, "Open")]
+    [InlineData(false, "Not open")]
+    public async Task The_admin_service_panel_shows_whether_the_builder_is_open_for_the_client(bool admitted, string access)
+    {
+        var world = World(withSite: false);
+        world.Store.Values["launch:10"] = JsonSerializer.Serialize(new { at = DateTimeOffset.UnixEpoch });
+        world.Http.On(HttpMethod.Get, AllowedOwners, HttpStatusCode.OK, JsonSerializer.Serialize(new[] { new { ownerRef = admitted ? world.Owner : "hp1:another" } }));
+
+        var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminService, null, "10"), CancellationToken.None));
+
+        panel.GetProperty("access").GetString().Should().Be(access);
+        panel.GetProperty("canAllow").GetBoolean().Should().Be(!admitted);
+        panel.GetProperty("canRemove").GetBoolean().Should().Be(admitted);
+        panel.GetProperty("launchRefused").GetBoolean().Should().Be(!admitted);
+        panel.GetRawText().Should().NotContain(world.Owner);
+    }
+
+    /// <summary>An allow-list that cannot be read leaves the rest of the panel and offers neither action.</summary>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Fact]
+    public async Task The_admin_service_panel_stays_when_the_allow_list_cannot_be_read()
+    {
+        var world = World();
+        world.Http.On(HttpMethod.Get, AllowedOwners, HttpStatusCode.ServiceUnavailable, "{}");
+
+        var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminService, null, "10"), CancellationToken.None));
+
+        panel.GetProperty("status").GetString().Should().Be("Active");
+        panel.GetProperty("access").GetString().Should().Be("Unknown");
+        panel.GetProperty("canAllow").GetBoolean().Should().BeFalse();
+        panel.GetProperty("canRemove").GetBoolean().Should().BeFalse();
+    }
+
+    /// <summary>Opening the builder admits the service's own client, forgets the refusal, and answers the same for one already admitted.</summary>
+    /// <param name="status">What the site service answers.</param>
+    /// <param name="body">Its body.</param>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.Created, "{}")]
+    [InlineData(HttpStatusCode.Conflict, "{\"type\":\"ALLOWED_OWNER_EXISTS\"}")]
+    public async Task Opening_the_builder_admits_the_services_client(HttpStatusCode status, string body)
+    {
+        var world = World(withSite: false);
+        world.Store.Values["launch:10"] = JsonSerializer.Serialize(new { at = DateTimeOffset.UnixEpoch });
+        world.Http.On(HttpMethod.Post, AllowedOwners, status, body);
+
+        var reply = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminServiceAccessAllow, null, "10"), CancellationToken.None));
+
+        reply.GetProperty("message").GetString().Should().Contain("is open");
+        JsonDocument.Parse(world.Http.Requests.Single().Body).RootElement.GetProperty("ownerRef").GetString().Should().Be(world.Owner);
+        world.Store.Values.Should().NotContainKey("launch:10");
+    }
+
+    /// <summary>Closing the builder takes the service's own client off the list, and answers the same for one not on it.</summary>
+    /// <param name="status">What the site service answers.</param>
+    /// <param name="body">Its body, or null.</param>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.NoContent, null)]
+    [InlineData(HttpStatusCode.NotFound, "{\"type\":\"ALLOWED_OWNER_NOT_FOUND\"}")]
+    public async Task Closing_the_builder_removes_the_services_client(HttpStatusCode status, string? body)
+    {
+        var world = World();
+        world.Http.On(HttpMethod.Delete, AllowedOwners, status, body);
+
+        var reply = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminServiceAccessRemove, null, "10"), CancellationToken.None));
+
+        reply.GetProperty("message").GetString().Should().Contain("closed");
+        Uri.UnescapeDataString(world.Http.Requests.Single().Url.AbsolutePath).Should().Be($"{AllowedOwners}/{world.Owner}");
+    }
+
+    /// <summary>Opening or closing the builder without a client the host bound, or refused by the site service, changes nothing and says so.</summary>
+    /// <param name="allow">Whether the call opens the builder.</param>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Builder_access_never_changes_without_a_bound_client_and_never_hides_a_failure(bool allow)
+    {
+        var route = allow ? HostRoutes.AdminServiceAccessAllow : HostRoutes.AdminServiceAccessRemove;
+        var unbound = World();
+        unbound.AdminBindsClient = false;
+        var refused = World();
+        refused.Http.On(allow ? HttpMethod.Post : HttpMethod.Delete, AllowedOwners, HttpStatusCode.Forbidden, "{}");
+
+        Calls.Problem(await unbound.Plugin().HandleAsync(unbound.Call(route, null, "10"), CancellationToken.None), HttpStatusCode.NotFound);
+        Calls.Problem(await refused.Plugin().HandleAsync(refused.Call(route, null, "10"), CancellationToken.None), HttpStatusCode.BadGateway);
+
+        unbound.Http.Requests.Should().BeEmpty();
     }
 
     /// <summary>A call the host bound to no client (a service it does not know) is not found, and reads nothing.</summary>

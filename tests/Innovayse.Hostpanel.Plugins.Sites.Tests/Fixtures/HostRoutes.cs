@@ -80,4 +80,10 @@ public static class HostRoutes
 
     /// <summary>Rolls the live site of one service back to the version live before.</summary>
     public static readonly HostRoute AdminServiceRollback = new(PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminServiceRollback);
+
+    /// <summary>Opens the site builder for the client of one service.</summary>
+    public static readonly HostRoute AdminServiceAccessAllow = new(PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminServiceAccessAllow);
+
+    /// <summary>Closes the site builder for the client of one service.</summary>
+    public static readonly HostRoute AdminServiceAccessRemove = new(PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminServiceAccessRemove);
 }

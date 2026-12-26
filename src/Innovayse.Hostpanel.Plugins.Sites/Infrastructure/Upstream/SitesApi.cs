@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
@@ -23,6 +24,9 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
 
     /// <summary>The route that answers who the key belongs to; used only to prove the key works.</summary>
     private const string WhoAmIRoute = "api/v1/access/whoami";
+
+    /// <summary>The launch allow-list.</summary>
+    private const string AllowedOwnersRoute = "api/v1/access/allowed-owners";
 
     /// <summary>The sites collection.</summary>
     private const string SitesRoute = "api/v1/sites";
@@ -61,6 +65,52 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
     public Task<SiteInfo> CreateSiteAsync(string slug, string displayName, string ownerRef, CancellationToken ct) =>
         SendSiteAsync(HttpMethod.Post, SitesRoute, new NewSiteBody(slug, displayName, OwnerRef.Normalize(ownerRef)), ct);
+
+    /// <summary>Whether an owner is on the launch allow-list.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is compared.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>True when the owner is admitted.</returns>
+    /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    public async Task<bool> IsOwnerAllowedAsync(string ownerRef, CancellationToken ct)
+    {
+        var owner = OwnerRef.Normalize(ownerRef);
+        var allowed = await SendForAsync<List<AllowedOwnerBody>>(HttpMethod.Get, AllowedOwnersRoute, null, ct);
+        return allowed.Exists(entry => string.Equals(entry.OwnerRef, owner, StringComparison.Ordinal));
+    }
+
+    /// <summary>Puts an owner on the launch allow-list; one already on it stays there.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The site service refused otherwise, failed or did not answer in time.</exception>
+    public async Task AllowOwnerAsync(string ownerRef, CancellationToken ct)
+    {
+        try
+        {
+            await SendAsync<object>(HttpMethod.Post, AllowedOwnersRoute, new AllowedOwnerBody(OwnerRef.Normalize(ownerRef)), ct);
+        }
+        catch (UpstreamException ex) when (ex.Code == UpstreamCodes.AllowedOwnerExists)
+        {
+            // Admitted already, by another page or call: what was asked for holds.
+        }
+    }
+
+    /// <summary>Takes an owner off the launch allow-list; one not on it is left as it is.</summary>
+    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="UpstreamException">The site service refused otherwise, failed or did not answer in time.</exception>
+    public async Task RemoveAllowedOwnerAsync(string ownerRef, CancellationToken ct)
+    {
+        try
+        {
+            await SendAsync<object>(HttpMethod.Delete, $"{AllowedOwnersRoute}/{Uri.EscapeDataString(OwnerRef.Normalize(ownerRef))}", null, ct);
+        }
+        catch (UpstreamException ex) when (ex.Code == UpstreamCodes.AllowedOwnerNotFound)
+        {
+            // Off the list already: what was asked for holds.
+        }
+    }
 
     /// <summary>An owner's sites, the first <see cref="OwnerSitesPageSize"/>.</summary>
     /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>

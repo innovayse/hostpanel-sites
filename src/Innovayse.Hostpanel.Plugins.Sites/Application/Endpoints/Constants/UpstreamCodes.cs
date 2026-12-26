@@ -50,4 +50,10 @@ internal static class UpstreamCodes
 
     /// <summary>The site service or the AI service: the owner is not on the launch allow-list, so a retry never helps.</summary>
     public const string LaunchAccessForbidden = "LAUNCH_ACCESS_FORBIDDEN";
+
+    /// <summary>The site service: the owner is already on the launch allow-list.</summary>
+    public const string AllowedOwnerExists = "ALLOWED_OWNER_EXISTS";
+
+    /// <summary>The site service: the owner is not on the launch allow-list, so there is nothing to remove.</summary>
+    public const string AllowedOwnerNotFound = "ALLOWED_OWNER_NOT_FOUND";
 }

@@ -162,6 +162,11 @@ internal static class Texts
         ["admin.statusConnected"] = new("Connected", "Подключено", "Միացված է"),
         ["admin.statusNotConnected"] = new("Not connected", "Не подключено", "Միացված չէ"),
         ["admin.versionUnknown"] = new("unknown", "неизвестна", "անհայտ"),
+        ["admin.accessOpen"] = new("Open", "Открыт", "Բաց է"),
+        ["admin.accessClosed"] = new("Not open", "Не открыт", "Բաց չէ"),
+        ["admin.accessUnknown"] = new("Unknown", "Неизвестно", "Անհայտ է"),
+        ["admin.accessAllowed"] = new("The site builder is open for this client.", "Конструктор сайтов открыт для этого клиента.", "Կայքերի կառուցիչը բաց է այս հաճախորդի համար։"),
+        ["admin.accessRemoved"] = new("The site builder is closed for this client. Their published sites stay live.", "Конструктор сайтов закрыт для этого клиента. Его опубликованные сайты продолжают работать.", "Կայքերի կառուցիչը փակ է այս հաճախորդի համար։ Նրա հրապարակված կայքերը շարունակում են աշխատել։"),
     };
 
     /// <summary>Gets the keys of every sentence.</summary>
