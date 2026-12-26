@@ -18,7 +18,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 
 /// <summary>
 /// The client's dashboard card and the admin pages: the overview (status and version), and the site panel of one
-/// service with the live site's rollback, both read from the records of the service's own client, whom the host binds to the call.
+/// service with the live site's rollback and the client's access to the builder, all about the service's own client, whom the host binds to the call.
 /// </summary>
 internal sealed class AdminRoutes
 {
@@ -110,19 +110,75 @@ internal sealed class AdminRoutes
     /// <summary>The site of one service, for its admin panel.</summary>
     /// <param name="route">The route context of an admin call, bound by the host to the service's client.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The site's status, domain and latest versions, or <c>status: none</c>.</returns>
+    /// <returns>The site's status, domain and latest versions, or <c>status: none</c>; and whether the builder is open for the client.</returns>
     public async Task<PluginReply> ServiceAsync(RouteContext route, CancellationToken ct)
     {
         var (site, problem) = await _siteRoutes.SiteAsync(route, ct);
-        if (problem is not null || site is null)
+        if (problem is not null)
         {
-            var refused = await route.Links.LaunchRefusedAsync(route.ServiceId, ct) is not null;
-            return problem ?? RouteContext.Ok(new AdminServiceView(SiteStatuses.None, Domain: null, Versions: null, refused));
+            return problem;
         }
 
-        var versions = await _sites.ListVersionsAsync(site.Id, VersionsPage, VersionsShown, ct);
+        var admitted = await AdmittedAsync(route, ct);
+        var versions = site is null ? null : await _sites.ListVersionsAsync(site.Id, VersionsPage, VersionsShown, ct);
         return RouteContext.Ok(new AdminServiceView(
-            site.Status, site.Prod?.Domain, versions.Items.Select(version => version.ToAdminView(SiteRoutes.VersionStatusText(version.Status, route.Language))).ToList()));
+            Status: site?.Status ?? SiteStatuses.None,
+            Domain: site?.Prod?.Domain,
+            Versions: versions?.Items.Select(version => version.ToAdminView(SiteRoutes.VersionStatusText(version.Status, route.Language))).ToList(),
+            LaunchRefused: site is null && admitted == false && await route.Links.LaunchRefusedAsync(route.ServiceId, ct) is not null,
+            Access: Texts.Get(
+                admitted switch
+                {
+                    true => TextKeys.AdminAccessOpen,
+                    false => TextKeys.AdminAccessClosed,
+                    null => TextKeys.AdminAccessUnknown,
+                },
+                route.Language),
+            CanAllow: admitted == false,
+            CanRemove: admitted == true));
+    }
+
+    /// <summary>Opens the site builder for the service's client: puts them on the site service's launch allow-list.</summary>
+    /// <param name="route">The route context of an admin call, bound by the host to the service's client.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The confirmation; the same for a client already admitted.</returns>
+    public async Task<PluginReply> AllowAsync(RouteContext route, CancellationToken ct)
+    {
+        await _sites.AllowOwnerAsync(route.Owner, ct);
+        await route.Links.ForgetLaunchRefusedAsync(route.ServiceId, ct);
+        _logger.LogInformation("The site builder was opened for the client of service {ServiceId} by an administrator's call.", route.ServiceId);
+        return RouteContext.Ok(new MessageView(Texts.Get(TextKeys.AdminAccessAllowed, route.Language)));
+    }
+
+    /// <summary>
+    /// Closes the site builder for the service's client: takes them off the site service's launch allow-list. Their published
+    /// sites stay live; they can no longer be changed or published.
+    /// </summary>
+    /// <param name="route">The route context of an admin call, bound by the host to the service's client.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The confirmation; the same for a client not admitted.</returns>
+    public async Task<PluginReply> RemoveAccessAsync(RouteContext route, CancellationToken ct)
+    {
+        await _sites.RemoveAllowedOwnerAsync(route.Owner, ct);
+        _logger.LogInformation("The site builder was closed for the client of service {ServiceId} by an administrator's call.", route.ServiceId);
+        return RouteContext.Ok(new MessageView(Texts.Get(TextKeys.AdminAccessRemoved, route.Language)));
+    }
+
+    /// <summary>Whether the service's client is on the launch allow-list; a list that cannot be read never hides the rest of the panel.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>True or false, or null when the site service did not say.</returns>
+    private async Task<bool?> AdmittedAsync(RouteContext route, CancellationToken ct)
+    {
+        try
+        {
+            return await _sites.IsOwnerAllowedAsync(route.Owner, ct);
+        }
+        catch (UpstreamException ex)
+        {
+            _logger.LogWarning("The builder access of the client of service {ServiceId} could not be read: {Code} {Status} from {Origin}", route.ServiceId, ex.Code, ex.Status, ex.Origin);
+            return null;
+        }
     }
 
     /// <summary>

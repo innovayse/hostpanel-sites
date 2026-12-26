@@ -42,6 +42,21 @@ internal static class TextKeys
     /// <summary>The admin rollback that started.</summary>
     public const string AdminRollbackStarted = "admin.rollbackStarted";
 
+    /// <summary>The state of a client the site builder is open for.</summary>
+    public const string AdminAccessOpen = "admin.accessOpen";
+
+    /// <summary>The state of a client the site builder is closed for.</summary>
+    public const string AdminAccessClosed = "admin.accessClosed";
+
+    /// <summary>The state of a client whose access the site service did not tell.</summary>
+    public const string AdminAccessUnknown = "admin.accessUnknown";
+
+    /// <summary>The site builder was opened for the client.</summary>
+    public const string AdminAccessAllowed = "admin.accessAllowed";
+
+    /// <summary>The site builder was closed for the client.</summary>
+    public const string AdminAccessRemoved = "admin.accessRemoved";
+
     /// <summary>The move of a site whose domain and stage domain already match the hosting service.</summary>
     public const string ResyncNothing = "resync.nothing";
 

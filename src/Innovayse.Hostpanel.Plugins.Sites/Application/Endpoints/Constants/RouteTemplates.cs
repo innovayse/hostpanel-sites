@@ -72,4 +72,10 @@ internal static class RouteTemplates
 
     /// <summary>Puts the live site of one service back to the version that was live before (POST, admin area).</summary>
     public const string AdminServiceRollback = "/services/{serviceId}/rollback";
+
+    /// <summary>Opens the site builder for the client of one service (POST, admin area).</summary>
+    public const string AdminServiceAccessAllow = "/services/{serviceId}/access/allow";
+
+    /// <summary>Closes the site builder for the client of one service (POST, admin area).</summary>
+    public const string AdminServiceAccessRemove = "/services/{serviceId}/access/remove";
 }

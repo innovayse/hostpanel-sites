@@ -83,7 +83,12 @@
       "versions.restoreField": "Version number",
       "versions.restoreSubmit": "Put on preview",
       "admin.rollbackConfirm": "Put the live site back to the version that was live before?",
-      "admin.launchRefused": "The site service refused to create this client's site: the client is not on its launch allow-list. Add the client there to open the builder for them.",
+      "admin.launchRefused": "The site service refused to create this client's site: the site builder is not open for them yet. Press Open builder below to let them in.",
+      "admin.access": "Site builder",
+      "admin.accessAllow": "Open builder",
+      "admin.accessAllowConfirm": "Open the site builder for this client? They can then create, change and publish sites on all their services.",
+      "admin.accessRemove": "Close builder",
+      "admin.accessRemoveConfirm": "Close the site builder for this client? Their published sites stay live, but they can no longer change or publish them.",
       "admin.rollback": "Roll back",
       "versions.number": "Version",
       "versions.status": "Status",
@@ -177,7 +182,12 @@
       "versions.restoreField": "Номер версии",
       "versions.restoreSubmit": "Выложить в предпросмотр",
       "admin.rollbackConfirm": "Вернуть рабочий сайт к версии, которая была опубликована раньше?",
-      "admin.launchRefused": "Сервис сайтов отказал в создании сайта этого клиента: клиента нет в списке допущенных. Добавьте его туда, чтобы открыть ему конструктор.",
+      "admin.launchRefused": "Сервис сайтов отказал в создании сайта этого клиента: конструктор для него ещё не открыт. Нажмите «Открыть конструктор» ниже, чтобы дать доступ.",
+      "admin.access": "Конструктор сайтов",
+      "admin.accessAllow": "Открыть конструктор",
+      "admin.accessAllowConfirm": "Открыть конструктор сайтов этому клиенту? Он сможет создавать, менять и публиковать сайты на всех своих услугах.",
+      "admin.accessRemove": "Закрыть конструктор",
+      "admin.accessRemoveConfirm": "Закрыть конструктор сайтов этому клиенту? Его опубликованные сайты продолжат работать, но менять и публиковать их он не сможет.",
       "admin.rollback": "Откатить",
       "versions.number": "Версия",
       "versions.status": "Статус",
@@ -271,7 +281,12 @@
       "versions.restoreField": "Տարբերակի համարը",
       "versions.restoreSubmit": "Տեղադրել նախադիտման մեջ",
       "admin.rollbackConfirm": "Գործող կայքը վերադարձնե՞լ նախկինում հրապարակված տարբերակին։",
-      "admin.launchRefused": "Կայքերի ծառայությունը մերժել է այս հաճախորդի կայքի ստեղծումը՝ հաճախորդը թույլատրվածների ցանկում չկա։ Ավելացրեք նրան այնտեղ, որ կառուցիչը նրա համար բացվի։",
+      "admin.launchRefused": "Կայքերի ծառայությունը մերժել է այս հաճախորդի կայքի ստեղծումը՝ կառուցիչը նրա համար դեռ բաց չէ։ Մուտք տալու համար սեղմեք ներքևի «Բացել կառուցիչը» կոճակը։",
+      "admin.access": "Կայքերի կառուցիչ",
+      "admin.accessAllow": "Բացել կառուցիչը",
+      "admin.accessAllowConfirm": "Բացե՞լ կայքերի կառուցիչն այս հաճախորդի համար։ Նա կկարողանա կայքեր ստեղծել, փոխել և հրապարակել իր բոլոր ծառայություններում։",
+      "admin.accessRemove": "Փակել կառուցիչը",
+      "admin.accessRemoveConfirm": "Փակե՞լ կայքերի կառուցիչն այս հաճախորդի համար։ Նրա հրապարակված կայքերը կշարունակեն աշխատել, բայց նա այլևս չի կարողանա փոխել և հրապարակել դրանք։",
       "admin.rollback": "Հետ տանել",
       "versions.number": "Տարբերակ",
       "versions.status": "Կարգավիճակ",
@@ -483,6 +498,14 @@
       {
         "method": "post",
         "path": "/services/{serviceId}/rollback"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/access/allow"
+      },
+      {
+        "method": "post",
+        "path": "/services/{serviceId}/access/remove"
       }
     ]
   },

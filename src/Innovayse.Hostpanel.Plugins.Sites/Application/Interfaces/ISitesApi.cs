@@ -22,6 +22,24 @@ internal interface ISitesApi
     /// <returns>The site.</returns>
     public Task<SiteInfo> CreateSiteAsync(string slug, string displayName, string ownerRef, CancellationToken ct);
 
+    /// <summary>Whether an owner is on the launch allow-list, so the site service lets them build sites.</summary>
+    /// <param name="ownerRef">Owner.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>True when the owner is admitted.</returns>
+    public Task<bool> IsOwnerAllowedAsync(string ownerRef, CancellationToken ct);
+
+    /// <summary>Puts an owner on the launch allow-list; one already on it stays there.</summary>
+    /// <param name="ownerRef">Owner.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task AllowOwnerAsync(string ownerRef, CancellationToken ct);
+
+    /// <summary>Takes an owner off the launch allow-list; one not on it is left as it is.</summary>
+    /// <param name="ownerRef">Owner.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task RemoveAllowedOwnerAsync(string ownerRef, CancellationToken ct);
+
     /// <summary>An owner's sites, the first hundred.</summary>
     /// <param name="ownerRef">Owner.</param>
     /// <param name="ct">Cancellation token.</param>

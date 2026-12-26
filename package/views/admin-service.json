@@ -3,6 +3,7 @@
   "blocks": [
     {
       "kind": "alert",
+      "id": "launchRefused",
       "tone": "warning",
       "text": "admin.launchRefused",
       "visibleWhen": {
@@ -35,6 +36,68 @@
         },
         "field": "domain"
       }
+    },
+    {
+      "kind": "stat",
+      "id": "builderAccess",
+      "label": "admin.access",
+      "source": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}"
+        },
+        "field": "access"
+      }
+    },
+    {
+      "kind": "action",
+      "id": "accessAllow",
+      "label": "admin.accessAllow",
+      "route": {
+        "method": "post",
+        "path": "/services/{serviceId}/access/allow"
+      },
+      "confirm": "admin.accessAllowConfirm",
+      "style": "primary",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}"
+        },
+        "field": "canAllow",
+        "equals": true
+      },
+      "refresh": [
+        "launchRefused",
+        "builderAccess",
+        "accessAllow",
+        "accessRemove"
+      ]
+    },
+    {
+      "kind": "action",
+      "id": "accessRemove",
+      "label": "admin.accessRemove",
+      "route": {
+        "method": "post",
+        "path": "/services/{serviceId}/access/remove"
+      },
+      "confirm": "admin.accessRemoveConfirm",
+      "style": "danger",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}"
+        },
+        "field": "canRemove",
+        "equals": true
+      },
+      "refresh": [
+        "launchRefused",
+        "builderAccess",
+        "accessAllow",
+        "accessRemove"
+      ]
     },
     {
       "kind": "table",
