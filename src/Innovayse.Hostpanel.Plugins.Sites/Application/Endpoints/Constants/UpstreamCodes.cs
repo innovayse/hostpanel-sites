@@ -47,4 +47,7 @@ internal static class UpstreamCodes
 
     /// <summary>The site service: the site is an imported application, which has its own admin or none.</summary>
     public const string SiteAdminUnsupported = "SITE_ADMIN_UNSUPPORTED_CONFLICT";
+
+    /// <summary>The site service or the AI service: the owner is not on the launch allow-list, so a retry never helps.</summary>
+    public const string LaunchAccessForbidden = "LAUNCH_ACCESS_FORBIDDEN";
 }

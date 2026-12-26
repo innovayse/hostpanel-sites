@@ -131,7 +131,11 @@ public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
         catch (UpstreamException ex)
         {
             _logger.LogWarning("{Area} {Method} {Route} failed upstream: {Code} {Status} from {Origin}", call.Area, call.Method, call.Route, ex.Code, ex.Status, ex.Origin);
-            return RouteContext.Problem(call.Language, HttpStatusCode.BadGateway, "site.unavailable");
+
+            // Publish, preview, versions and every other call the allow-list can stop: a retry never helps, so not "try again" (#80).
+            return ex.Code == UpstreamCodes.LaunchAccessForbidden
+                ? RouteContext.Problem(call.Language, HttpStatusCode.Forbidden, TextKeys.SiteLaunchForbidden)
+                : RouteContext.Problem(call.Language, HttpStatusCode.BadGateway, TextKeys.SiteUnavailable);
         }
     }
 

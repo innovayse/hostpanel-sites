@@ -191,7 +191,7 @@ internal sealed class ChatRoutes
         {
             return route.Problem(HttpStatusCode.BadRequest, TextKeys.SelectionUnknown);
         }
-        catch (UpstreamException ex)
+        catch (UpstreamException ex) when (ex.Code != UpstreamCodes.LaunchAccessForbidden)
         {
             _logger.LogWarning("The edit scope of site {SiteId} could not be set: {Code} {Status} from {Origin}", site.Id, ex.Code, ex.Status, ex.Origin);
             return route.Problem(HttpStatusCode.ServiceUnavailable, TextKeys.SelectionUnavailable);

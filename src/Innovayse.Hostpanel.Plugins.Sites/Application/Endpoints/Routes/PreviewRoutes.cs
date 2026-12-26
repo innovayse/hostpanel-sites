@@ -137,7 +137,7 @@ internal sealed class PreviewRoutes
             await _sites.SetPreviewFrameOriginAsync(site.Id, _frameOrigin, ct);
             return true;
         }
-        catch (UpstreamException ex)
+        catch (UpstreamException ex) when (ex.Code != UpstreamCodes.LaunchAccessForbidden)
         {
             _logger.LogWarning("The preview frame origin of service {ServiceId} could not be set: {Code} {Status} from {Origin}", route.ServiceId, ex.Code, ex.Status, ex.Origin);
             return false;

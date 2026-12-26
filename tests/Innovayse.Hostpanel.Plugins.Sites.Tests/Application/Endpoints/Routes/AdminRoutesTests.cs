@@ -124,6 +124,26 @@ public sealed class AdminRoutesTests
         panel.GetProperty("versions").EnumerateArray().Should().HaveCount(1);
     }
 
+    /// <summary>The admin service panel of a service the site service refused to launch says so, and one without a refusal does not (#80).</summary>
+    /// <param name="refused">Whether a launch refusal is recorded for service 10.</param>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_admin_service_panel_shows_a_launch_refusal(bool refused)
+    {
+        var world = World(withSite: false);
+        if (refused)
+        {
+            world.Store.Values["launch:10"] = JsonSerializer.Serialize(new { at = DateTimeOffset.UnixEpoch });
+        }
+
+        var panel = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.AdminService, null, "10"), CancellationToken.None));
+
+        panel.GetProperty("status").GetString().Should().Be("none");
+        panel.GetProperty("launchRefused").GetBoolean().Should().Be(refused);
+    }
+
     /// <summary>A call the host bound to no client (a service it does not know) is not found, and reads nothing.</summary>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Fact]

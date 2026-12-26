@@ -66,6 +66,9 @@ internal static class TextKeys
     /// <summary>The site builder cannot be reached right now.</summary>
     public const string SiteUnavailable = "site.unavailable";
 
+    /// <summary>The owner is not on the site service's launch allow-list: the builder is not open for the account yet.</summary>
+    public const string SiteLaunchForbidden = "site.launchForbidden";
+
     /// <summary>The service already has its site.</summary>
     public const string CreateExists = "create.exists";
 

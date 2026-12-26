@@ -76,7 +76,13 @@ internal sealed class SiteRoutes
     /// <param name="otherwise">The reply for a route without a neutral answer.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The reply.</returns>
-    public async Task<PluginReply> OutsideAsync(PluginCall call, PluginReply otherwise, CancellationToken ct)
+    public Task<PluginReply> OutsideAsync(PluginCall call, PluginReply otherwise, CancellationToken ct) => Task.FromResult(Outside(call, otherwise));
+
+    /// <summary>The neutral answer of <see cref="OutsideAsync"/>.</summary>
+    /// <param name="call">The call.</param>
+    /// <param name="otherwise">The reply for a route without a neutral answer.</param>
+    /// <returns>The reply.</returns>
+    private PluginReply Outside(PluginCall call, PluginReply otherwise)
     {
         switch (call.Route)
         {

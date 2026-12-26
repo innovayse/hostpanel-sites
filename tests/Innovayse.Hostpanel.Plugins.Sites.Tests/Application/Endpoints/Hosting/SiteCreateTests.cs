@@ -532,6 +532,25 @@ public sealed class SiteCreateTests
         Calls.Problem(reply, HttpStatusCode.Conflict).Should().Contain(word);
     }
 
+    /// <summary>A client the site service has not admitted yet is told to contact support, not to try again, and the refusal is kept (#80).</summary>
+    /// <param name="language">The caller's language.</param>
+    /// <param name="word">A fragment of the sentence in that language.</param>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Theory]
+    [InlineData("en", "contact support")]
+    [InlineData("ru", "поддержку")]
+    [InlineData("hy", "աջակցման")]
+    public async Task A_client_not_on_the_launch_allow_list_is_told_to_contact_support(string language, string word)
+    {
+        var world = World();
+        world.Http.On(HttpMethod.Post, "/api/v1/sites", HttpStatusCode.Forbidden, "{\"type\":\"LAUNCH_ACCESS_FORBIDDEN\"}");
+
+        var reply = await world.ClientAsync(HostRoutes.SiteCreate, Body, language: language);
+
+        Calls.Problem(reply, HttpStatusCode.Forbidden).Should().Contain(word).And.NotContainEquivalentOf("try again");
+        world.Store.Values.Should().ContainKey("launch:10");
+    }
+
     /// <summary>Each reason the host refuses SSH access is its own sentence and status, and nothing dangles.</summary>
     /// <param name="failure">Why the host refused.</param>
     /// <param name="status">The status the client gets.</param>

@@ -137,6 +137,7 @@ internal static class ChatEventMapper
         AiErrorCodes.AiKeyExpired => Texts.Get(TextKeys.AiKeyExpired, language),
         AiErrorCodes.AiKeyOwnerForbidden or AiErrorCodes.Http403 => Texts.Get(TextKeys.AiKeyOwnerForbidden, language),
         AiErrorCodes.SitesOwnerPaused => Texts.Get(TextKeys.ChatPaused, language),
+        UpstreamCodes.LaunchAccessForbidden => Texts.Get(TextKeys.SiteLaunchForbidden, language),
         AiErrorCodes.AiRateLimited or AiErrorCodes.QuotaExceeded or AiErrorCodes.Http429 => Texts.Get(TextKeys.ChatRateLimited, language),
         AiErrorCodes.ConcurrencyLimited => Texts.Get(TextKeys.ChatOneAtATime, language),
         AiErrorCodes.AiUnavailable => Texts.Get(TextKeys.ChatUnavailable, language),

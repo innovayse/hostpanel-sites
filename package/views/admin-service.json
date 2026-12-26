@@ -2,6 +2,19 @@
   "schema": 1,
   "blocks": [
     {
+      "kind": "alert",
+      "tone": "warning",
+      "text": "admin.launchRefused",
+      "visibleWhen": {
+        "route": {
+          "method": "get",
+          "path": "/services/{serviceId}"
+        },
+        "field": "launchRefused",
+        "equals": true
+      }
+    },
+    {
       "kind": "stat",
       "label": "site.status",
       "source": {

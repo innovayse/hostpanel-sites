@@ -6,6 +6,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A client the site service has not admitted to its launch allow-list no longer sees "try again shortly": creating the site, the builder chat and every other site call answer 403 with a sentence asking them to contact support (#80). The admin service panel warns the operator that the client is not admitted yet.
+
 ## [3.0.1] - 2026-12-25
 
 ### Changed

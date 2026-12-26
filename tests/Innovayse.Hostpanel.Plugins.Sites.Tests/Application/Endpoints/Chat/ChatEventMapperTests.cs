@@ -128,6 +128,9 @@ public sealed class ChatEventMapperTests
     [InlineData("AI_RATE_LIMITED", "ru", "лимит")]
     [InlineData("AI_PROVIDER_MISCONFIGURED", "ru", "уведомлены")]
     [InlineData("AI_UNAVAILABLE", "hy", "ժամանակավորապես")]
+    [InlineData("LAUNCH_ACCESS_FORBIDDEN", "en", "contact support")]
+    [InlineData("LAUNCH_ACCESS_FORBIDDEN", "ru", "поддержку")]
+    [InlineData("LAUNCH_ACCESS_FORBIDDEN", "hy", "աջակցման")]
     public void Each_failure_class_has_its_own_sentence(string code, string language, string expected)
     {
         ChatEventMapper.ErrorText(code, language).Should().Contain(expected);

@@ -11,7 +11,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 /// <summary>
 /// The plugin's records in the host's store, which keys them by plugin and client, so another client never reads them:
 /// <c>site:{serviceId}</c> the site of a live service, <c>conv:{serviceId}</c> the conversation, <c>chat:{serviceId}</c> the last 40 messages,
-/// <c>turn:{serviceId}</c> the turn whose answer the history does not hold yet.
+/// <c>turn:{serviceId}</c> the turn whose answer the history does not hold yet, <c>launch:{serviceId}</c> when the site service last
+/// refused to create the site because the owner is not on its launch allow-list.
 /// Each record is stored as JSON text, written and read only by <c>WriteAsync</c> and <c>ReadAsync</c>; a record that
 /// does not read is treated as missing, and logged.
 /// </summary>
@@ -96,6 +97,27 @@ internal sealed class SiteLinks
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task.</returns>
     public Task ForgetPendingTurnAsync(int serviceId, CancellationToken ct) => _store.RemoveAsync(Key("turn", serviceId), ct);
+
+    /// <summary>When the site service last refused to create the site because the owner is not on its launch allow-list, or null.</summary>
+    /// <param name="serviceId">The live service.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The time of the refusal, or null.</returns>
+    public async Task<DateTimeOffset?> LaunchRefusedAsync(int serviceId, CancellationToken ct) =>
+        (await ReadAsync<LaunchRefusal>(Key("launch", serviceId), ct))?.At;
+
+    /// <summary>Remembers that the site service refused to create the site because the owner is not admitted yet.</summary>
+    /// <param name="serviceId">The live service.</param>
+    /// <param name="at">When.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task SaveLaunchRefusedAsync(int serviceId, DateTimeOffset at, CancellationToken ct) =>
+        WriteAsync(Key("launch", serviceId), new LaunchRefusal(at), ct);
+
+    /// <summary>Forgets a launch refusal: the owner was admitted and the site got further.</summary>
+    /// <param name="serviceId">The live service.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task ForgetLaunchRefusedAsync(int serviceId, CancellationToken ct) => _store.RemoveAsync(Key("launch", serviceId), ct);
 
     /// <summary>
     /// The kept chat messages, oldest first. A message the client sent again after its turn failed (the host gives a
@@ -217,4 +239,8 @@ internal sealed class SiteLinks
     /// <summary>The conversation of a live service.</summary>
     /// <param name="ConversationId">The conversation.</param>
     private sealed record ConversationRecord(Guid ConversationId);
+
+    /// <summary>A launch refusal of the site service.</summary>
+    /// <param name="At">When it was answered.</param>
+    private sealed record LaunchRefusal(DateTimeOffset At);
 }

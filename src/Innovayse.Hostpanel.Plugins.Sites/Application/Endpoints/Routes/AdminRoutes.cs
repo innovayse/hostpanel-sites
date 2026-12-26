@@ -116,7 +116,8 @@ internal sealed class AdminRoutes
         var (site, problem) = await _siteRoutes.SiteAsync(route, ct);
         if (problem is not null || site is null)
         {
-            return problem ?? RouteContext.Ok(new AdminServiceView(SiteStatuses.None, Domain: null, Versions: null));
+            var refused = await route.Links.LaunchRefusedAsync(route.ServiceId, ct) is not null;
+            return problem ?? RouteContext.Ok(new AdminServiceView(SiteStatuses.None, Domain: null, Versions: null, refused));
         }
 
         var versions = await _sites.ListVersionsAsync(site.Id, VersionsPage, VersionsShown, ct);
