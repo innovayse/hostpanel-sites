@@ -6,6 +6,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.3] - 2026-12-27
+
 ### Changed
 
 - The AI account form no longer says that a site needs a top-up first: the free daily credits now cover a small site, and a larger one can take more.
