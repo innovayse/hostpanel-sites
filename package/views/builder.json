@@ -250,7 +250,7 @@
       "title": "aiAccount.title",
       "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false },
       "fields": [
-        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true }
+        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true, "placeholder": "aiAccount.keyHint" }
       ],
       "submit": {
         "route": { "method": "post", "path": "/ai-account" },
@@ -304,7 +304,8 @@
           "key": "name",
           "label": "create.name",
           "type": "text",
-          "required": true
+          "required": true,
+          "placeholder": "create.nameHint"
         },
         {
           "key": "slug",
@@ -597,7 +598,9 @@
                           "key": "number",
                           "label": "versions.restoreField",
                           "type": "number",
-                          "required": true
+                          "required": true,
+                          "min": 1,
+                          "placeholder": "versions.numberHint"
                         }
                       ],
                       "submit": {
@@ -626,7 +629,9 @@
                           "key": "number",
                           "label": "versions.removeField",
                           "type": "number",
-                          "required": true
+                          "required": true,
+                          "min": 1,
+                          "placeholder": "versions.numberHint"
                         }
                       ],
                       "submit": {
@@ -727,7 +732,7 @@
                       "title": "aiAccount.replaceTitle",
                       "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true },
                       "fields": [
-                        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true }
+                        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true, "placeholder": "aiAccount.keyHint" }
                       ],
                       "submit": {
                         "route": { "method": "post", "path": "/ai-account" },
