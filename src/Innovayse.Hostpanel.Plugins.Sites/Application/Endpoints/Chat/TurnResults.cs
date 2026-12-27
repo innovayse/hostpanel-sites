@@ -21,6 +21,15 @@ internal sealed class TurnResults
     /// <summary>The name the site service gives a version whose check or build failed.</summary>
     private const string VersionFailed = "Failed";
 
+    /// <summary>The characters that already end a sentence, the Armenian full stop among them.</summary>
+    private const string SentenceEnds = ".!?…։:";
+
+    /// <summary>The first letter of the Armenian alphabet.</summary>
+    private const char FirstArmenianLetter = 'Ա';
+
+    /// <summary>The last letter of the Armenian alphabet, as it is encoded.</summary>
+    private const char LastArmenianLetter = 'և';
+
     /// <summary>The route a card's conditions read: the builder's state.</summary>
     private static readonly ChatRouteView StateRoute = new("get", RouteTemplates.SiteState);
 
@@ -131,7 +140,7 @@ internal sealed class TurnResults
             new ChatResultView(
                 PluginChatEvents.ToneSuccess,
                 Texts.Get(TextKeys.ResultReadyTitle, language, newest.Number),
-                Sentences(newest.Message, liveText, Charged(charged, language)),
+                Sentences(Closed(newest.Message), liveText, Charged(charged, language)),
                 actions,
                 Details(newest, [], language)),
             null);
@@ -169,6 +178,20 @@ internal sealed class TurnResults
     /// <param name="sentences">The sentences.</param>
     /// <returns>One paragraph.</returns>
     private static string Sentences(params string?[] sentences) => string.Join(' ', sentences.Where(sentence => !string.IsNullOrWhiteSpace(sentence)));
+
+    /// <summary>
+    /// A version's own message as a sentence. The AI writes it like a commit title, without a full stop, and the card's
+    /// next sentence would run into it.
+    /// </summary>
+    /// <param name="message">The version's message, or null; in the language the AI wrote it in, whose full stop is used.</param>
+    /// <returns>The message with an end; null or blank as it came.</returns>
+    private static string? Closed(string? message)
+    {
+        var text = message?.TrimEnd();
+        return string.IsNullOrEmpty(text) || SentenceEnds.Contains(text[^1])
+            ? text
+            : text + (text[^1] is >= FirstArmenianLetter and <= LastArmenianLetter ? '։' : '.');
+    }
 
     /// <summary>The lines behind a card's details switch: how many checks passed, then what failed.</summary>
     /// <param name="version">The version.</param>
