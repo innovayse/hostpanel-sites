@@ -123,7 +123,7 @@ public sealed class ChatRoutesTests
         var card = events.Last().Json();
         card.GetProperty("tone").GetString().Should().Be("success");
         card.GetProperty("title").GetString().Should().Be("Version 4 is ready to review");
-        card.GetProperty("text").GetString().Should().Be("m Your live site still shows version 2.");
+        card.GetProperty("text").GetString().Should().Be("m. Your live site still shows version 2.");
         card.GetProperty("actions").EnumerateArray().Select(a => a.GetProperty("route").GetProperty("path").GetString())
             .Should().Equal(RouteTemplates.SitePublish, RouteTemplates.SiteUndo);
         card.GetProperty("actions")[0].GetProperty("label").GetString().Should().Be("Publish version 4");

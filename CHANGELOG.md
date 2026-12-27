@@ -6,6 +6,14 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The AI account form no longer says that a site needs a top-up first: the free daily credits now cover a small site, and a larger one can take more.
+
+### Fixed
+
+- The card of a finished version ends the version's own message with a full stop before the next sentence ("…editable menu. Nothing is published yet.").
+
 ## [3.1.2] - 2026-12-26
 
 ### Changed
