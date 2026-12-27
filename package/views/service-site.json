@@ -45,7 +45,7 @@
       "title": "aiAccount.replaceTitle",
       "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true },
       "fields": [
-        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true }
+        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true, "placeholder": "aiAccount.keyHint" }
       ],
       "submit": {
         "route": { "method": "post", "path": "/ai-account" },

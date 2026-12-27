@@ -6,6 +6,11 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The fields that take a version number start at 1 and no longer accept a negative number. This uses `min`, which Hostpanel 0.17.0 adds; an older Hostpanel ignores it.
+- The name of a site, a version number and the API key show a hint while their field is empty.
+
 ## [3.1.3] - 2026-12-27
 
 ### Changed
