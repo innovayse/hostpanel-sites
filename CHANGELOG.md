@@ -6,6 +6,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-28
+
 ### Added
 
 - The builder shows the site's admin beside Live and Preview: the Admin switch signs the owner in and opens the admin inside the builder, on a computer and on a phone. It appears once a version is live. The Site admin button still opens it in a tab of its own (#90).
