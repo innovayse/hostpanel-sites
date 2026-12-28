@@ -42,6 +42,9 @@ public static class HostRoutes
     /// <summary>Issues the link that opens the live site's admin.</summary>
     public static readonly HostRoute SiteAdminLink = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteAdminLink);
 
+    /// <summary>The address the builder's preview block frames the live site's admin from.</summary>
+    public static readonly HostRoute SiteAdminFrame = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteAdminFrame);
+
     /// <summary>The address the builder's preview block frames.</summary>
     public static readonly HostRoute SitePreviewFrame = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SitePreviewFrame);
 

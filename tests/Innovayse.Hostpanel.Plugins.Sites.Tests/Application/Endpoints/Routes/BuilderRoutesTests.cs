@@ -52,6 +52,24 @@ public sealed class BuilderRoutesTests
         state.GetProperty("previewNotes").GetProperty("live").GetString().Should().Be("Live, version 2");
     }
 
+    /// <summary>The admin can be shown inside the builder while a version is live and the host names an https portal; its note comes with it.</summary>
+    /// <param name="portal">The client portal address, or null for none.</param>
+    /// <param name="expected">Whether the admin can be shown.</param>
+    [Theory]
+    [InlineData("https://portal.example.test", true)]
+    [InlineData("http://portal.example.test", false)]
+    [InlineData(null, false)]
+    public async Task The_admin_can_be_framed_only_by_an_https_portal(string? portal, bool expected)
+    {
+        var world = World();
+        world.Settings["integration:innovayse-sites:clientPortalUrl"] = portal;
+
+        var state = Calls.Json(await world.ClientAsync(HostRoutes.SiteState));
+
+        state.GetProperty(BuilderStateFields.CanFrameAdmin).GetBoolean().Should().Be(expected);
+        state.GetProperty("previewNotes").TryGetProperty("admin", out _).Should().Be(expected);
+    }
+
     /// <summary>The preview can be opened while a version is on it and the site has a preview address.</summary>
     [Fact]
     public async Task The_preview_can_be_opened_while_a_version_is_on_it()

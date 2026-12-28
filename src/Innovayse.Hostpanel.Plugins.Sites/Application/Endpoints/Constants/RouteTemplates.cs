@@ -52,6 +52,9 @@ internal static class RouteTemplates
     /// <summary>The address the builder's preview block frames (GET).</summary>
     public const string SitePreviewFrame = "/services/{serviceId}/site/preview-frame";
 
+    /// <summary>The address the builder's preview block frames the live site's admin from (GET).</summary>
+    public const string SiteAdminFrame = "/services/{serviceId}/site/admin-frame";
+
     /// <summary>Looks up the elements a reader selected on the preview (POST).</summary>
     public const string SiteSelection = "/services/{serviceId}/site/selection";
 

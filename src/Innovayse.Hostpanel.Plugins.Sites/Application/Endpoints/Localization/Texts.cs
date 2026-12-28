@@ -32,6 +32,7 @@ internal static class Texts
         ["selection.unavailable"] = new("The selected elements cannot be checked right now. Please try again shortly.", "Сейчас нельзя проверить выделенные элементы. Попробуйте чуть позже.", "Ընտրված տարրերը հիմա հնարավոր չէ ստուգել։ Խնդրում ենք փորձել քիչ անց։"),
         ["selection.baseMoved"] = new("The preview does not show your site's newest version, so a selection cannot be applied to it. Send your request without a selection, or put the newest version on the preview first.", "В предпросмотре не новейшая версия сайта, поэтому выделение к ней применить нельзя. Отправьте запрос без выделения или сначала верните в предпросмотр новейшую версию.", "Նախադիտման մեջ կայքի ամենանոր տարբերակը չէ, ուստի ընտրությունը հնարավոր չէ կիրառել։ Ուղարկեք հարցումն առանց ընտրության կամ նախ նախադիտման մեջ դրեք ամենանոր տարբերակը։"),
         ["selection.text"] = new("Text", "Текст", "Տեքստ"),
+        ["selection.section"] = new("Section", "Раздел", "Բաժին"),
         ["selection.image"] = new("Image", "Изображение", "Նկար"),
         ["result.reason.scope"] = new("The AI changed more than the elements you selected, so this version was refused.", "ИИ изменил больше, чем выделенные вами элементы, поэтому эта версия отклонена.", "ԱԲ-ն փոխեց ավելին, քան ձեր ընտրած տարրերը, ուստի այս տարբերակը մերժվեց։"),
         ["siteAdmin.notLive"] = new("The site's admin opens after you publish the site.", "Админка сайта откроется после публикации сайта.", "Կայքի կառավարման էջը կբացվի կայքը հրապարակելուց հետո։"),
@@ -125,6 +126,10 @@ internal static class Texts
         ["state.publish"] = new("Publish version {0}", "Опубликовать версию {0}", "Հրապարակել {0} տարբերակը"),
         ["state.redeploy"] = new("Redeploy live version {0}", "Переразвернуть рабочую версию {0}", "Կրկին տեղակայել գործող {0} տարբերակը"),
         ["note.live"] = new("Live, version {0}", "Опубликовано, версия {0}", "Հրապարակված է, {0} տարբերակ"),
+        ["note.admin"] = new(
+            "What you save here changes the live site. If the admin does not open, publish the site again.",
+            "Сохранённое здесь сразу меняет рабочий сайт. Если админка не открывается, опубликуйте сайт ещё раз.",
+            "Այստեղ պահպանածն անմիջապես փոխում է գործող կայքը։ Եթե կառավարման վահանակը չի բացվում, կայքը նորից հրապարակեք։"),
         ["result.charged"] = new("{0} credits charged.", "Списано кредитов: {0}.", "Գանձվել է {0} կրեդիտ։"),
         ["result.retry"] = new("Try again", "Попробовать снова", "Կրկին փորձել"),
         ["checks.summary"] = new("Checks passed: {0} of {1}", "Проверок пройдено: {0} из {1}", "Անցած ստուգումներ՝ {0}-ը {1}-ից"),

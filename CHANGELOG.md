@@ -6,6 +6,23 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-28
+
+### Added
+
+- The builder shows the site's admin beside Live and Preview: the Admin switch signs the owner in and opens the admin inside the builder, on a computer and on a phone. It appears once a version is live. The Site admin button still opens it in a tab of its own (#90).
+- A whole section can be selected on the preview, as well as a text or a picture in it. The buttons under the selection start the message for you: change the text, the picture, the link or the look, add, move or remove (#91).
+
+### Changed
+
+- A selection now says where to work, and your message says what to change. Before, only the selected text or picture could change, and any other request failed its check. Everything outside the selected sections still stays as it was (#91).
+- The plugin needs Hostpanel 0.19.0 or later, the first release that can show a page the owner works in inside the builder.
+
+### Upgrade notes
+
+- A site published before this release may not open its admin inside the builder. Publish it once more; the line over the admin says so too.
+- Whole sections can be selected once the site has a new version on its preview.
+
 ## [3.1.5] - 2026-12-28
 
 ### Changed

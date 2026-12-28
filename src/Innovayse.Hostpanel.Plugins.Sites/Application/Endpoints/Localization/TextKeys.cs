@@ -261,6 +261,9 @@ internal static class TextKeys
     /// <summary>The note over the live site.</summary>
     public const string NoteLive = "note.live";
 
+    /// <summary>The sentence over the frame of the live site's admin.</summary>
+    public const string NoteAdmin = "note.admin";
+
     /// <summary>What a turn charged.</summary>
     public const string ResultCharged = "result.charged";
 
@@ -377,6 +380,9 @@ internal static class TextKeys
 
     /// <summary>The word for a text element on a selection chip.</summary>
     public const string SelectionText = "selection.text";
+
+    /// <summary>The kind of a chip of a whole section.</summary>
+    public const string SelectionSection = "selection.section";
 
     /// <summary>The word for an image element on a selection chip.</summary>
     public const string SelectionImage = "selection.image";

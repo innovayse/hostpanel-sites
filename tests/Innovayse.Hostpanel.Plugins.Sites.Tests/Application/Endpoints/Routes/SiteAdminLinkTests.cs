@@ -14,6 +14,9 @@ public sealed class SiteAdminLinkTests
     /// <summary>A link that opens the live domain of the test site.</summary>
     private const string GoodLink = "http://bakery.example.test/__admin/enter?token=SECRET-TOKEN";
 
+    /// <summary>The setting key of the client portal address.</summary>
+    private const string PortalSetting = "integration:innovayse-sites:clientPortalUrl";
+
     /// <summary>The site service's route that issues the link.</summary>
     private static readonly string Upstream = $"/api/v1/sites/{Calls.SiteId}/admin-link";
 
@@ -45,6 +48,51 @@ public sealed class SiteAdminLinkTests
         request.Url.AbsolutePath.Should().Be(Upstream);
         request.Body.Should().Be("""{"email":"ada@example.test"}""");
         world.Logs.Lines.Should().NotContain(line => line.Contains("SECRET-TOKEN", StringComparison.Ordinal) || line.Contains("ada@", StringComparison.Ordinal));
+    }
+
+    /// <summary>The framed link is issued with the portal's origin, and it is not logged.</summary>
+    [Fact]
+    public async Task The_framed_link_names_the_portals_origin()
+    {
+        var world = World();
+        world.Settings[PortalSetting] = "https://Portal.example.test:8443/client/";
+
+        var frame = Calls.Json(await world.ClientAsync(HostRoutes.SiteAdminFrame));
+
+        frame.GetProperty("url").GetString().Should().Be(GoodLink);
+        world.Http.Requests.Single(sent => sent.Method == HttpMethod.Post).Body
+            .Should().Be("""{"email":"ada@example.test","frameOrigin":"https://portal.example.test:8443"}""");
+        world.Logs.Lines.Should().NotContain(line => line.Contains("SECRET-TOKEN", StringComparison.Ordinal));
+    }
+
+    /// <summary>Without an https portal, or before the first publish, the frame answers no address and no link is issued.</summary>
+    /// <param name="portal">The client portal address, or null for none.</param>
+    /// <param name="live">Whether a version is live.</param>
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("http://portal.example.test", true)]
+    [InlineData("https://portal.example.test", false)]
+    public async Task An_admin_that_cannot_be_framed_answers_no_address(string? portal, bool live)
+    {
+        var world = World(live: live);
+        world.Settings[PortalSetting] = portal;
+
+        var frame = Calls.Json(await world.ClientAsync(HostRoutes.SiteAdminFrame));
+
+        frame.GetProperty("url").ValueKind.Should().Be(JsonValueKind.Null);
+        world.Http.Requests.Should().NotContain(request => request.Method == HttpMethod.Post);
+    }
+
+    /// <summary>A framed link that opens another domain never reaches the browser.</summary>
+    [Fact]
+    public async Task A_framed_link_to_another_domain_answers_no_address()
+    {
+        var world = World("https://evil.example.test/__admin/enter?token=SECRET-TOKEN");
+        world.Settings[PortalSetting] = "https://portal.example.test";
+
+        var frame = Calls.Json(await world.ClientAsync(HostRoutes.SiteAdminFrame));
+
+        frame.GetProperty("url").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     /// <summary>A link that does not open exactly the live domain is refused and never reaches the browser.</summary>

@@ -511,6 +511,36 @@
                         "path": "/services/{serviceId}/site/chat"
                       },
                       "selection": true,
+                      "selectionActions": [
+                        {
+                          "label": "chat.select.text",
+                          "text": "chat.select.textText"
+                        },
+                        {
+                          "label": "chat.select.picture",
+                          "text": "chat.select.pictureText"
+                        },
+                        {
+                          "label": "chat.select.link",
+                          "text": "chat.select.linkText"
+                        },
+                        {
+                          "label": "chat.select.look",
+                          "text": "chat.select.lookText"
+                        },
+                        {
+                          "label": "chat.select.add",
+                          "text": "chat.select.addText"
+                        },
+                        {
+                          "label": "chat.select.move",
+                          "text": "chat.select.moveText"
+                        },
+                        {
+                          "label": "chat.select.remove",
+                          "text": "chat.select.removeText"
+                        }
+                      ],
                       "placeholder": "chat.placeholder",
                       "maxLength": 8000,
                       "assistant": {
@@ -796,6 +826,24 @@
                     "path": "/services/{serviceId}/site/preview-frame"
                   },
                   "field": "url"
+                },
+                {
+                  "id": "admin",
+                  "label": "preview.admin",
+                  "route": {
+                    "method": "get",
+                    "path": "/services/{serviceId}/site/admin-frame"
+                  },
+                  "field": "url",
+                  "interactive": true,
+                  "visibleWhen": {
+                    "route": {
+                      "method": "get",
+                      "path": "/services/{serviceId}/site/state"
+                    },
+                    "field": "canFrameAdmin",
+                    "equals": true
+                  }
                 }
               ],
               "note": {

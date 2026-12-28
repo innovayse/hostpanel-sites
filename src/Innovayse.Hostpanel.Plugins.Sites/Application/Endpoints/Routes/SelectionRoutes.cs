@@ -24,6 +24,9 @@ internal sealed class SelectionRoutes
     /// <summary>The kind the site service names an image.</summary>
     private const string ImageKind = "Image";
 
+    /// <summary>The kind the site service names a whole section of a page.</summary>
+    private const string SectionKind = "Section";
+
     /// <summary>Reads the site behind the service.</summary>
     private readonly SiteRoutes _sites;
 
@@ -70,17 +73,22 @@ internal sealed class SelectionRoutes
 
     /// <summary>
     /// A chip of an element: its id, and its kind and own text as the site service wrote them, in the reader's language where
-    /// the element has one. An image shows its alternative text, never its address.
+    /// the element has one. An image shows its alternative text, never its address, and a section its heading, never its block's key.
     /// </summary>
     /// <param name="element">The element, from the site service.</param>
     /// <param name="language">The reader's language.</param>
     /// <returns>The chip.</returns>
     internal static SelectionItemView Item(ElementInfo element, string language)
     {
-        var image = string.Equals(element.Kind, ImageKind, StringComparison.OrdinalIgnoreCase);
-        var kind = Texts.Get(image ? TextKeys.SelectionImage : TextKeys.SelectionText, language);
+        var key = element.Kind switch
+        {
+            ImageKind => TextKeys.SelectionImage,
+            SectionKind => TextKeys.SelectionSection,
+            _ => TextKeys.SelectionText,
+        };
+        var kind = Texts.Get(key, language);
         var texts = element.Texts ?? new Dictionary<string, string>();
-        var content = texts.TryGetValue(language, out var own) ? own : texts.Values.FirstOrDefault() ?? (image ? null : element.Value);
+        var content = texts.TryGetValue(language, out var own) ? own : texts.Values.FirstOrDefault() ?? (key == TextKeys.SelectionText ? element.Value : null);
         var text = Label(content, string.Empty);
         return new SelectionItemView(element.Id, text.Length == 0 ? kind : kind + LabelSeparator + text);
     }

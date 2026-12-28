@@ -10,7 +10,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="Domain">The live domain, or null.</param>
 /// <param name="LiveText">Which version is live, or that none is, or that there is no site.</param>
 /// <param name="PublishLabel">The publish button's text with the version it publishes, or null when there is none.</param>
-/// <param name="PreviewNotes">The sentence over the live site's frame, by the preview block's source id.</param>
+/// <param name="PreviewNotes">The sentence over the frame of the live site and of its admin, by the preview block's source id.</param>
 /// <param name="PreviewState">The latest deployment to the preview, in the words of <paramref name="PublishState"/>.</param>
 /// <param name="PublishVersion">The version on the publish button's label, which the button sends back; null when there is none.</param>
 /// <param name="PreviewVersion">The version on the preview now, which a card's Undo is about; null when there is none.</param>
@@ -21,6 +21,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="CanRedeploy">Whether a version is live, which the owner can deploy again (the same release, a fresh deploy).</param>
 /// <param name="RedeployLabel">The redeploy button's text with the live version, or null when nothing is live.</param>
 /// <param name="RedeployVersion">The live version on the redeploy button's label, which the button sends back; null when nothing is live.</param>
+/// <param name="CanFrameAdmin">Whether the live site's admin can be shown inside the builder: a version is live and the host names an https portal.</param>
 internal sealed record BuilderStateView(
     string Headline,
     bool CanPublish,
@@ -38,4 +39,5 @@ internal sealed record BuilderStateView(
     string? PreviewRelease = null,
     bool CanRedeploy = false,
     string? RedeployLabel = null,
-    int? RedeployVersion = null);
+    int? RedeployVersion = null,
+    bool CanFrameAdmin = false);
