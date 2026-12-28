@@ -169,6 +169,7 @@ internal sealed class BuilderRoutes
 
     /// <summary>The sentence over the live site's frame; a site with no version live has none.</summary>
     /// <param name="live">The version live, or null.</param>
+    /// <param name="canFrameAdmin">Whether the admin can be shown inside the builder.</param>
     /// <param name="language">The reader's language.</param>
     /// <returns>The sentences by source id.</returns>
     private static Dictionary<string, string> FrameNotes(VersionInfo? live, bool canFrameAdmin, string? language)
