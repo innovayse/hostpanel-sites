@@ -457,6 +457,8 @@ public sealed partial class PackageManifestTests
         routes[HostRoutes.SitePreviewLink].Permission.Should().Be("ViewProductsServices");
         routes[HostRoutes.SiteAdminLink].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.SiteAdminLink].Permission.Should().Be("PlaceNewOrders", "its link changes the live site");
+        routes[HostRoutes.SiteAdminFrame].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
+        routes[HostRoutes.SiteAdminFrame].Permission.Should().Be("PlaceNewOrders", "its link changes the live site");
         routes[HostRoutes.SitePreviewFrame].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.SiteSelection].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.SiteCreate].Permission.Should().Be("PlaceNewOrders");
@@ -751,7 +753,7 @@ public sealed partial class PackageManifestTests
     }
 
     /// <summary>
-    /// The builder is a workspace page whose frame shows the live site first and the private preview second; only the preview
+    /// The builder is a workspace page whose frame shows the live site first, the private preview second and the live site's admin third; only the preview
     /// offers element selection, read against the release the builder state names, and the chat sends it.
     /// </summary>
     [Fact]
@@ -763,9 +765,16 @@ public sealed partial class PackageManifestTests
         var blocks = Blocks(View(page.View)).ToList();
         var preview = blocks.Single(block => block.GetProperty("kind").GetString() == "preview");
         var sources = preview.GetProperty("sources").EnumerateArray().ToList();
-        sources.Select(source => source.GetProperty("id").GetString()).Should().Equal("live", "preview");
-        sources.Select(source => source.GetProperty("field").GetString()).Should().Equal("prodUrl", "url");
+        sources.Select(source => source.GetProperty("id").GetString()).Should().Equal("live", "preview", "admin");
+        sources.Select(source => source.GetProperty("field").GetString()).Should().Equal("prodUrl", "url", "url");
         Reads(RouteOf(sources[1].GetProperty("route")), HostRoutes.SitePreviewFrame).Should().BeTrue();
+        Reads(RouteOf(sources[2].GetProperty("route")), HostRoutes.SiteAdminFrame).Should().BeTrue();
+        sources.Count(source => source.TryGetProperty("interactive", out var interactive) && interactive.GetBoolean()).Should().Be(1);
+        sources[2].GetProperty("interactive").GetBoolean().Should().BeTrue("the owner works in the admin");
+        var adminShown = sources[2].GetProperty("visibleWhen");
+        Reads(RouteOf(adminShown.GetProperty("route")), HostRoutes.SiteState).Should().BeTrue();
+        adminShown.GetProperty("field").GetString().Should().Be(BuilderStateFields.CanFrameAdmin);
+        adminShown.GetProperty("equals").GetBoolean().Should().BeTrue();
 
         var selection = preview.GetProperty("selection");
         selection.GetProperty("sources").EnumerateArray().Select(source => source.GetString()).Should().Equal("preview");

@@ -796,6 +796,24 @@
                     "path": "/services/{serviceId}/site/preview-frame"
                   },
                   "field": "url"
+                },
+                {
+                  "id": "admin",
+                  "label": "preview.admin",
+                  "route": {
+                    "method": "get",
+                    "path": "/services/{serviceId}/site/admin-frame"
+                  },
+                  "field": "url",
+                  "interactive": true,
+                  "visibleWhen": {
+                    "route": {
+                      "method": "get",
+                      "path": "/services/{serviceId}/site/state"
+                    },
+                    "field": "canFrameAdmin",
+                    "equals": true
+                  }
                 }
               ],
               "note": {

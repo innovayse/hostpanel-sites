@@ -6,6 +6,18 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The builder shows the site's admin beside Live and Preview: the Admin switch signs the owner in and opens the admin inside the builder, on a computer and on a phone. It appears once a version is live. The Site admin button still opens it in a tab of its own (#90).
+
+### Changed
+
+- The plugin needs Hostpanel 0.19.0 or later, the first release that can show a page the owner works in inside the builder.
+
+### Upgrade notes
+
+- A site published before this release may not open its admin inside the builder. Publish it once more; the line over the admin says so too.
+
 ## [3.1.5] - 2026-12-28
 
 ### Changed

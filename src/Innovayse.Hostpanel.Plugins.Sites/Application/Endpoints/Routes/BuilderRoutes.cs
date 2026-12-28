@@ -32,11 +32,17 @@ internal sealed class BuilderRoutes
     /// <summary>The id of the preview block's live source in <c>views/builder.json</c>.</summary>
     private const string PreviewSourceLive = "live";
 
+    /// <summary>The id of the preview block's admin source in <c>views/builder.json</c>.</summary>
+    private const string PreviewSourceAdmin = "admin";
+
     /// <summary>The site service.</summary>
     private readonly ISitesApi _sites;
 
     /// <summary>Reads the site behind the service.</summary>
     private readonly SiteRoutes _siteRoutes;
+
+    /// <summary>The client portal's origin, the one that may frame the site's admin, or null when the host names no https portal.</summary>
+    private readonly string? _frameOrigin;
 
     /// <summary>Logger; handed ids and codes only.</summary>
     private readonly ILogger _logger;
@@ -44,11 +50,13 @@ internal sealed class BuilderRoutes
     /// <summary>Initializes a new instance of the <see cref="BuilderRoutes"/> class.</summary>
     /// <param name="sites">The site service.</param>
     /// <param name="siteRoutes">Reads the site behind the service.</param>
+    /// <param name="frameOrigin">The client portal's origin (see <see cref="FrameOrigin"/>), or null when the admin cannot be framed.</param>
     /// <param name="logger">Logger.</param>
-    public BuilderRoutes(ISitesApi sites, SiteRoutes siteRoutes, ILogger logger)
+    public BuilderRoutes(ISitesApi sites, SiteRoutes siteRoutes, string? frameOrigin, ILogger logger)
     {
         _sites = sites;
         _siteRoutes = siteRoutes;
+        _frameOrigin = frameOrigin;
         _logger = logger;
     }
 
@@ -89,6 +97,7 @@ internal sealed class BuilderRoutes
         var onPreview = site.LivePreviewRelease == site.LiveProdRelease ? live : await VersionOfAsync(site.Id, site.LivePreviewRelease, ct);
         var canPublish = onPreview is not null && onPreview.ReleaseId != site.LiveProdRelease;
         var canPreview = onPreview is not null && !string.IsNullOrEmpty(site.Prod?.PreviewDomain);
+        var canFrameAdmin = live is not null && _frameOrigin is not null;
         var latest = await _sites.LatestDeploymentAsync(site.Id, SiteEnvironment.Prod, ct);
         var liveText = live is null ? Texts.Get(TextKeys.StateNoLive, route.Language) : Texts.Get(TextKeys.StateLive, route.Language, live.Number);
         var headline = Join(
@@ -106,14 +115,15 @@ internal sealed class BuilderRoutes
             site.Prod?.Domain,
             liveText,
             canPublish ? Texts.Get(TextKeys.StatePublish, route.Language, onPreview!.Number) : null,
-            LiveNotes(live, route.Language),
+            FrameNotes(live, canFrameAdmin, route.Language),
             PublishState(await _sites.LatestDeploymentAsync(site.Id, SiteEnvironment.Preview, ct)),
             canPublish ? onPreview!.Number : null,
             onPreview?.Number,
             onPreview is null ? null : site.LivePreviewRelease,
             live is not null,
             live is null ? null : Texts.Get(TextKeys.StateRedeploy, route.Language, live.Number),
-            live?.Number));
+            live?.Number,
+            canFrameAdmin));
     }
 
     /// <summary>Puts the previous version back on the preview; the live site is not touched.</summary>
@@ -161,12 +171,17 @@ internal sealed class BuilderRoutes
     /// <param name="live">The version live, or null.</param>
     /// <param name="language">The reader's language.</param>
     /// <returns>The sentences by source id.</returns>
-    private static Dictionary<string, string> LiveNotes(VersionInfo? live, string? language)
+    private static Dictionary<string, string> FrameNotes(VersionInfo? live, bool canFrameAdmin, string? language)
     {
         var notes = new Dictionary<string, string>(StringComparer.Ordinal);
         if (live is not null)
         {
             notes[PreviewSourceLive] = Texts.Get(TextKeys.NoteLive, language, live.Number);
+        }
+
+        if (canFrameAdmin)
+        {
+            notes[PreviewSourceAdmin] = Texts.Get(TextKeys.NoteAdmin, language);
         }
 
         return notes;

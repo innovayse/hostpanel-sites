@@ -125,6 +125,10 @@ internal static class Texts
         ["state.publish"] = new("Publish version {0}", "Опубликовать версию {0}", "Հրապարակել {0} տարբերակը"),
         ["state.redeploy"] = new("Redeploy live version {0}", "Переразвернуть рабочую версию {0}", "Կրկին տեղակայել գործող {0} տարբերակը"),
         ["note.live"] = new("Live, version {0}", "Опубликовано, версия {0}", "Հրապարակված է, {0} տարբերակ"),
+        ["note.admin"] = new(
+            "What you save here changes the live site. If the admin does not open, publish the site again.",
+            "Сохранённое здесь сразу меняет рабочий сайт. Если админка не открывается, опубликуйте сайт ещё раз.",
+            "Այստեղ պահպանածն անմիջապես փոխում է գործող կայքը։ Եթե կառավարման վահանակը չի բացվում, կայքը նորից հրապարակեք։"),
         ["result.charged"] = new("{0} credits charged.", "Списано кредитов: {0}.", "Գանձվել է {0} կրեդիտ։"),
         ["result.retry"] = new("Try again", "Попробовать снова", "Կրկին փորձել"),
         ["checks.summary"] = new("Checks passed: {0} of {1}", "Проверок пройдено: {0} из {1}", "Անցած ստուգումներ՝ {0}-ը {1}-ից"),

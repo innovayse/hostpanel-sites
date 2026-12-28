@@ -34,12 +34,13 @@ internal sealed class SitesRuntime
         var accounts = new AiAccountReader(ai, connections, time);
         AdminRoutes = new AdminRoutes(settings, sites, accounts, SiteRoutes, logger);
         AiAccountRoutes = new AiAccountRoutes(settings, ai, connections, accounts, logger);
-        BuilderRoutes = new BuilderRoutes(sites, SiteRoutes, logger);
+        var frameOrigin = FrameOrigin.Of(settings.ClientPortalUrl);
+        BuilderRoutes = new BuilderRoutes(sites, SiteRoutes, frameOrigin, logger);
         var selection = new SelectionResolver(sites, logger);
         ChatRoutes = new ChatRoutes(settings, ai, connections, sites, SiteRoutes, selection, new TurnResults(sites, logger), logger);
         SelectionRoutes = new SelectionRoutes(SiteRoutes, selection);
-        PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, FrameOrigin.Of(settings.ClientPortalUrl), logger);
-        SiteAdminRoutes = new SiteAdminRoutes(sites, SiteRoutes, logger);
+        PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, frameOrigin, logger);
+        SiteAdminRoutes = new SiteAdminRoutes(sites, SiteRoutes, frameOrigin, logger);
         SiteCreation = new SiteCreation(sites, SiteRoutes, logger, time);
     }
 
