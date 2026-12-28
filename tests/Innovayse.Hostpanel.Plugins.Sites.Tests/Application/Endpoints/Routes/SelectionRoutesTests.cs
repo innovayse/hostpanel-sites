@@ -68,6 +68,23 @@ public sealed class SelectionRoutesTests
     /// <returns>True when a turn was started.</returns>
     private static bool TurnStarted(Calls world) => world.Http.Requests.Any(r => r.Url.AbsolutePath == "/v1/key/sites/chat");
 
+    /// <summary>A whole section is labelled by its heading, or by its kind alone, never by its block's key.</summary>
+    /// <param name="texts">The heading by locale.</param>
+    /// <param name="label">The chip.</param>
+    [Theory]
+    [InlineData("""{"en":"Our menu"}""", "Section — Our menu")]
+    [InlineData("{}", "Section")]
+    public async Task A_section_is_labelled_by_its_heading(string texts, string label)
+    {
+        var world = WithElements();
+        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}/versions/3/elements", HttpStatusCode.OK,
+            $$"""[{"id":"pages.0.blocks.1","kind":"Section","value":"services","texts":{{texts}} }]""");
+
+        var reply = Calls.Json(await world.ClientAsync(HostRoutes.SiteSelection, new { releaseId = "r3", ids = new[] { "pages.0.blocks.1" } }));
+
+        reply.GetProperty("items")[0].GetProperty("label").GetString().Should().Be(label);
+    }
+
     /// <summary>The lookup answers the known ids, labelled from the site service's copy, and leaves an unknown id out.</summary>
     [Fact]
     public async Task The_lookup_labels_known_ids_from_the_version_and_drops_unknown_ones()

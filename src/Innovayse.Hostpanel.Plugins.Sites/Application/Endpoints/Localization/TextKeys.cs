@@ -381,6 +381,9 @@ internal static class TextKeys
     /// <summary>The word for a text element on a selection chip.</summary>
     public const string SelectionText = "selection.text";
 
+    /// <summary>The kind of a chip of a whole section.</summary>
+    public const string SelectionSection = "selection.section";
+
     /// <summary>The word for an image element on a selection chip.</summary>
     public const string SelectionImage = "selection.image";
 
