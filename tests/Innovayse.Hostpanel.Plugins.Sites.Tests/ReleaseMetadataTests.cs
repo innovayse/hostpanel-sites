@@ -20,10 +20,11 @@ public sealed class ReleaseMetadataTests
 
     /// <summary>
     /// The first host release that offers hosting access (websites and databases of a client's account), the view
-    /// member that opens an address in a new tab and the badge tone rules of a stat block (SDK 3.20.0). Change this constant and <c>minHostVersion</c> in
+    /// member that opens an address in a new tab and the badge tone rules of a stat block (SDK 3.20.0), raised to the first one
+    /// whose preview block takes sources in groups. Change this constant and <c>minHostVersion</c> in
     /// <c>package/plugin.json</c> together, and the README section "Host version" with them.
     /// </summary>
-    private const string RequiredHostVersion = "0.19.0";
+    private const string RequiredHostVersion = "0.20.0";
 
     /// <summary>The permission names a manifest may declare.</summary>
     private static readonly string[] KnownPermissions = ["process", "rawSockets", "reflectionEmit", "nativeInterop", "fileSystem"];

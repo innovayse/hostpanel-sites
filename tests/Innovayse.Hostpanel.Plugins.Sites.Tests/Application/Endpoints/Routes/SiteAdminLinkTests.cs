@@ -14,8 +14,14 @@ public sealed class SiteAdminLinkTests
     /// <summary>A link that opens the live domain of the test site.</summary>
     private const string GoodLink = "http://bakery.example.test/__admin/enter?token=SECRET-TOKEN";
 
+    /// <summary>A link that opens the preview domain of the test site.</summary>
+    private const string PreviewLink = "https://preview.bakery.example.test/__admin/enter?token=SECRET-TOKEN";
+
     /// <summary>The setting key of the client portal address.</summary>
     private const string PortalSetting = "integration:innovayse-sites:clientPortalUrl";
+
+    /// <summary>The site service's route that names the origin allowed to frame the preview.</summary>
+    private static readonly string FrameOriginRoute = $"/api/v1/sites/{Calls.SiteId}/preview-frame-origin";
 
     /// <summary>The site service's route that issues the link.</summary>
     private static readonly string Upstream = $"/api/v1/sites/{Calls.SiteId}/admin-link";
@@ -63,6 +69,90 @@ public sealed class SiteAdminLinkTests
         world.Http.Requests.Single(sent => sent.Method == HttpMethod.Post).Body
             .Should().Be("""{"email":"ada@example.test","frameOrigin":"https://portal.example.test:8443"}""");
         world.Logs.Lines.Should().NotContain(line => line.Contains("SECRET-TOKEN", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The preview's admin link names the preview environment and the portal's origin, after the portal is allowed to frame
+    /// the preview; it opens the preview domain and is not logged.
+    /// </summary>
+    [Fact]
+    public async Task The_preview_admin_link_is_framed_on_the_preview_domain()
+    {
+        var world = World(PreviewLink);
+        world.Settings[PortalSetting] = "https://portal.example.test";
+        world.Http.On(HttpMethod.Put, FrameOriginRoute, HttpStatusCode.NoContent);
+
+        var frame = Calls.Json(await world.ClientAsync(HostRoutes.SiteAdminPreviewFrame));
+
+        frame.GetProperty("url").GetString().Should().Be(PreviewLink);
+        world.Http.Requests.Where(sent => sent.Method != HttpMethod.Get).Select(sent => sent.Url.AbsolutePath)
+            .Should().Equal(FrameOriginRoute, Upstream);
+        world.Http.Requests.Single(sent => sent.Method == HttpMethod.Post).Body
+            .Should().Be("""{"email":"ada@example.test","frameOrigin":"https://portal.example.test","environment":"stage"}""");
+        world.Logs.Lines.Should().NotContain(line => line.Contains("SECRET-TOKEN", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Without an https portal, a version on the preview or an active hosting, the preview's admin answers no address and no
+    /// link is issued.
+    /// </summary>
+    /// <param name="portal">The client portal address, or null for none.</param>
+    /// <param name="onPreview">Whether a version is on the preview.</param>
+    /// <param name="suspended">Whether the hosting is suspended.</param>
+    [Theory]
+    [InlineData(null, true, false)]
+    [InlineData("http://portal.example.test", true, false)]
+    [InlineData("https://portal.example.test", false, false)]
+    [InlineData("https://portal.example.test", true, true)]
+    public async Task A_preview_admin_that_cannot_be_framed_answers_no_address(string? portal, bool onPreview, bool suspended)
+    {
+        var world = World(PreviewLink);
+        world.Settings[PortalSetting] = portal;
+        if (!onPreview)
+        {
+            var site = world.SiteJson(livePreview: null);
+            world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, site);
+        }
+
+        if (suspended)
+        {
+            world.Host.Services[0] = world.Host.Services[0] with { Status = PluginServiceStatus.Suspended };
+        }
+
+        var frame = Calls.Json(await world.ClientAsync(HostRoutes.SiteAdminPreviewFrame));
+
+        frame.GetProperty("url").ValueKind.Should().Be(JsonValueKind.Null);
+        world.Http.Requests.Should().NotContain(request => request.Method == HttpMethod.Post);
+    }
+
+    /// <summary>A preview the portal could not be allowed to frame gets no link.</summary>
+    [Fact]
+    public async Task A_preview_that_cannot_be_allowed_to_be_framed_gets_no_admin_link()
+    {
+        var world = World(PreviewLink);
+        world.Settings[PortalSetting] = "https://portal.example.test";
+        world.Http.On(HttpMethod.Put, FrameOriginRoute, HttpStatusCode.InternalServerError, "{}");
+
+        var frame = Calls.Json(await world.ClientAsync(HostRoutes.SiteAdminPreviewFrame));
+
+        frame.GetProperty("url").ValueKind.Should().Be(JsonValueKind.Null);
+        world.Http.Requests.Should().NotContain(request => request.Method == HttpMethod.Post);
+    }
+
+    /// <summary>A preview admin link that opens another domain, the live one included, never reaches the browser.</summary>
+    /// <param name="url">The link the site service issues.</param>
+    [Theory]
+    [InlineData(GoodLink)]
+    [InlineData("https://evil.example.test/__admin/enter?token=SECRET-TOKEN")]
+    public async Task A_preview_admin_link_to_another_domain_answers_no_address(string url)
+    {
+        var world = World(url);
+        world.Settings[PortalSetting] = "https://portal.example.test";
+        world.Http.On(HttpMethod.Put, FrameOriginRoute, HttpStatusCode.NoContent);
+
+        var frame = Calls.Json(await world.ClientAsync(HostRoutes.SiteAdminPreviewFrame));
+
+        frame.GetProperty("url").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     /// <summary>Without an https portal, or before the first publish, the frame answers no address and no link is issued.</summary>

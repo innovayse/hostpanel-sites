@@ -73,14 +73,15 @@ internal interface ISitesApi
     /// <returns>The link and its expiry.</returns>
     public Task<PreviewLinkInfo> IssuePreviewLinkAsync(Guid siteId, CancellationToken ct);
 
-    /// <summary>Issues a link that signs the owner in to the admin of the live site.</summary>
+    /// <summary>Issues a link that signs the owner in to the admin of the live site or of its private preview.</summary>
     /// <param name="siteId">The site's id in the site service.</param>
     /// <param name="email">The address the owner is signed in with.</param>
     /// <param name="frameOrigin">The one origin that may frame the admin this link opens, or null for a link opened in a tab.</param>
+    /// <param name="environment">The preview or the live site, whose admin the link opens; its host is in the answered address.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The link and its expiry.</returns>
     /// <exception cref="UpstreamException">The site service refused (409 before the first publish), failed or did not answer in time.</exception>
-    public Task<PreviewLinkInfo> IssueAdminLinkAsync(Guid siteId, string email, string? frameOrigin, CancellationToken ct);
+    public Task<PreviewLinkInfo> IssueAdminLinkAsync(Guid siteId, string email, string? frameOrigin, SiteEnvironment environment, CancellationToken ct);
 
     /// <summary>
     /// Sets the one origin allowed to frame the site's private preview; the site service applies it to the preview at once.

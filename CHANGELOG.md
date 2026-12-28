@@ -6,6 +6,21 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-28
+
+### Added
+
+- The builder shows the admin of the preview too. The switches over the frame are Site or Admin, and for each Live or Preview. What you save in the preview's admin changes only the preview: publishing does not carry it to the live site. New route `GET /services/{serviceId}/site/admin-preview-frame`.
+
+### Changed
+
+- The plugin needs Hostpanel 0.20.0 or later, the first release whose preview block takes sources in groups.
+
+### Upgrade notes
+
+- Update Hostpanel to 0.20.0 or later before this version of the plugin.
+- The preview's admin opens once the site has a new version on its preview.
+
 ## [3.2.0] - 2026-12-28
 
 ### Added

@@ -116,6 +116,7 @@ public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SitePreviewLink) => await runtime.PreviewRoutes.LinkAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteAdminLink) => await runtime.SiteAdminRoutes.LinkAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteAdminFrame) => await runtime.SiteAdminRoutes.FrameAsync(route, ct),
+                (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteAdminPreviewFrame) => await runtime.SiteAdminRoutes.PreviewFrameAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SitePreviewFrame) => await runtime.PreviewRoutes.FrameAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.SiteSelection) => await runtime.SelectionRoutes.LookupAsync(route, ct),
                 (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.SiteVersions) => await runtime.SiteRoutes.VersionsAsync(route, ct),

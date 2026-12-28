@@ -22,8 +22,8 @@ internal sealed class PreviewRoutes
     /// <summary>Reads the site behind the service.</summary>
     private readonly SiteRoutes _siteRoutes;
 
-    /// <summary>The client portal's origin, the one that may frame the preview, or null when the host names no https portal.</summary>
-    private readonly string? _frameOrigin;
+    /// <summary>Allows the client portal to frame the preview.</summary>
+    private readonly PreviewFraming _framing;
 
     /// <summary>Logger; never handed the link, whose token is a credential.</summary>
     private readonly ILogger _logger;
@@ -31,13 +31,13 @@ internal sealed class PreviewRoutes
     /// <summary>Initializes a new instance of the <see cref="PreviewRoutes"/> class.</summary>
     /// <param name="sites">The site service.</param>
     /// <param name="siteRoutes">Reads the site behind the service.</param>
-    /// <param name="frameOrigin">The client portal's origin (see <see cref="FrameOrigin"/>), or null to leave the site service's value as it is.</param>
+    /// <param name="framing">Allows the client portal to frame the preview.</param>
     /// <param name="logger">Logger.</param>
-    public PreviewRoutes(ISitesApi sites, SiteRoutes siteRoutes, string? frameOrigin, ILogger logger)
+    public PreviewRoutes(ISitesApi sites, SiteRoutes siteRoutes, PreviewFraming framing, ILogger logger)
     {
         _sites = sites;
         _siteRoutes = siteRoutes;
-        _frameOrigin = frameOrigin;
+        _framing = framing;
         _logger = logger;
     }
 
@@ -93,7 +93,7 @@ internal sealed class PreviewRoutes
             return (null, route.Problem(HttpStatusCode.Conflict, TextKeys.PreviewNotReady));
         }
 
-        if (framed && !await AllowFramingAsync(route, site, ct))
+        if (framed && !await _framing.AllowAsync(route, site, ct))
         {
             return (null, route.Problem(HttpStatusCode.BadGateway, TextKeys.SiteUnavailable));
         }
@@ -115,33 +115,6 @@ internal sealed class PreviewRoutes
         }
 
         return (new PreviewLinkView(link.Url, link.ExpiresAt), null);
-    }
-
-    /// <summary>
-    /// Makes the client portal the origin allowed to frame the site's preview, when the host names one and the site carries
-    /// another (or none). Nothing is sent when they already match.
-    /// </summary>
-    /// <param name="route">The route context.</param>
-    /// <param name="site">The client's own site.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>False when the site service failed to take the origin; the failure is logged by its code and status only.</returns>
-    private async Task<bool> AllowFramingAsync(RouteContext route, SiteInfo site, CancellationToken ct)
-    {
-        if (_frameOrigin is null || string.Equals(site.PreviewFrameOrigin, _frameOrigin, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        try
-        {
-            await _sites.SetPreviewFrameOriginAsync(site.Id, _frameOrigin, ct);
-            return true;
-        }
-        catch (UpstreamException ex) when (ex.Code != UpstreamCodes.LaunchAccessForbidden)
-        {
-            _logger.LogWarning("The preview frame origin of service {ServiceId} could not be set: {Code} {Status} from {Origin}", route.ServiceId, ex.Code, ex.Status, ex.Origin);
-            return false;
-        }
     }
 
     /// <summary>Whether a link opens exactly one domain: an absolute address of an allowed scheme and that host, with no user info.</summary>

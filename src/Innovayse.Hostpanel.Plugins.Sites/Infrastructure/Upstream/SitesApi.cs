@@ -166,11 +166,16 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
     /// <param name="siteId">The site's id in the site service.</param>
     /// <param name="email">The address the owner is signed in with.</param>
     /// <param name="frameOrigin">The one origin that may frame the admin this link opens, or null for a link opened in a tab.</param>
+    /// <param name="environment">The preview or the live site, whose admin the link opens.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The link and its expiry.</returns>
     /// <exception cref="UpstreamException">The site service refused (409 before the first publish), failed or did not answer in time.</exception>
-    public Task<PreviewLinkInfo> IssueAdminLinkAsync(Guid siteId, string email, string? frameOrigin, CancellationToken ct) =>
-        SendForAsync<PreviewLinkInfo>(HttpMethod.Post, $"{SitePath(siteId)}/admin-link", new AdminLinkBody(email, frameOrigin), ct);
+    public Task<PreviewLinkInfo> IssueAdminLinkAsync(Guid siteId, string email, string? frameOrigin, SiteEnvironment environment, CancellationToken ct) =>
+        SendForAsync<PreviewLinkInfo>(
+            HttpMethod.Post,
+            $"{SitePath(siteId)}/admin-link",
+            new AdminLinkBody(email, frameOrigin, environment == SiteEnvironment.Prod ? null : environment.ToPathSegment()),
+            ct);
 
     /// <summary>Sets the one origin allowed to frame the site's private preview.</summary>
     /// <param name="siteId">The site's id in the site service.</param>

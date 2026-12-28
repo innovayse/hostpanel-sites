@@ -130,6 +130,10 @@ internal static class Texts
             "What you save here changes the live site. If the admin does not open, publish the site again.",
             "Сохранённое здесь сразу меняет рабочий сайт. Если админка не открывается, опубликуйте сайт ещё раз.",
             "Այստեղ պահպանածն անմիջապես փոխում է գործող կայքը։ Եթե կառավարման վահանակը չի բացվում, կայքը նորից հրապարակեք։"),
+        ["note.adminPreview"] = new(
+            "What you save here changes only the preview. Publishing does not carry it to the live site. If the admin does not open, make a change in the chat first.",
+            "Сохранённое здесь меняет только предпросмотр. Публикация не переносит это на рабочий сайт. Если админка не открывается, сначала попросите в чате любое изменение.",
+            "Այստեղ պահպանածը փոխում է միայն նախադիտումը։ Հրապարակումն այն գործող կայք չի տեղափոխում։ Եթե ադմինը չի բացվում, նախ չաթում որևէ փոփոխություն խնդրեք։"),
         ["result.charged"] = new("{0} credits charged.", "Списано кредитов: {0}.", "Գանձվել է {0} կրեդիտ։"),
         ["result.retry"] = new("Try again", "Попробовать снова", "Կրկին փորձել"),
         ["checks.summary"] = new("Checks passed: {0} of {1}", "Проверок пройдено: {0} из {1}", "Անցած ստուգումներ՝ {0}-ը {1}-ից"),
