@@ -36,7 +36,7 @@ internal sealed class BuilderRoutes
     private const string PreviewSourceAdmin = "admin";
 
     /// <summary>The id of the preview block's source for the private preview's admin in <c>views/builder.json</c>.</summary>
-    private const string PreviewSourceAdminPreview = "adminPreview";
+    private const string PreviewSourceAdminPreview = "admin-preview";
 
     /// <summary>The site service.</summary>
     private readonly ISitesApi _sites;

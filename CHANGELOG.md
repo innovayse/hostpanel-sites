@@ -6,6 +6,16 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-28
+
+### Fixed
+
+- 3.3.0 could not be installed: Hostpanel refused the package because one preview source had a capital letter in its id. Everything 3.3.0 describes arrives with this version.
+
+### Upgrade notes
+
+- Update Hostpanel to 0.20.0 or later before this version of the plugin. Go straight to 3.3.1; 3.3.0 does not install.
+
 ## [3.3.0] - 2026-12-28
 
 ### Added
