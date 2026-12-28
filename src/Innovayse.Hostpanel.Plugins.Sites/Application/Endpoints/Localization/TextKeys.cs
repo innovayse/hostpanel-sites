@@ -156,6 +156,12 @@ internal static class TextKeys
     /// <summary>The AI still works on the last message, which the chat was cut off from.</summary>
     public const string ChatStillWorking = "chat.stillWorking";
 
+    /// <summary>The AI is looking for what it needs among the site's files and blocks.</summary>
+    public const string ToolSearching = "tool.searching";
+
+    /// <summary>The AI is adding a picture to the site.</summary>
+    public const string ToolPicture = "tool.picture";
+
     /// <summary>The AI is reading the site.</summary>
     public const string ToolReading = "tool.reading";
 
@@ -329,6 +335,12 @@ internal static class TextKeys
 
     /// <summary>The sentence <c>tool.deployFailed</c>.</summary>
     public const string ToolDeployFailed = "tool.deployFailed";
+
+    /// <summary>The sentence <c>tool.searchingDone</c>.</summary>
+    public const string ToolSearchingDone = "tool.searchingDone";
+
+    /// <summary>The sentence <c>tool.pictureDone</c>.</summary>
+    public const string ToolPictureDone = "tool.pictureDone";
 
     /// <summary>The sentence <c>tool.readingDone</c>.</summary>
     public const string ToolReadingDone = "tool.readingDone";

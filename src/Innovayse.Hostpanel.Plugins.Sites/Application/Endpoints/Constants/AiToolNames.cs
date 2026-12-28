@@ -15,6 +15,15 @@ internal static class AiToolNames
     /// <summary>Lists the blocks the site can use.</summary>
     public const string ListBlocks = "list_blocks";
 
+    /// <summary>Reads the rules the site's code must follow.</summary>
+    public const string GetCodePolicy = "get_code_policy";
+
+    /// <summary>Copies a picture into the site.</summary>
+    public const string ImportImage = "import_image";
+
+    /// <summary>The AI's own note of what it did not build; it does nothing to the site, and the answer says it in words.</summary>
+    public const string ReportUnbuilt = "report_unbuilt";
+
     /// <summary>Reads the site's status.</summary>
     public const string GetStatus = "get_status";
 

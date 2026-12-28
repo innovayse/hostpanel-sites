@@ -6,6 +6,16 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.5] - 2026-12-28
+
+### Changed
+
+- The steps of a reply tell apart looking through the site ("Looking through your site…"), reading it and adding a picture. They used to share one row or read "Working on your site…".
+
+### Fixed
+
+- The AI's own note of what it did not build no longer shows as "Working on your site…": it changes nothing on the site.
+
 ## [3.1.4] - 2026-12-28
 
 ### Fixed
