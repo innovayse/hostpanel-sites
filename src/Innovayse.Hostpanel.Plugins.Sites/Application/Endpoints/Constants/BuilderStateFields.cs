@@ -13,6 +13,9 @@ internal static class BuilderStateFields
     /// <summary>Whether the live site's admin can be shown inside the builder: <c>CanFrameAdmin</c>.</summary>
     public const string CanFrameAdmin = "canFrameAdmin";
 
+    /// <summary>Whether the private preview's admin can be shown inside the builder: <c>CanFramePreviewAdmin</c>.</summary>
+    public const string CanFramePreviewAdmin = "canFramePreviewAdmin";
+
     /// <summary>The state of the latest publish: <c>PublishState</c>.</summary>
     public const string PublishState = "publishState";
 

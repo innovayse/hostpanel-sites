@@ -39,8 +39,9 @@ internal sealed class SitesRuntime
         var selection = new SelectionResolver(sites, logger);
         ChatRoutes = new ChatRoutes(settings, ai, connections, sites, SiteRoutes, selection, new TurnResults(sites, logger), logger);
         SelectionRoutes = new SelectionRoutes(SiteRoutes, selection);
-        PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, frameOrigin, logger);
-        SiteAdminRoutes = new SiteAdminRoutes(sites, SiteRoutes, frameOrigin, logger);
+        var framing = new PreviewFraming(sites, frameOrigin, logger);
+        PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, framing, logger);
+        SiteAdminRoutes = new SiteAdminRoutes(sites, SiteRoutes, framing, frameOrigin, logger);
         SiteCreation = new SiteCreation(sites, SiteRoutes, logger, time);
     }
 

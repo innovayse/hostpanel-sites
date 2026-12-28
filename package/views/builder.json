@@ -816,7 +816,11 @@
                     "method": "get",
                     "path": "/services/{serviceId}/site"
                   },
-                  "field": "prodUrl"
+                  "field": "prodUrl",
+                  "group": {
+                    "id": "site",
+                    "label": "preview.site"
+                  }
                 },
                 {
                   "id": "preview",
@@ -825,11 +829,15 @@
                     "method": "get",
                     "path": "/services/{serviceId}/site/preview-frame"
                   },
-                  "field": "url"
+                  "field": "url",
+                  "group": {
+                    "id": "site",
+                    "label": "preview.site"
+                  }
                 },
                 {
                   "id": "admin",
-                  "label": "preview.admin",
+                  "label": "preview.live",
                   "route": {
                     "method": "get",
                     "path": "/services/{serviceId}/site/admin-frame"
@@ -843,6 +851,32 @@
                     },
                     "field": "canFrameAdmin",
                     "equals": true
+                  },
+                  "group": {
+                    "id": "admin",
+                    "label": "preview.admin"
+                  }
+                },
+                {
+                  "id": "adminPreview",
+                  "label": "preview.preview",
+                  "route": {
+                    "method": "get",
+                    "path": "/services/{serviceId}/site/admin-preview-frame"
+                  },
+                  "field": "url",
+                  "interactive": true,
+                  "visibleWhen": {
+                    "route": {
+                      "method": "get",
+                      "path": "/services/{serviceId}/site/state"
+                    },
+                    "field": "canFramePreviewAdmin",
+                    "equals": true
+                  },
+                  "group": {
+                    "id": "admin",
+                    "label": "preview.admin"
                   }
                 }
               ],

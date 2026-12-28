@@ -35,6 +35,9 @@ internal sealed class BuilderRoutes
     /// <summary>The id of the preview block's admin source in <c>views/builder.json</c>.</summary>
     private const string PreviewSourceAdmin = "admin";
 
+    /// <summary>The id of the preview block's source for the private preview's admin in <c>views/builder.json</c>.</summary>
+    private const string PreviewSourceAdminPreview = "adminPreview";
+
     /// <summary>The site service.</summary>
     private readonly ISitesApi _sites;
 
@@ -98,6 +101,7 @@ internal sealed class BuilderRoutes
         var canPublish = onPreview is not null && onPreview.ReleaseId != site.LiveProdRelease;
         var canPreview = onPreview is not null && !string.IsNullOrEmpty(site.Prod?.PreviewDomain);
         var canFrameAdmin = live is not null && _frameOrigin is not null;
+        var canFramePreviewAdmin = canPreview && _frameOrigin is not null;
         var latest = await _sites.LatestDeploymentAsync(site.Id, SiteEnvironment.Prod, ct);
         var liveText = live is null ? Texts.Get(TextKeys.StateNoLive, route.Language) : Texts.Get(TextKeys.StateLive, route.Language, live.Number);
         var headline = Join(
@@ -115,7 +119,7 @@ internal sealed class BuilderRoutes
             site.Prod?.Domain,
             liveText,
             canPublish ? Texts.Get(TextKeys.StatePublish, route.Language, onPreview!.Number) : null,
-            FrameNotes(live, canFrameAdmin, route.Language),
+            FrameNotes(live, canFrameAdmin, canFramePreviewAdmin, route.Language),
             PublishState(await _sites.LatestDeploymentAsync(site.Id, SiteEnvironment.Preview, ct)),
             canPublish ? onPreview!.Number : null,
             onPreview?.Number,
@@ -123,7 +127,8 @@ internal sealed class BuilderRoutes
             live is not null,
             live is null ? null : Texts.Get(TextKeys.StateRedeploy, route.Language, live.Number),
             live?.Number,
-            canFrameAdmin));
+            canFrameAdmin,
+            canFramePreviewAdmin));
     }
 
     /// <summary>Puts the previous version back on the preview; the live site is not touched.</summary>
@@ -170,9 +175,10 @@ internal sealed class BuilderRoutes
     /// <summary>The sentence over the live site's frame; a site with no version live has none.</summary>
     /// <param name="live">The version live, or null.</param>
     /// <param name="canFrameAdmin">Whether the admin can be shown inside the builder.</param>
+    /// <param name="canFramePreviewAdmin">Whether the private preview's admin can be shown inside the builder.</param>
     /// <param name="language">The reader's language.</param>
     /// <returns>The sentences by source id.</returns>
-    private static Dictionary<string, string> FrameNotes(VersionInfo? live, bool canFrameAdmin, string? language)
+    private static Dictionary<string, string> FrameNotes(VersionInfo? live, bool canFrameAdmin, bool canFramePreviewAdmin, string? language)
     {
         var notes = new Dictionary<string, string>(StringComparer.Ordinal);
         if (live is not null)
@@ -183,6 +189,11 @@ internal sealed class BuilderRoutes
         if (canFrameAdmin)
         {
             notes[PreviewSourceAdmin] = Texts.Get(TextKeys.NoteAdmin, language);
+        }
+
+        if (canFramePreviewAdmin)
+        {
+            notes[PreviewSourceAdminPreview] = Texts.Get(TextKeys.NoteAdminPreview, language);
         }
 
         return notes;

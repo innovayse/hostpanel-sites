@@ -17,7 +17,7 @@
   "entryPoint": "Innovayse.Hostpanel.Plugins.Sites.Application.SitesPlugin",
   "sdkVersion": "1.0",
   "license": "Proprietary",
-  "minHostVersion": "0.19.0",
+  "minHostVersion": "0.20.0",
   "sdkPackageVersion": "3.22.0",
   "permissions": [],
   "documentationUrl": "https://github.com/innovayse/hostpanel-sites#readme",
@@ -114,6 +114,7 @@
       "preview.live": "Live",
       "preview.preview": "Preview",
       "preview.admin": "Admin",
+      "preview.site": "Site",
       "pages.builder": "Sonik Builder",
       "publish.failed": "The last publish did not finish. Your live site still shows the earlier version.",
       "site.title": "Your website",
@@ -231,6 +232,7 @@
       "preview.live": "Рабочий сайт",
       "preview.preview": "Предпросмотр",
       "preview.admin": "Админка",
+      "preview.site": "Сайт",
       "pages.builder": "Sonik Builder",
       "publish.failed": "Последняя публикация не завершилась. На рабочем сайте осталась прежняя версия.",
       "site.title": "Ваш сайт",
@@ -348,6 +350,7 @@
       "preview.live": "Գործող կայք",
       "preview.preview": "Նախադիտում",
       "preview.admin": "Կառավարում",
+      "preview.site": "Կայք",
       "pages.builder": "Sonik Builder",
       "publish.failed": "Վերջին հրապարակումը չավարտվեց։ Գործող կայքը դեռ ցույց է տալիս նախորդ տարբերակը։",
       "site.title": "Ձեր կայքը",
@@ -486,6 +489,12 @@
       {
         "method": "get",
         "path": "/services/{serviceId}/site/admin-frame",
+        "permission": "PlaceNewOrders",
+        "rateLimit": "strict"
+      },
+      {
+        "method": "get",
+        "path": "/services/{serviceId}/site/admin-preview-frame",
         "permission": "PlaceNewOrders",
         "rateLimit": "strict"
       },

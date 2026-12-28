@@ -5,14 +5,16 @@ using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
+using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 
 /// <summary>
-/// The routes that open the admin of the live site, where the owner edits the site's content: the site service signs a
-/// short-lived, single-use link that signs the owner in, so there is no password to set, send or store. One link opens in a
-/// new tab; the other, read by <see cref="FrameAsync"/>, opens inside the builder.
+/// The routes that open the admin of the site, where the owner edits its content: the site service signs a short-lived,
+/// single-use link that signs the owner in, so there is no password to set, send or store. For the live site, one link opens
+/// in a new tab and another, read by <see cref="FrameAsync"/>, inside the builder; the admin of the private preview opens
+/// inside the builder only, read by <see cref="PreviewFrameAsync"/>.
 /// </summary>
 internal sealed class SiteAdminRoutes
 {
@@ -21,6 +23,9 @@ internal sealed class SiteAdminRoutes
 
     /// <summary>Reads the site behind the service.</summary>
     private readonly SiteRoutes _siteRoutes;
+
+    /// <summary>Allows the client portal to frame the preview, which the preview's admin is served on.</summary>
+    private readonly PreviewFraming _framing;
 
     /// <summary>The client portal's origin, the one that may frame the admin, or null when the host names no https portal.</summary>
     private readonly string? _frameOrigin;
@@ -31,12 +36,14 @@ internal sealed class SiteAdminRoutes
     /// <summary>Initializes a new instance of the <see cref="SiteAdminRoutes"/> class.</summary>
     /// <param name="sites">The site service.</param>
     /// <param name="siteRoutes">Reads the site behind the service.</param>
+    /// <param name="framing">Allows the client portal to frame the preview.</param>
     /// <param name="frameOrigin">The client portal's origin (see <see cref="FrameOrigin"/>), or null when the admin cannot be framed.</param>
     /// <param name="logger">Logger.</param>
-    public SiteAdminRoutes(ISitesApi sites, SiteRoutes siteRoutes, string? frameOrigin, ILogger logger)
+    public SiteAdminRoutes(ISitesApi sites, SiteRoutes siteRoutes, PreviewFraming framing, string? frameOrigin, ILogger logger)
     {
         _sites = sites;
         _siteRoutes = siteRoutes;
+        _framing = framing;
         _frameOrigin = frameOrigin;
         _logger = logger;
     }
@@ -50,7 +57,7 @@ internal sealed class SiteAdminRoutes
     /// <returns>The link and its expiry, or a problem.</returns>
     public async Task<PluginReply> LinkAsync(RouteContext route, CancellationToken ct)
     {
-        var (link, problem) = await IssueAsync(route, frameOrigin: null, ct);
+        var (link, problem) = await IssueAsync(route, SiteEnvironment.Prod, frameOrigin: null, ct);
         return problem ?? RouteContext.Ok(link!);
     }
 
@@ -62,23 +69,42 @@ internal sealed class SiteAdminRoutes
     /// <param name="route">The route context.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns><c>{ url }</c>.</returns>
-    public async Task<PluginReply> FrameAsync(RouteContext route, CancellationToken ct)
+    public Task<PluginReply> FrameAsync(RouteContext route, CancellationToken ct) => FramedAsync(route, SiteEnvironment.Prod, ct);
+
+    /// <summary>
+    /// The address the builder's preview block frames the admin of the private preview from, under the same checks as
+    /// <see cref="FrameAsync"/>, read against the version and the domain of the preview. The client portal is first allowed
+    /// to frame the preview, as for the preview itself.
+    /// </summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><c>{ url }</c>.</returns>
+    public Task<PluginReply> PreviewFrameAsync(RouteContext route, CancellationToken ct) => FramedAsync(route, SiteEnvironment.Preview, ct);
+
+    /// <summary>A framed link to the admin of one environment; a null address when it cannot be opened now.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="environment">The preview or the live site.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><c>{ url }</c>.</returns>
+    private async Task<PluginReply> FramedAsync(RouteContext route, SiteEnvironment environment, CancellationToken ct)
     {
         if (_frameOrigin is null)
         {
             return RouteContext.Ok(new PreviewFrameView(null));
         }
 
-        var (link, _) = await IssueAsync(route, _frameOrigin, ct);
+        var (link, _) = await IssueAsync(route, environment, _frameOrigin, ct);
         return RouteContext.Ok(new PreviewFrameView(link?.Url));
     }
 
     /// <summary>Issues a link to the admin after every check, or the problem that stopped it.</summary>
     /// <param name="route">The route context.</param>
+    /// <param name="environment">The preview or the live site.</param>
     /// <param name="frameOrigin">The origin that may frame the admin, or null for a link opened in a tab.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The link, or the problem.</returns>
-    private async Task<(PreviewLinkView? Link, PluginReply? Problem)> IssueAsync(RouteContext route, string? frameOrigin, CancellationToken ct)
+    private async Task<(PreviewLinkView? Link, PluginReply? Problem)> IssueAsync(
+        RouteContext route, SiteEnvironment environment, string? frameOrigin, CancellationToken ct)
     {
         if (!route.Services.ProdIsActive)
         {
@@ -91,9 +117,15 @@ internal sealed class SiteAdminRoutes
             return (null, problem ?? route.Problem(HttpStatusCode.NotFound, "site.notFound"));
         }
 
-        if (site.LiveProdRelease is null || site.Prod?.Domain is not { Length: > 0 } domain)
+        var preview = environment == SiteEnvironment.Preview;
+        var release = preview ? site.LivePreviewRelease : site.LiveProdRelease;
+        var domain = preview ? site.Prod?.PreviewDomain : site.Prod?.Domain;
+
+        // What is missing is said in the words of the environment asked for.
+        var notReady = preview ? TextKeys.PreviewNotReady : TextKeys.SiteAdminNotLive;
+        if (release is null || string.IsNullOrEmpty(domain))
         {
-            return (null, route.Problem(HttpStatusCode.Conflict, TextKeys.SiteAdminNotLive));
+            return (null, route.Problem(HttpStatusCode.Conflict, notReady));
         }
 
         var profile = await route.Call.Host.GetProfileAsync(ct);
@@ -102,14 +134,23 @@ internal sealed class SiteAdminRoutes
             return (null, route.Problem(HttpStatusCode.Conflict, TextKeys.SiteAdminNoEmail));
         }
 
+        if (preview && !await _framing.AllowAsync(route, site, ct))
+        {
+            return (null, route.Problem(HttpStatusCode.BadGateway, TextKeys.SiteUnavailable));
+        }
+
         PreviewLinkInfo link;
         try
         {
-            link = await _sites.IssueAdminLinkAsync(site.Id, profile.Email, frameOrigin, ct);
+            link = await _sites.IssueAdminLinkAsync(site.Id, profile.Email, frameOrigin, environment, ct);
         }
         catch (UpstreamException ex) when (ex.Code == UpstreamCodes.SiteNotLive)
         {
-            return (null, route.Problem(HttpStatusCode.Conflict, TextKeys.SiteAdminNotLive));
+            return (null, route.Problem(HttpStatusCode.Conflict, notReady));
+        }
+        catch (UpstreamException ex) when (ex.Code == UpstreamCodes.PreviewNotConfigured)
+        {
+            return (null, route.Problem(HttpStatusCode.Conflict, TextKeys.PreviewNotReady));
         }
         catch (UpstreamException ex) when (ex.Code == UpstreamCodes.SiteAdminUnsupported)
         {
@@ -118,7 +159,7 @@ internal sealed class SiteAdminRoutes
 
         if (!PreviewRoutes.Opens(link.Url, domain))
         {
-            _logger.LogError("The site service issued an admin link for service {ServiceId} that does not open the site's domain.", route.ServiceId);
+            _logger.LogError("The site service issued an admin link for service {ServiceId} that does not open the {Environment} domain of its site.", route.ServiceId, environment);
             return (null, route.Problem(HttpStatusCode.BadGateway, TextKeys.SiteUnavailable));
         }
 

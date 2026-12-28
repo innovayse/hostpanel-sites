@@ -70,6 +70,30 @@ public sealed class BuilderRoutesTests
         state.GetProperty("previewNotes").TryGetProperty("admin", out _).Should().Be(expected);
     }
 
+    /// <summary>The preview's admin can be shown while the preview can be opened and the host names an https portal; its note comes with it.</summary>
+    /// <param name="portal">The client portal address, or null for none.</param>
+    /// <param name="withPreviewDomain">Whether the site has a preview address.</param>
+    /// <param name="expected">Whether the admin can be shown.</param>
+    [Theory]
+    [InlineData("https://portal.example.test", true, true)]
+    [InlineData("https://portal.example.test", false, false)]
+    [InlineData("http://portal.example.test", true, false)]
+    [InlineData(null, true, false)]
+    public async Task The_preview_admin_can_be_framed_only_on_a_preview_by_an_https_portal(string? portal, bool withPreviewDomain, bool expected)
+    {
+        var world = World(withPreviewDomain: withPreviewDomain);
+        world.Settings["integration:innovayse-sites:clientPortalUrl"] = portal;
+
+        var state = Calls.Json(await world.ClientAsync(HostRoutes.SiteState));
+
+        state.GetProperty(BuilderStateFields.CanFramePreviewAdmin).GetBoolean().Should().Be(expected);
+        state.GetProperty("previewNotes").TryGetProperty("adminPreview", out var note).Should().Be(expected);
+        if (expected)
+        {
+            note.GetString().Should().Be("What you save here changes only the preview. Publishing does not carry it to the live site. If the admin does not open, make a change in the chat first.");
+        }
+    }
+
     /// <summary>The preview can be opened while a version is on it and the site has a preview address.</summary>
     [Fact]
     public async Task The_preview_can_be_opened_while_a_version_is_on_it()

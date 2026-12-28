@@ -264,6 +264,9 @@ internal static class TextKeys
     /// <summary>The sentence over the frame of the live site's admin.</summary>
     public const string NoteAdmin = "note.admin";
 
+    /// <summary>The sentence over the frame of the private preview's admin.</summary>
+    public const string NoteAdminPreview = "note.adminPreview";
+
     /// <summary>What a turn charged.</summary>
     public const string ResultCharged = "result.charged";
 
