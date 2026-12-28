@@ -858,7 +858,7 @@
                   }
                 },
                 {
-                  "id": "adminPreview",
+                  "id": "admin-preview",
                   "label": "preview.preview",
                   "route": {
                     "method": "get",

@@ -768,7 +768,10 @@ public sealed partial class PackageManifestTests
         var blocks = Blocks(View(page.View)).ToList();
         var preview = blocks.Single(block => block.GetProperty("kind").GetString() == "preview");
         var sources = preview.GetProperty("sources").EnumerateArray().ToList();
-        sources.Select(source => source.GetProperty("id").GetString()).Should().Equal("live", "preview", "admin", "adminPreview");
+        sources.Select(source => source.GetProperty("id").GetString()).Should().Equal("live", "preview", "admin", "admin-preview");
+
+        // The host refuses an id with a capital letter, and with it the whole package.
+        sources.Select(source => source.GetProperty("id").GetString()).Should().AllSatisfy(id => id.Should().MatchRegex("^[a-z0-9][a-z0-9_-]*$"));
         sources.Select(source => source.GetProperty("field").GetString()).Should().Equal("prodUrl", "url", "url", "url");
         sources.Select(source => source.GetProperty("label").GetString())
             .Should().Equal("preview.live", "preview.preview", "preview.live", "preview.preview");

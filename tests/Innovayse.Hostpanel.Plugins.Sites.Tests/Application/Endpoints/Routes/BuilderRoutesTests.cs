@@ -87,7 +87,7 @@ public sealed class BuilderRoutesTests
         var state = Calls.Json(await world.ClientAsync(HostRoutes.SiteState));
 
         state.GetProperty(BuilderStateFields.CanFramePreviewAdmin).GetBoolean().Should().Be(expected);
-        state.GetProperty("previewNotes").TryGetProperty("adminPreview", out var note).Should().Be(expected);
+        state.GetProperty("previewNotes").TryGetProperty("admin-preview", out var note).Should().Be(expected);
         if (expected)
         {
             note.GetString().Should().Be("What you save here changes only the preview. Publishing does not carry it to the live site. If the admin does not open, make a change in the chat first.");
