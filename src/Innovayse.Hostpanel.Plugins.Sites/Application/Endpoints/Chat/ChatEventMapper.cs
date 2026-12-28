@@ -26,6 +26,12 @@ internal static class ChatEventMapper
     /// <summary>The step of a tool the client has no friendly name for.</summary>
     private const string StepWorking = "working";
 
+    /// <summary>The key of the step that looks through the site's files and blocks.</summary>
+    private const string StepSearching = "searching";
+
+    /// <summary>The key of the step that adds a picture.</summary>
+    private const string StepPicture = "picture";
+
     /// <summary>The key of the step that reads the site.</summary>
     private const string StepReading = "reading";
 
@@ -40,12 +46,14 @@ internal static class ChatEventMapper
     {
         [AiToolNames.GetSiteDefinition] = StepReading,
         [AiToolNames.ReadFile] = StepReading,
-        [AiToolNames.ListFiles] = StepReading,
-        [AiToolNames.ListBlocks] = StepReading,
+        [AiToolNames.ListFiles] = StepSearching,
+        [AiToolNames.ListBlocks] = StepSearching,
+        [AiToolNames.GetCodePolicy] = StepReading,
         [AiToolNames.GetStatus] = StepReading,
         [AiToolNames.WriteFile] = StepWriting,
         [AiToolNames.SetSiteField] = StepWriting,
         [AiToolNames.DeleteFile] = StepWriting,
+        [AiToolNames.ImportImage] = StepPicture,
         [AiToolNames.CommitVersion] = StepSaving,
         [AiToolNames.CheckVersion] = StepChecking,
         [AiToolNames.DeployPreview] = StepDeploying,
@@ -54,6 +62,8 @@ internal static class ChatEventMapper
     /// <summary>A step's sentences: while it runs, and once it finished.</summary>
     private static readonly Dictionary<string, (string Running, string Done)> StepTexts = new(StringComparer.Ordinal)
     {
+        [StepSearching] = (TextKeys.ToolSearching, TextKeys.ToolSearchingDone),
+        [StepPicture] = (TextKeys.ToolPicture, TextKeys.ToolPictureDone),
         [StepReading] = (TextKeys.ToolReading, TextKeys.ToolReadingDone),
         [StepWriting] = (TextKeys.ToolWriting, TextKeys.ToolWritingDone),
         [StepSaving] = (TextKeys.ToolSaving, TextKeys.ToolSavingDone),
@@ -76,6 +86,9 @@ internal static class ChatEventMapper
             case AiFrameNames.MessageDelta:
                 var text = Str(data, AiFrameFields.Text) ?? string.Empty;
                 return new ChatStep(Event(ChatEventNames.Delta, text), null, false, text, false);
+            case AiFrameNames.ToolCall or AiFrameNames.ToolResult when Str(data, AiFrameFields.Tool) == AiToolNames.ReportUnbuilt && Str(data, AiFrameFields.Code) != AiErrorCodes.AiToolLoop:
+                // The AI's note to itself touches nothing on the site, so it is no step of the work.
+                return new ChatStep(null, null, false, null, false);
             case AiFrameNames.ToolCall:
                 var running = StepOf(Str(data, AiFrameFields.Tool));
                 return Step(running, Texts.Get(StepTexts[running].Running, language), PluginChatEvents.StepRunning);

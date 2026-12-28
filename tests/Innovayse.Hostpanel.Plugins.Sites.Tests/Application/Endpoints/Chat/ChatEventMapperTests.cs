@@ -52,6 +52,10 @@ public sealed class ChatEventMapperTests
     [Theory]
     [InlineData("write_file", "en", "Editing")]
     [InlineData("deploy_preview", "ru", "предпросмотр")]
+    [InlineData("list_files", "en", "Looking through")]
+    [InlineData("list_blocks", "ru", "Ищу")]
+    [InlineData("read_file", "hy", "Կարդում")]
+    [InlineData("import_image", "en", "picture")]
     [InlineData("rm_rf_everything", "en", "Working on your site")]
     public void A_tool_call_names_the_tool_from_a_fixed_vocabulary(string tool, string language, string expected)
     {
@@ -60,6 +64,14 @@ public sealed class ChatEventMapperTests
         step.Event!.Name.Should().Be("step");
         step.Event.Json().GetProperty("state").GetString().Should().Be("running");
         step.Event.Json().GetProperty("label").GetString().Should().Contain(expected).And.NotContain("/home").And.NotContain(tool == "rm_rf_everything" ? tool : "\u0000");
+    }
+
+    /// <summary>The AI's note of what it did not build is no step of the work: neither its call nor its result is shown.</summary>
+    [Fact]
+    public void The_note_of_what_was_not_built_is_not_shown()
+    {
+        Map("tool.call", "{\"tool\":\"report_unbuilt\"}").Event.Should().BeNull();
+        Map("tool.result", "{\"tool\":\"report_unbuilt\",\"ok\":true}").Event.Should().BeNull();
     }
 
     /// <summary>A tool result never shows its summary and a loop forgets the conversation.</summary>
