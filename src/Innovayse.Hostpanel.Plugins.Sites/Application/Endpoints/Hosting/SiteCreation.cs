@@ -7,6 +7,7 @@ using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Host;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Panel;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
@@ -40,6 +41,9 @@ internal sealed partial class SiteCreation
     /// <summary>The site service.</summary>
     private readonly ISitesApi _sites;
 
+    /// <summary>The plugin-wide records, which say whether owner references can be made yet.</summary>
+    private readonly PanelStore _panel;
+
     /// <summary>Shows the finished site.</summary>
     private readonly SiteRoutes _siteRoutes;
 
@@ -52,12 +56,14 @@ internal sealed partial class SiteCreation
     /// <summary>Initializes a new instance of the <see cref="SiteCreation"/> class.</summary>
     /// <param name="sites">The site service.</param>
     /// <param name="siteRoutes">Shows the finished site.</param>
+    /// <param name="panel">The plugin-wide records.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="time">The clock.</param>
-    public SiteCreation(ISitesApi sites, SiteRoutes siteRoutes, ILogger logger, TimeProvider time)
+    public SiteCreation(ISitesApi sites, SiteRoutes siteRoutes, PanelStore panel, ILogger logger, TimeProvider time)
     {
         _sites = sites;
         _siteRoutes = siteRoutes;
+        _panel = panel;
         _logger = logger;
         _time = time;
     }
@@ -79,6 +85,12 @@ internal sealed partial class SiteCreation
         if (record is { State: SiteState.Ready })
         {
             return route.Problem(HttpStatusCode.Conflict, TextKeys.CreateExists);
+        }
+
+        // A new site is made under the prefix the AI account gives, which is unknown before the owner first connects it.
+        if (record is null && await _panel.ConnectedPrefixAsync(ct) is null)
+        {
+            return route.Problem(HttpStatusCode.Conflict, TextKeys.CreateUnavailable);
         }
 
         if (!route.Services.ProdIsActive)

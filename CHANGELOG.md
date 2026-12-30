@@ -6,6 +6,35 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-30
+
+### Added
+
+- The owner of the Hostpanel connects their Sonik AI account on the plugin's admin page ("Connect Sonik AI"): approve the shown code on Sonik AI and the panel is connected. The page shows the balance, the credits sold to clients and not used yet, the credits used this month, warnings when the balance is low, and each client's balance by the client's name or number.
+- The owner sells AI credits: credit packs with their own price, a welcome gift for new clients and a low balance threshold. A paid pack is delivered to the client's balance; a refund takes back unused credits, and a refund is capped at the money of the unused ones, across all packs of the invoice, with the reason in the admin's language. The gift goes to clients who have a service.
+- Clients see their AI credits and buy packs in the builder's Credits tab.
+- Packs are off sale while Sonik AI is not connected and return once it is. Connecting another organization while clients of the previous one hold unused credits needs a confirmation.
+- Deliveries that failed during a long outage are retried by hand from their invoices.
+
+### Changed
+
+- The AI is paid from the owner's Sonik AI account; a client's chat spends that client's credits.
+- A pack on the Credits tab shows its name once with its price, and its credits only when the name does not state them.
+- A new site can be created only after the panel was connected once, because the connected account names the owners of sites.
+- The plugin needs Hostpanel 0.23.0 or later and is built on Hostpanel.Sdk 3.24.0. It declares the `fulfilment` capability and the `sales` host access.
+- The package's `externalOrigins` lists `https://sonik.innovayse.com`; `PREVIEW_ORIGINS` adds to it.
+
+### Removed
+
+- Clients no longer connect their own AI account: the routes `/ai-account` and `/ai-account/disconnect`, the key form and the `aiAccountUrl` setting are gone. A key stored by an earlier version is deleted the next time its client uses the builder.
+
+### Upgrade notes
+
+- Update Hostpanel to 0.23.0 or later before this version of the plugin.
+- After the upgrade, set the client portal URL, connect Sonik AI on the plugin's admin page and add credit packs. Until then clients read that the AI is temporarily unavailable, and new sites cannot be created.
+- Clients' own AI accounts are not used any more; their remaining credits stay on Sonik AI.
+- Sites made before keep their owners: connect an account that reserves the prefix those sites use (`hp1` unless `ownerPrefix` was changed), or the connection is refused.
+
 ## [3.3.1] - 2026-12-28
 
 ### Fixed

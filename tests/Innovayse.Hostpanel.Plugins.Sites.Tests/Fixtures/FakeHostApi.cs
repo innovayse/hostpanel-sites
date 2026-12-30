@@ -7,7 +7,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 /// The host API of one client: its services, SSH identities issued and revoked, and the websites and databases of its
 /// hosting account, as the host would keep them (a database's password is returned once, on creation).
 /// </summary>
-public sealed class FakeHostApi : IPluginHostHostingApi
+public sealed class FakeHostApi : IPluginHostHostingApi, IPluginHostSalesApi
 {
     /// <summary>A private key the fake hands out, recognisable in any leak check.</summary>
     public const string PrivateKey = "-----BEGIN OPENSSH PRIVATE KEY-----\nFAKEKEY\n-----END OPENSSH PRIVATE KEY-----\n";
@@ -84,6 +84,38 @@ public sealed class FakeHostApi : IPluginHostHostingApi
         Databases[label] = database;
         return database;
     }
+
+    /// <summary>The plugin's offers, by key.</summary>
+    public Dictionary<string, PluginOffer> Offers { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>A refusal every offer save throws, or null.</summary>
+    public PluginHostAccessFailure? OfferSaveFailure { get; set; }
+
+    /// <summary>The specs saved, in order.</summary>
+    public List<PluginOfferSpec> SavedOffers { get; } = [];
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<PluginOffer>> ListOffersAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<PluginOffer>>(Offers.Values.OrderBy(offer => offer.Price).ToList());
+
+    /// <inheritdoc />
+    public Task<PluginOffer> SaveOfferAsync(PluginOfferSpec spec, CancellationToken ct)
+    {
+        if (OfferSaveFailure is { } failure)
+        {
+            throw new PluginHostAccessException(failure);
+        }
+
+        SavedOffers.Add(spec);
+        var offer = new PluginOffer(
+            spec.Key, 100 + Offers.Count, spec.Name, spec.Description, spec.Price, "USD", spec.Active, $"/checkout/{spec.Key}", spec.Metadata);
+        Offers[spec.Key] = offer;
+        return Task.FromResult(offer);
+    }
+
+    /// <inheritdoc />
+    public Task RemoveOfferAsync(string key, CancellationToken ct) =>
+        Offers.Remove(key) ? Task.CompletedTask : throw new PluginHostAccessException(PluginHostAccessFailure.NotFound);
 
     /// <inheritdoc />
     public Task<PluginClientProfile?> GetProfileAsync(CancellationToken ct) =>

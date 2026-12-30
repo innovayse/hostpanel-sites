@@ -5,11 +5,11 @@
 # Usage: scripts/package.sh <version> <assembly-dir> <output-dir>
 #        scripts/package.sh --check-origins
 #
-# Env:   PREVIEW_ORIGINS  optional: comma-separated extra origins the "Open live site" links may open,
+# Env:   PREVIEW_ORIGINS  optional: comma-separated extra origins the plugin's links may open,
 #                         each https://host or https://*.domain with an optional :port (e.g. "https://*.sites.example.com").
-#                         Leave it empty for a package that works on every Hostpanel install: the host lets the links
-#                         open the reader's own hosting service domains, so the manifest then keeps an empty
-#                         externalOrigins list. When set, every entry must be https and is written into the manifest;
+#                         The manifest always lists the AI account's origin, where the connect and add-credits links go;
+#                         the host lets links open the reader's own hosting service domains by itself. Entries given here
+#                         are added to the list: each must be https and is written into the manifest;
 #                         an http or malformed entry could never match a link, so the script refuses it.
 #
 # The folder holds the plugin assembly, plugin.json and its views, icon.svg (the icon plugin.json names), the licence and
@@ -78,11 +78,12 @@ cp -- "$root/CHANGELOG.md" "$out/"
 
 sed -i "s|\"version\": \"0.0.0\"|\"version\": \"$version\"|" "$out/plugin.json"
 grep -q "\"version\": \"$version\"" "$out/plugin.json" || { echo "package: the manifest holds no version placeholder to fill in" >&2; exit 1; }
-# The manifest ships an empty externalOrigins list; it is filled in only when origins were given.
-grep -q '"externalOrigins": \[\]' "$out/plugin.json" || { echo "package: the manifest holds no empty externalOrigins list to fill in" >&2; exit 1; }
+# The manifest ships the AI account's origin; the given origins are added after it.
+shipped='"externalOrigins": ["https://sonik.innovayse.com"'
+grep -qF "$shipped]" "$out/plugin.json" || { echo "package: the manifest holds no externalOrigins list to add to" >&2; exit 1; }
 if [ -n "$origins" ]; then
-  sed -i "s|\"externalOrigins\": \[\]|\"externalOrigins\": [$origins]|" "$out/plugin.json"
-  grep -q '"externalOrigins": \[ *"' "$out/plugin.json" || { echo "package: the origins were not written into the manifest" >&2; exit 1; }
+  sed -i "s|\"externalOrigins\": \[\"https://sonik.innovayse.com\"\]|$shipped, $origins]|" "$out/plugin.json"
+  grep -qF "$shipped, " "$out/plugin.json" || { echo "package: the origins were not written into the manifest" >&2; exit 1; }
 fi
 
 # Exactly one assembly, and never one the host provides.

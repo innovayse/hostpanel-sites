@@ -10,11 +10,11 @@ public sealed class AiApiKeyTests
     [Fact]
     public void A_well_formed_key_is_read_and_prints_only_its_prefix()
     {
-        AiApiKey.TryParse($"  {Calls.ClientKey}\n", out var key).Should().BeTrue();
+        AiApiKey.TryParse($"  {Calls.PanelKey}\n", out var key).Should().BeTrue();
 
-        key!.Value.Should().Be(Calls.ClientKey);
-        key!.DisplayPrefix.Should().Be(Calls.ClientKey[..12]);
-        key!.ToString().Should().NotContain(Calls.ClientKey);
+        key!.Value.Should().Be(Calls.PanelKey);
+        key!.ToString().Should().StartWith(Calls.PanelKey[..12]);
+        key!.ToString().Should().NotContain(Calls.PanelKey);
     }
 
     /// <summary>Anything else is not a key.</summary>

@@ -20,49 +20,24 @@
     },
     {
       "kind": "stat",
-      "id": "accountStatus",
-      "label": "site.aiAccount",
-      "format": "badge",
-      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "statusText" }
+      "id": "credits-balance",
+      "label": "credits.balance",
+      "source": { "route": { "method": "get", "path": "/credits" }, "field": "balance" },
+      "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "available", "equals": true }
     },
     {
-      "kind": "stat",
-      "id": "accountKey",
-      "label": "aiAccount.keyPrefix",
-      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "keyPrefix" },
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true }
+      "kind": "alert",
+      "id": "credits-unavailable",
+      "tone": "warning",
+      "text": "credits.unavailable",
+      "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "unavailable", "equals": true }
     },
     {
-      "kind": "link",
-      "id": "accountCredits",
-      "label": "site.addCredits",
-      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "accountUrl" },
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true }
-    },
-    {
-      "kind": "form",
-      "id": "accountReplace",
-      "title": "aiAccount.replaceTitle",
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true },
-      "fields": [
-        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true, "placeholder": "aiAccount.keyHint" }
-      ],
-      "submit": {
-        "route": { "method": "post", "path": "/ai-account" },
-        "label": "aiAccount.replace",
-        "resetOnSuccess": true,
-        "refresh": ["accountStatus", "accountKey"]
-      }
-    },
-    {
-      "kind": "action",
-      "id": "accountDisconnect",
-      "label": "aiAccount.disconnect",
-      "route": { "method": "post", "path": "/ai-account/disconnect" },
-      "confirm": "aiAccount.disconnectConfirm",
-      "style": "danger",
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true },
-      "refresh": ["accountStatus", "accountKey", "accountCredits", "accountReplace", "accountDisconnect"]
+      "kind": "alert",
+      "id": "credits-empty",
+      "tone": "warning",
+      "text": "credits.empty",
+      "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "empty", "equals": true }
     },
     {
       "kind": "link",

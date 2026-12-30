@@ -30,7 +30,7 @@ public sealed class SiteCreateTests
     /// <returns>The prepared world.</returns>
     private static Calls World()
     {
-        var world = new Calls();
+        var world = new Calls().Connect();
         world.Http
             .On(HttpMethod.Get, "/api/v1/sites", HttpStatusCode.OK, "{\"items\":[],\"pageNumber\":1,\"pageSize\":100,\"totalCount\":0}")
             .On(HttpMethod.Post, "/api/v1/sites", HttpStatusCode.Created, world.SiteJson())
@@ -632,7 +632,7 @@ public sealed class SiteCreateTests
     /// <param name="time">The clock.</param>
     /// <returns>The plugin.</returns>
     private static SitesPlugin Plugin(Calls world, ManualTimeProvider time) =>
-        new(PluginSettingsTests.Config(world.Settings), world.Http, world.Logs.For<SitesPlugin>(), time, world.Protection);
+        new(PluginSettingsTests.Config(world.Settings), world.Http, world.Logs.For<SitesPlugin>(), time, world.Protection, world.AdminStore);
 
     /// <summary>Makes the binding of the site's account spend the whole step budget of the creation.</summary>
     /// <param name="world">The world.</param>

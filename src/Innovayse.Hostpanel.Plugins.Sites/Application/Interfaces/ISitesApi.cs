@@ -46,6 +46,12 @@ internal interface ISitesApi
     /// <returns>The sites.</returns>
     public Task<IReadOnlyList<SiteInfo>> ListSitesAsync(string ownerRef, CancellationToken ct);
 
+    /// <summary>Whether any site, of any owner, has a reference under a prefix.</summary>
+    /// <param name="prefix">The prefix.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>True when one does.</returns>
+    public Task<bool> HasSitesOfPrefixAsync(string prefix, CancellationToken ct);
+
     /// <summary>One site.</summary>
     /// <param name="siteId">Site.</param>
     /// <param name="ct">Cancellation token.</param>

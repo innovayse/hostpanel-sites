@@ -13,9 +13,6 @@ public sealed class PluginSettingsTests
     /// <summary>The test the site service API key.</summary>
     public const string SitesKey = "sk-SITES-SECRET";
 
-    /// <summary>The test AI account address.</summary>
-    public const string AiAccountUrl = "https://account.example.test";
-
     /// <summary>A complete, valid set of plugin settings.</summary>
     /// <returns>Configuration keys and values; a fresh copy each call.</returns>
     public static Dictionary<string, string?> Valid() => new()
@@ -24,7 +21,6 @@ public sealed class PluginSettingsTests
         ["integration:innovayse-sites:sitesApiKey"] = SitesKey,
         ["integration:innovayse-sites:aiApiBaseUrl"] = "https://ai.example.test/",
         ["integration:innovayse-sites:ownerPrefix"] = "hp1",
-        ["integration:innovayse-sites:aiAccountUrl"] = AiAccountUrl + "/",
         ["integration:innovayse-sites:nameservers"] = "ns1.example.test\r\n ns2.example.test \n\n",
         ["integration:innovayse-sites:upstreamTimeoutSeconds"] = "15",
     };
@@ -45,11 +41,10 @@ public sealed class PluginSettingsTests
         settings.AiApi.Key.Should().BeNull();
         settings.SitesApi.Timeout.Should().Be(TimeSpan.FromSeconds(15));
         settings.OwnerPrefix.Should().Be("hp1");
-        settings.AiAccountUrl.Url.Should().Be(AiAccountUrl);
         settings.Nameservers.Should().Equal("ns1.example.test", "ns2.example.test");
     }
 
-    /// <summary>The AI service endpoint carries no key of its own: every chat call uses the key of the client it serves.</summary>
+    /// <summary>The AI service endpoint carries no key of its own: every chat call is given the owner's panel key.</summary>
     [Fact]
     public void The_ai_endpoint_carries_no_key_of_its_own()
     {
@@ -60,16 +55,6 @@ public sealed class PluginSettingsTests
         var settings = PluginSettingsReader.Read(Config(values)).Settings!;
 
         settings.AiApi.Key.Should().BeNull("a leftover key of an older install is not a setting any more");
-    }
-
-    /// <summary>The AI account address is kept without a trailing slash, and the key page is built under it.</summary>
-    [Fact]
-    public void The_ai_account_address_is_read_without_a_trailing_slash()
-    {
-        var values = Valid();
-        values["integration:innovayse-sites:aiAccountUrl"] = $"  {AiAccountUrl}/  ";
-
-        PluginSettingsReader.Read(Config(values)).Settings!.AiAccountUrl.Url.Should().Be(AiAccountUrl);
     }
 
     /// <summary>
@@ -101,7 +86,7 @@ public sealed class PluginSettingsTests
         settings.SitesApi.Timeout.Should().Be(TimeSpan.FromSeconds(20));
     }
 
-    /// <summary>A service address, the owner prefix or the AI account address that is not set takes its default.</summary>
+    /// <summary>A service address or the owner prefix that is not set takes its default.</summary>
     /// <param name="field">The setting's field name.</param>
     /// <param name="value">A blank value, or null for unset.</param>
     /// <param name="expected">The default the setting takes.</param>
@@ -112,8 +97,6 @@ public sealed class PluginSettingsTests
     [InlineData("aiApiBaseUrl", "", PluginSettings.DefaultAiApiBaseUrl)]
     [InlineData("ownerPrefix", null, PluginSettings.DefaultOwnerPrefix)]
     [InlineData("ownerPrefix", " ", PluginSettings.DefaultOwnerPrefix)]
-    [InlineData("aiAccountUrl", null, PluginSettings.DefaultAiAccountUrl)]
-    [InlineData("aiAccountUrl", "", PluginSettings.DefaultAiAccountUrl)]
     public void A_missing_or_blank_value_takes_its_default(string field, string? value, string expected)
     {
         var values = Valid();
@@ -125,8 +108,7 @@ public sealed class PluginSettingsTests
         {
             "sitesApiBaseUrl" => settings.SitesApi.BaseUrl.ToString().TrimEnd('/'),
             "aiApiBaseUrl" => settings.AiApi.BaseUrl.ToString().TrimEnd('/'),
-            "ownerPrefix" => settings.OwnerPrefix,
-            _ => settings.AiAccountUrl.Url,
+            _ => settings.OwnerPrefix,
         };
         actual.Should().Be(expected);
     }
@@ -143,7 +125,6 @@ public sealed class PluginSettingsTests
         settings.SitesApi.BaseUrl.Should().Be(new Uri("https://sites.example.test"));
         settings.AiApi.BaseUrl.Should().Be(new Uri("https://ai.example.test/"));
         settings.OwnerPrefix.Should().Be("panel7");
-        settings.AiAccountUrl.Url.Should().Be(AiAccountUrl);
     }
 
     /// <summary>A bad value is invalid by field name never by value.</summary>
@@ -157,13 +138,7 @@ public sealed class PluginSettingsTests
     [InlineData("aiApiBaseUrl", "http://ai.example.com")]
     [InlineData("sitesApiKey", " ")]
     [InlineData("ownerPrefix", "HP-1")]
-    [InlineData("ownerPrefix", "abcdefghijklmnopq")]
-    [InlineData("aiAccountUrl", "javascript:alert(1)")]
-    [InlineData("aiAccountUrl", "http://account.example.test")]
-    [InlineData("aiAccountUrl", "https://user:pw@account.example.test")]
-    [InlineData("aiAccountUrl", "https://account.example.test?next=1")]
-    [InlineData("aiAccountUrl", "https://account.example.test/#keys")]
-    [InlineData("aiAccountUrl", "not a url")]
+    [InlineData("ownerPrefix", "abcdefghijklmnopqrstuvwx")]
     [InlineData("clientPortalUrl", "javascript:alert(1)")]
     [InlineData("clientPortalUrl", "not a url")]
     [InlineData("previewPort", "0")]

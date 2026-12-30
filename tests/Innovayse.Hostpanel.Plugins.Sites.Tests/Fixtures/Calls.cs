@@ -5,11 +5,12 @@ using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Host;
 using Innovayse.Hostpanel.Plugins.Sites.Application;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.AiAccount;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Panel;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Security;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 
@@ -30,8 +31,8 @@ public sealed class Calls
     /// <summary>The plugin-scoped client reference of the test client.</summary>
     public const string TestClientRef = "Zq-8_client-ref";
 
-    /// <summary>The API key the test client issued in their AI account; invented.</summary>
-    public const string ClientKey = "aik_CLIENTSECRET0123456789abcdefghijklmnopqrs-_";
+    /// <summary>The owner's panel key; invented.</summary>
+    public const string PanelKey = "aik_PANELLSECRET0123456789abcdefghijklmnopqrs-_";
 
     /// <summary>The test client's owner reference under the <c>hp1</c> prefix.</summary>
     public static string TestOwner => OwnerRef.FromClientRef("hp1", TestClientRef);
@@ -72,6 +73,9 @@ public sealed class Calls
     /// <summary>The plugin's settings as configuration keys and values; a test may change them before building the plugin.</summary>
     public Dictionary<string, string?> Settings { get; } = PluginSettingsTests.Valid();
 
+    /// <summary>The clock the plugin reads.</summary>
+    public TimeProvider Time { get; set; } = TimeProvider.System;
+
     /// <summary>The plugin-scoped client reference the host binds to a client call; empty means no client.</summary>
     public string ClientRef { get; set; } = TestClientRef;
 
@@ -92,15 +96,18 @@ public sealed class Calls
 
     /// <summary>The plugin, built as the host builds it.</summary>
     /// <returns>The plugin.</returns>
-    public SitesPlugin Plugin() => new(PluginSettingsTests.Config(Settings), Http, Logs.For<SitesPlugin>(), TimeProvider.System, Protection);
+    public SitesPlugin Plugin() => new(PluginSettingsTests.Config(Settings), Http, Logs.For<SitesPlugin>(), Time, Protection, AdminStore);
 
-    /// <summary>Stores <see cref="ClientKey"/> as the client's connected AI account, encrypted as the plugin stores it.</summary>
+    /// <summary>Stores <see cref="PanelKey"/> as the owner's connected AI account, encrypted as the plugin stores it.</summary>
+    /// <param name="prefix">The owner reference prefix the server gave.</param>
     /// <returns>This world.</returns>
-    public Calls Connect()
+    public Calls Connect(string prefix = "hp1")
     {
-        AiApiKey.TryParse(ClientKey, out var key).Should().BeTrue();
-        var cipher = new DataProtectionAiKeyProtector(Protection).Protect(key!, Owner);
-        Store.Values[AiConnections.StoreKey] = JsonSerializer.Serialize(new { cipher, connectedAt = DateTimeOffset.UnixEpoch }, HostJson);
+        var protector = new DataProtectionPanelSecretProtector(Protection);
+        new PanelStore(AdminStore, protector, prefix, NullLogger.Instance)
+            .SaveConnectionAsync(protector.Protect(PanelKey), prefix, "Acme Hosting", CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
         return this;
     }
 

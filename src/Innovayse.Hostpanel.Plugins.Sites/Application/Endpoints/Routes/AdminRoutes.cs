@@ -3,13 +3,12 @@ using System.Reflection;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Lifecycle;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.AiAccount;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Extensions;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Panel;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -28,14 +27,17 @@ internal sealed class AdminRoutes
     /// <summary>How many of the latest versions the admin service panel shows.</summary>
     private const int VersionsShown = 5;
 
-    /// <summary>The settings.</summary>
-    private readonly PluginSettings _settings;
-
     /// <summary>The site service.</summary>
     private readonly ISitesApi _sites;
 
-    /// <summary>Reads the clients' AI accounts.</summary>
-    private readonly AiAccountReader _accounts;
+    /// <summary>Reads the clients' credits.</summary>
+    private readonly CreditRoutes _credits;
+
+    /// <summary>The plugin-wide records.</summary>
+    private readonly PanelStore _store;
+
+    /// <summary>The panel routes of the AI service.</summary>
+    private readonly IPanelApi _panel;
 
     /// <summary>Reads the site behind a service.</summary>
     private readonly SiteRoutes _siteRoutes;
@@ -44,22 +46,25 @@ internal sealed class AdminRoutes
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new instance of the <see cref="AdminRoutes"/> class.</summary>
-    /// <param name="settings">The settings.</param>
     /// <param name="sites">The site service.</param>
-    /// <param name="accounts">Reads the clients' AI accounts.</param>
+    /// <param name="credits">Reads the clients' credits.</param>
+    /// <param name="store">The plugin-wide records.</param>
+    /// <param name="panel">The panel routes of the AI service.</param>
     /// <param name="siteRoutes">Reads the site behind a service.</param>
     /// <param name="logger">Logger.</param>
-    public AdminRoutes(PluginSettings settings, ISitesApi sites, AiAccountReader accounts, SiteRoutes siteRoutes, ILogger logger)
+    public AdminRoutes(
+        ISitesApi sites, CreditRoutes credits, PanelStore store, IPanelApi panel, SiteRoutes siteRoutes, ILogger logger)
     {
-        _settings = settings;
         _sites = sites;
-        _accounts = accounts;
+        _credits = credits;
+        _store = store;
+        _panel = panel;
         _siteRoutes = siteRoutes;
         _logger = logger;
     }
 
     /// <summary>
-    /// Whether the caller's AI account is connected with a key the AI service takes, and how many of its services have a site; a client area call always
+    /// The client's AI credits and how many of its services have a site; a client area call always
     /// has a client.
     /// </summary>
     /// <param name="call">The call.</param>
@@ -67,17 +72,20 @@ internal sealed class AdminRoutes
     /// <returns>The card.</returns>
     public async Task<PluginReply> DashboardAsync(PluginCall call, CancellationToken ct)
     {
-        var clientRef = call.Caller.ClientRef
-            ?? throw new InvalidOperationException("The host sent a client area call without a client, which its contract forbids.");
-        var account = await _accounts.ReadAsync(call.Store, OwnerRef.FromClientRef(_settings.OwnerPrefix, clientRef), ct);
+        var services = await call.Host.ListServicesAsync(ct);
+
+        // Every client opens the dashboard: the gift is for one who has a service to build a site on.
+        var credits = await _credits.BalanceAsync(call, services.Count > 0, ct);
         var links = new SiteLinks(call.Store, _logger);
         var sites = 0;
-        foreach (var service in await call.Host.ListServicesAsync(ct))
+        foreach (var service in services)
         {
             sites += await links.SiteAsync(service.Id, ct) is { State: SiteState.Ready } ? 1 : 0;
         }
 
-        return RouteContext.Ok(new DashboardView(sites, Texts.Get(AiAccountRoutes.StateKey(account.State), call.Language)));
+        return RouteContext.Ok(new DashboardView(
+            sites,
+            credits is { } left ? CreditNumbers.Whole(left, call.Language) : Texts.Get(TextKeys.CreditsUnreadable, call.Language)));
     }
 
     /// <summary>The admin overview.</summary>
@@ -135,7 +143,8 @@ internal sealed class AdminRoutes
                 },
                 route.Language),
             CanAllow: admitted == false,
-            CanRemove: admitted == true));
+            CanRemove: admitted == true,
+            Credits: await CreditsAsync(route, ct)));
     }
 
     /// <summary>Opens the site builder for the service's client: puts them on the site service's launch allow-list.</summary>
@@ -162,6 +171,29 @@ internal sealed class AdminRoutes
         await _sites.RemoveAllowedOwnerAsync(route.Owner, ct);
         _logger.LogInformation("The site builder was closed for the client of service {ServiceId} by an administrator's call.", route.ServiceId);
         return RouteContext.Ok(new MessageView(Texts.Get(TextKeys.AdminAccessRemoved, route.Language)));
+    }
+
+    /// <summary>The credits the service's client has left; a balance that cannot be read never hides the rest of the panel.</summary>
+    /// <param name="route">The route context.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The whole credits, or empty.</returns>
+    private async Task<string> CreditsAsync(RouteContext route, CancellationToken ct)
+    {
+        if (await _store.ConnectionAsync(ct) is not { } connection)
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var client = await _panel.ClientAsync(connection.Key, route.Owner, ct);
+            return CreditNumbers.Whole(client.Remaining, route.Language);
+        }
+        catch (UpstreamException ex)
+        {
+            _logger.LogWarning("The credits of the client of service {ServiceId} could not be read: {Code} {Status} from {Origin}", route.ServiceId, ex.Code, ex.Status, ex.Origin);
+            return string.Empty;
+        }
     }
 
     /// <summary>Whether the service's client is on the launch allow-list; a list that cannot be read never hides the rest of the panel.</summary>

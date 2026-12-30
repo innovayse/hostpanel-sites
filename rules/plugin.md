@@ -15,11 +15,12 @@ This repository is one Hostpanel plugin (`innovayse-sites`, an app plugin with t
 
 ```text
 src/Innovayse.Hostpanel.Plugins.Sites/
-  Domain/            pure rules and values: owner references, the client's AI key and account address, site shapes, upstream endpoint, exception, error codes and limits, the site state and its stored form
+  Domain/            pure rules and values: owner references, the panel key, the panel's shapes, site shapes, upstream endpoint, exception, error codes and limits, the site state and its stored form
     Enums/
   Application/       the entry point (SitesPlugin), the runtime it composes once per instance (SitesRuntime), the routes, the settings, and the ports
     Endpoints/       what the routes share: the call context, the records kept in the plugin store, the checks on versions
-      AiAccount/     the client's connected AI account: the stored record of the encrypted key
+      Panel/         the owner's connected AI account (stored encrypted, plugin-wide), the selling settings, the clients' credits and the names they are known by
+    Fulfilment/      paid and refunded credit packs
       Routes/        the client and admin routes, one class per area
       Chat/          the chat turn: mapping upstream events, the pending turn, the result of a turn
       Hosting/       creating a site in the hosting account: the checks, the layout, the PHP version
@@ -27,12 +28,12 @@ src/Innovayse.Hostpanel.Plugins.Sites/
       Constants/     the names of routes, events, tools, codes and fields the routes read
       Views/         what a route answers, one record per shape
       Extensions/    mapping upstream shapes to views
-    Interfaces/      ISitesApi, IAiSitesApi, IAiKeyProtector
+    Interfaces/      ISitesApi, IAiSitesApi, IPanelApi, IPanelSecretProtector
     Settings/        the typed settings
     Upstream/        the shapes of a chat turn that the port exchanges
   Infrastructure/    the HTTP clients implementing the ports, server-sent events, reading the configuration, encrypting keys
     Configuration/
-    Security/        the host's data protection behind IAiKeyProtector
+    Security/        the host's data protection behind IPanelSecretProtector
     Upstream/        the clients, their wire bodies and the bounded stream reader
       Extensions/
 ```
@@ -44,7 +45,7 @@ src/Innovayse.Hostpanel.Plugins.Sites/
 
 ## Secrets and errors
 
-- A key is never logged, never put in an exception message, never returned to the host and never present in a fixture that could work. A client's AI key is stored only encrypted with the host's ASP.NET data protection, for that client's owner reference alone; only its first 12 characters are ever shown, and a chat call uses the key of the client the host names, never one a request names. The deploy key of a hosting account is sent once to the site service and kept nowhere by the plugin.
+- A key is never logged, never put in an exception message, never returned to the host and never present in a fixture that could work. The owner's panel key of the AI service and the device code of a connection are stored only encrypted with the host's ASP.NET data protection and never returned to a browser; a chat call uses the panel key for the owner reference of the client the host names, never one a request names. A client is never told of the owner's balance or key. The deploy key of a hosting account is sent once to the site service and kept nowhere by the plugin.
 - An exception from an upstream service carries a service name, a status and a machine readable code only, not the service's text or the request body.
 - Failures on our side of the HTTP call are reported as the plugin's own `UpstreamException`, so the routes only have one thing to catch.
 - A reply to a client never carries an owner reference, a site id of another client, an account user or an internal address.
@@ -64,5 +65,6 @@ A package is a folder with the plugin assembly, `plugin.json`, its `views/`, `ic
 ## Release
 
 1. Merge to `main` with a `CHANGELOG.md` section headed `## [X.Y.Z]` for the version, at least 10 characters of notes: the file ships inside the package, the marketplace shows that section as the release notes, and the release stops without it.
+   Rewrite `changelog` in `package/plugin.json` for the same version: the host shows that member, not the file, as the release notes.
 2. Push the tag `v<MAJOR.MINOR.PATCH>` on a commit that is on `main`; the workflow refuses any other.
 3. `release.yml` builds, tests, stages the package with the tag's version and the optional `PREVIEW_ORIGINS` repository variable, signs it in the `release` environment and attaches the signed zip and its checksum to a GitHub release.

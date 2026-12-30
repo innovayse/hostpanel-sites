@@ -1,7 +1,7 @@
 #!/bin/sh
 # What:  PREVIEW_ORIGINS is optional. build-package.sh refuses one the host's link rule could never match (http, a path),
-#        before any container starts, and accepts an empty one. package.sh stages the manifest with an empty
-#        externalOrigins list when none is given and with the given origins otherwise.
+#        before any container starts, and accepts an empty one. package.sh stages the manifest with the shipped
+#        externalOrigins list when none is given and with the given origins added to it otherwise.
 # Usage: sh scripts/tests/build-package-origins-test.sh
 # Needs: sh, grep and mktemp; no case here reaches docker.
 set -u
@@ -55,9 +55,9 @@ refused "*.sites.example.com"
 accepted ""
 accepted "https://*.sites.example.com:8443,https://live.example.com"
 
-staged "" '"externalOrigins": []'
-staged "https://*.sites.example.com" '"externalOrigins": ["https://*.sites.example.com"]'
-staged "https://a.example.com,https://*.b.example.com:8443" '"externalOrigins": ["https://a.example.com", "https://*.b.example.com:8443"]'
+staged "" '"externalOrigins": ["https://sonik.innovayse.com"]'
+staged "https://*.sites.example.com" '"externalOrigins": ["https://sonik.innovayse.com", "https://*.sites.example.com"]'
+staged "https://a.example.com,https://*.b.example.com:8443" '"externalOrigins": ["https://sonik.innovayse.com", "https://a.example.com", "https://*.b.example.com:8443"]'
 
 # The temp folder holds only what this test made.
 find "$work" -type f -delete

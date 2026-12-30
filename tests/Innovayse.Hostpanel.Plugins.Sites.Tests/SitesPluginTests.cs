@@ -1,6 +1,8 @@
 using System.Net;
 using Hostpanel.Sdk.Plugins.Endpoints;
+using Hostpanel.Sdk.Plugins.Fulfilment;
 using Hostpanel.Sdk.Plugins.Lifecycle;
+using Hostpanel.Sdk.Plugins.Store;
 using Innovayse.Hostpanel.Plugins.Sites.Application;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
@@ -11,21 +13,21 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests;
 
-/// <summary>The entry point the host builds: one type for the endpoints and the status line, and no fulfilment hooks.</summary>
+/// <summary>The entry point the host builds: one type for the endpoints, the status line and the delivery of credit packs.</summary>
 public sealed class SitesPluginTests
 {
-    /// <summary>The entry point implements the endpoints and the status line; it sells nothing, so it is no fulfilment plugin.</summary>
+    /// <summary>The entry point implements the endpoints, the status line and the fulfilment hooks, and takes the plugin-wide store.</summary>
     [Fact]
-    public void Entry_point_serves_endpoints_and_status_and_sells_nothing()
+    public void Entry_point_serves_endpoints_status_and_fulfilment()
     {
         var type = typeof(SitesPlugin);
 
         type.Should().Implement<IPluginEndpoints>().And.Implement<IPluginStatus>();
-        type.GetInterfaces().Should().NotContain(contract => contract.Name.Contains("Fulfilment", StringComparison.Ordinal));
+        type.Should().Implement<IFulfilmentPlugin>();
         type.GetConstructors().Should().ContainSingle(ctor => ctor.IsPublic
             && ctor.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[]
             {
-                typeof(IConfiguration), typeof(IHttpClientFactory), typeof(ILogger<SitesPlugin>), typeof(TimeProvider), typeof(IDataProtectionProvider),
+                typeof(IConfiguration), typeof(IHttpClientFactory), typeof(ILogger<SitesPlugin>), typeof(TimeProvider), typeof(IDataProtectionProvider), typeof(IPluginStore),
             }));
     }
 
@@ -37,7 +39,7 @@ public sealed class SitesPluginTests
         var http = new FakeHttp()
             .On(HttpMethod.Get, "/api/v1/access/whoami", HttpStatusCode.OK, "{}")
             .On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.Unauthorized, "{}");
-        var plugin = new SitesPlugin(configuration, http, NullLogger<SitesPlugin>.Instance, TimeProvider.System, new EphemeralDataProtectionProvider());
+        var plugin = new SitesPlugin(configuration, http, NullLogger<SitesPlugin>.Instance, TimeProvider.System, new EphemeralDataProtectionProvider(), new FakeStore());
 
         await plugin.GetStatusAsync(CancellationToken.None);
         var readsAfterFirst = configuration.Reads;
@@ -54,7 +56,7 @@ public sealed class SitesPluginTests
         var values = PluginSettingsTests.Valid();
         values["integration:innovayse-sites:ownerPrefix"] = "BAD PREFIX";
         var configuration = new CountingConfiguration(PluginSettingsTests.Config(values));
-        var plugin = new SitesPlugin(configuration, new FakeHttp(), NullLogger<SitesPlugin>.Instance, TimeProvider.System, new EphemeralDataProtectionProvider());
+        var plugin = new SitesPlugin(configuration, new FakeHttp(), NullLogger<SitesPlugin>.Instance, TimeProvider.System, new EphemeralDataProtectionProvider(), new FakeStore());
 
         var first = await plugin.GetStatusAsync(CancellationToken.None);
         var readsAfterFirst = configuration.Reads;

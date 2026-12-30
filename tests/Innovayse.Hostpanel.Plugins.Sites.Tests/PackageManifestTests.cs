@@ -226,7 +226,7 @@ public sealed partial class PackageManifestTests
         // The plugin contract level the host checks at install and load, not the SDK package version: the host accepts
         // exactly "1.0" and refused the package while it said "2.1".
         manifest.SdkVersion.Should().Be("1.0");
-        manifest.HostAccess.Should().Equal(PluginHostAccess.Ssh, PluginHostAccess.Websites, PluginHostAccess.Databases);
+        manifest.HostAccess.Should().Equal(PluginHostAccess.Ssh, PluginHostAccess.Websites, PluginHostAccess.Databases, PluginHostAccess.Sales);
     }
 
     /// <summary>The plugin compiles against the SDK major the host requires.</summary>
@@ -345,7 +345,7 @@ public sealed partial class PackageManifestTests
         manifest.ShowInIntegrations.Should().BeTrue();
         (manifest.IntegrationsCategory ?? manifest.Category).Should().NotBeNullOrWhiteSpace();
         manifest.GetSettings().Select(s => s.Key).Should().Contain("sitesApiKey")
-            .And.NotContain(["sitesApiBaseUrl", "aiApiBaseUrl", "ownerPrefix", "aiAccountUrl"]);
+            .And.NotContain(["sitesApiBaseUrl", "aiApiBaseUrl", "ownerPrefix"]);
     }
 
     /// <summary>
@@ -431,14 +431,14 @@ public sealed partial class PackageManifestTests
     }
 
     /// <summary>
-    /// Every client route but the dashboard card and the AI account routes names the service, so the plugin can verify it belongs
-    /// to the caller. The account is the client's own, not a service's.
+    /// Every client route but the dashboard card and the credits names the service, so the plugin can verify it belongs
+    /// to the caller. The credits are the client's own, not a service's.
     /// </summary>
     [Fact]
     public void Client_routes_name_the_service_so_the_plugin_verifies_it()
     {
         Manifest().Api.Client
-            .Where(route => route.Path is not (RouteTemplates.Dashboard or RouteTemplates.AiAccount or RouteTemplates.AiAccountDisconnect))
+            .Where(route => route.Path is not (RouteTemplates.Dashboard or RouteTemplates.Credits))
             .Should().OnlyContain(route => route.Path.StartsWith("/services/{serviceId}/", StringComparison.Ordinal));
     }
 
@@ -467,10 +467,8 @@ public sealed partial class PackageManifestTests
         routes[HostRoutes.SitePublish].Permission.Should().Be("PlaceNewOrders");
         routes[HostRoutes.ChatSend].Permission.Should().Be("PlaceNewOrders");
         routes[HostRoutes.ChatReset].Permission.Should().Be("PlaceNewOrders");
-        routes[HostRoutes.AiAccountConnect].Permission.Should().Be("PlaceNewOrders");
-        routes[HostRoutes.AiAccountConnect].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
-        routes[HostRoutes.AiAccountDisconnect].Permission.Should().Be("PlaceNewOrders");
-        routes[HostRoutes.AiAccountGet].Permission.Should().Be("ViewProductsServices");
+        routes[HostRoutes.Credits].Permission.Should().Be("ViewProductsServices");
+        routes[HostRoutes.ConnectionStart].RateLimit.Should().Be(PluginRateLimitPolicy.Strict);
         routes[HostRoutes.ChatHistory].Permission.Should().Be("ViewProductsServices");
         routes[HostRoutes.ChatStatus].Permission.Should().Be("ViewProductsServices");
         routes[HostRoutes.ChatSend].Streaming.Should().BeTrue();
@@ -651,19 +649,25 @@ public sealed partial class PackageManifestTests
         }
     }
 
-    /// <summary>
-    /// The builder offers the connect form, whose key field is a secret input, only while no AI account is connected.
-    /// </summary>
+    /// <summary>The credits tab links each pack place to its checkout, and no view asks anybody for a key.</summary>
     [Fact]
-    public void The_builder_asks_for_a_key_in_a_secret_field_only_while_none_is_connected()
+    public void The_builder_links_every_pack_and_asks_for_no_key()
     {
-        var form = Blocks(View("views/builder.json"))
-            .Single(block => block.GetProperty("kind").GetString() == "form" && block.GetProperty("id").GetString() == "aiConnect");
+        var view = View("views/builder.json");
 
-        form.GetProperty("visibleWhen").GetProperty("field").GetString().Should().Be("connected");
-        form.GetProperty("visibleWhen").GetProperty("equals").GetBoolean().Should().BeFalse();
-        Reads(RouteOf(form.GetProperty("submit").GetProperty("route")), HostRoutes.AiAccountConnect).Should().BeTrue();
-        form.GetProperty("fields").EnumerateArray().Should().ContainSingle().Which.GetProperty("type").GetString().Should().Be("secret");
+        ReadersOf(view, HostRoutes.Credits).Should().Contain(["credits-balance", "buy1", "buy6"]);
+        Directory.GetFiles(Path.Combine(PackageFolder, "views"), "*.json")
+            .Should().OnlyContain(file => !File.ReadAllText(file).Contains("\"secret\"", StringComparison.Ordinal));
+    }
+
+    /// <summary>The plugin declares that it delivers what it sells and may manage offers.</summary>
+    [Fact]
+    public void The_manifest_declares_fulfilment_and_sales()
+    {
+        var manifest = Manifest();
+
+        manifest.Capabilities.Should().Contain(PluginCapabilities.Fulfilment);
+        manifest.HostAccess.Should().Contain(PluginHostAccess.Sales);
     }
 
     /// <summary>The ids of the view's blocks whose data source reads one of the given routes.</summary>
@@ -683,6 +687,29 @@ public sealed partial class PackageManifestTests
     /// <returns>Its strings; empty when the member is missing.</returns>
     private static List<string> StringsOf(JsonElement element, string property) =>
         element.TryGetProperty(property, out var value) ? value.EnumerateArray().Select(item => item.GetString()!).ToList() : [];
+
+    /// <summary>A follow-up over the host's block limit makes the host refuse the whole package on install.</summary>
+    [Fact]
+    public void No_follow_up_refreshes_more_blocks_than_the_host_accepts()
+    {
+        var counts = Directory.GetFiles(Path.Combine(PackageFolder, "views"), "*.json")
+            .SelectMany(file => FollowUpsOf(View(Path.GetRelativePath(PackageFolder, file))))
+            .Select(followUp => StringsOf(followUp, "refresh").Count)
+            .ToList();
+
+        counts.Should().NotBeEmpty().And.OnlyContain(count => count <= PluginViews.MaxFollowUpRefresh);
+    }
+
+    /// <summary>Every follow-up at any depth of a view document.</summary>
+    /// <param name="element">The element to search.</param>
+    /// <returns>The follow-up objects.</returns>
+    private static IEnumerable<JsonElement> FollowUpsOf(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object => element.EnumerateObject().SelectMany(member =>
+            member.NameEquals(PluginViews.FollowUpProperty) ? [member.Value] : FollowUpsOf(member.Value)),
+        JsonValueKind.Array => element.EnumerateArray().SelectMany(FollowUpsOf),
+        _ => [],
+    };
 
     /// <summary>Creating a site reads the form and the workspace again, and every block that reads the site.</summary>
     [Fact]

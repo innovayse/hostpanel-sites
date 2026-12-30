@@ -5,14 +5,13 @@ using System.Text;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Ui;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.AiAccount;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Chat;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Panel;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Selection;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Upstream;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Microsoft.Extensions.Logging;
@@ -47,14 +46,14 @@ internal sealed class ChatRoutes
     /// <summary>The longest message.</summary>
     public const int MaxMessageLength = 8000;
 
-    /// <summary>The settings.</summary>
-    private readonly PluginSettings _settings;
-
     /// <summary>The AI service.</summary>
     private readonly IAiSitesApi _ai;
 
-    /// <summary>The clients' connected AI accounts; a chat spends the credits of the site owner's.</summary>
-    private readonly AiConnections _connections;
+    /// <summary>The plugin-wide records; a chat is made with the owner's panel key and spends the client's credits.</summary>
+    private readonly PanelStore _store;
+
+    /// <summary>Grants the welcome gift before a client's first turn.</summary>
+    private readonly ClientCredits _credits;
 
     /// <summary>The site service, for the edit scope of a turn.</summary>
     private readonly ISitesApi _sitesApi;
@@ -72,20 +71,20 @@ internal sealed class ChatRoutes
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new instance of the <see cref="ChatRoutes"/> class.</summary>
-    /// <param name="settings">The settings.</param>
     /// <param name="ai">The AI service.</param>
-    /// <param name="connections">The clients' connected AI accounts.</param>
+    /// <param name="store">The plugin-wide records.</param>
+    /// <param name="credits">Grants the welcome gift.</param>
     /// <param name="sitesApi">The site service, for the edit scope of a turn.</param>
     /// <param name="sites">Reads the site behind the service.</param>
     /// <param name="selection">Checks the elements selected on the preview.</param>
     /// <param name="results">Writes the card closing a turn.</param>
     /// <param name="logger">Logger.</param>
     public ChatRoutes(
-        PluginSettings settings, IAiSitesApi ai, AiConnections connections, ISitesApi sitesApi, SiteRoutes sites, SelectionResolver selection, TurnResults results, ILogger logger)
+        IAiSitesApi ai, PanelStore store, ClientCredits credits, ISitesApi sitesApi, SiteRoutes sites, SelectionResolver selection, TurnResults results, ILogger logger)
     {
-        _settings = settings;
         _ai = ai;
-        _connections = connections;
+        _store = store;
+        _credits = credits;
         _sitesApi = sitesApi;
         _sites = sites;
         _selection = selection;
@@ -94,7 +93,7 @@ internal sealed class ChatRoutes
     }
 
     /// <summary>
-    /// Sends a message. A refusal before the turn (no site, no connected AI account, suspended hosting) is a one-event stream the chat
+    /// Sends a message. A refusal before the turn (no site, no connected panel, suspended hosting) is a one-event stream the chat
     /// block shows. The turn itself, from keeping the message to the last event, runs only while the host reads the stream.
     /// </summary>
     /// <param name="route">The route context.</param>
@@ -139,10 +138,11 @@ internal sealed class ChatRoutes
             return problem ?? One(Texts.Get(TextKeys.ChatNoSite, route.Language));
         }
 
-        if (await _connections.FindAsync(route.Call.Store, route.Owner, ct) is not { } connection)
+        if (await _store.ConnectionAsync(ct) is not { } connection)
         {
-            return One(Texts.Get(TextKeys.ChatConnectAccount, route.Language));
+            return One(Texts.Get(TextKeys.ChatSupport, route.Language));
         }
+        await _credits.PrepareAsync(route.Call, connection, route.Owner, ct);
 
         if (claim is null)
         {
@@ -159,7 +159,7 @@ internal sealed class ChatRoutes
     /// that lookup alone.
     /// </summary>
     /// <param name="route">The route context.</param>
-    /// <param name="key">The key of the site's owner.</param>
+    /// <param name="key">The owner's panel key.</param>
     /// <param name="site">The site.</param>
     /// <param name="message">The customer's message.</param>
     /// <param name="claim">The well-formed claim.</param>
@@ -268,7 +268,7 @@ internal sealed class ChatRoutes
         }
 
         var (site, _) = await _sites.SiteAsync(route, ct);
-        if (site is null || await _connections.FindAsync(route.Call.Store, route.Owner, ct) is not { } connection)
+        if (site is null || await _store.ConnectionAsync(ct) is not { } connection)
         {
             return (chat, false);
         }
@@ -336,7 +336,7 @@ internal sealed class ChatRoutes
     }
 
     /// <summary>Starts a turn; an AI service out of reach is a refusal like any other, shown in the stream.</summary>
-    /// <param name="key">The key of the site's owner.</param>
+    /// <param name="key">The owner's panel key.</param>
     /// <param name="request">The turn.</param>
     /// <param name="ct">The stream's cancellation token.</param>
     /// <returns>The turn.</returns>
@@ -352,30 +352,30 @@ internal sealed class ChatRoutes
         }
     }
 
-    /// <summary>The sentence for a turn the AI refused, logged by whose side the problem is on.</summary>
+    /// <summary>
+    /// The sentence for a turn the AI refused, logged by whose side the problem is on. The client is never told of the
+    /// owner's balance or key; the log is.
+    /// </summary>
     /// <param name="route">The route context.</param>
     /// <param name="failure">The refusal.</param>
     /// <returns>The sentence.</returns>
     private string RefusalText(RouteContext route, ChatFailure failure)
     {
-        if (ChatEventMapper.IsAdminSide(failure.Code))
+        if (ChatEventMapper.IsAdminSide(failure.Code) || ChatEventMapper.IsKeyRefusal(failure.Code))
         {
             _logger.LogError("The AI refused a turn of service {ServiceId} because of a configuration problem: {Code}", route.ServiceId, failure.Code);
+        }
+        else if (failure.Code == AiErrorCodes.BudgetExceeded)
+        {
+            _logger.LogWarning("The AI refused a turn of service {ServiceId}: the owner's AI account is out of credits", route.ServiceId);
         }
         else
         {
             _logger.LogInformation("The AI refused a turn of service {ServiceId}: {Code}", route.ServiceId, failure.Code);
         }
 
-        return WithTopUp(failure.Code, ChatEventMapper.ErrorText(failure.Code, route.Language));
+        return ChatEventMapper.ErrorText(failure.Code, route.Language);
     }
-
-    /// <summary>A failure sentence, followed by the AI account address when the account is out of credits.</summary>
-    /// <param name="code">The AI service's code, or null.</param>
-    /// <param name="text">The sentence.</param>
-    /// <returns>The sentence as shown.</returns>
-    private string WithTopUp(string? code, string text) =>
-        code == UpstreamCodes.BudgetExceeded ? $"{text} {_settings.AiAccountUrl.Url}" : text;
 
     /// <summary>A stream of one refusal sentence, which the chat block shows as the reply.</summary>
     /// <param name="text">The sentence.</param>
@@ -434,7 +434,7 @@ internal sealed class ChatRoutes
     /// and the chat block take that as the end of the turn.
     /// </summary>
     /// <param name="route">The route context.</param>
-    /// <param name="key">The key of the site's owner.</param>
+    /// <param name="key">The owner's panel key.</param>
     /// <param name="site">The site.</param>
     /// <param name="message">The customer's message, which the history keeps.</param>
     /// <param name="prompt">What the AI receives: the message, with a scoped turn's instructions around it.</param>
@@ -497,7 +497,7 @@ internal sealed class ChatRoutes
 
             if (step.Failure is { } failed)
             {
-                var sentence = WithTopUp(step.FailureCode, failed);
+                var sentence = failed;
                 answer.Append(answer.Length == 0 ? sentence : PartSeparator + sentence);
                 yield return ChatEventMapper.Event(PluginChatEvents.Issue, sentence);
             }

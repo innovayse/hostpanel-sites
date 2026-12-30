@@ -1,10 +1,12 @@
-using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.AiAccount;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Chat;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Hosting;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Panel;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Selection;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Fulfilment;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
+using Hostpanel.Sdk.Plugins.Store;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Microsoft.Extensions.Logging;
 
@@ -21,28 +23,43 @@ internal sealed class SitesRuntime
     /// <param name="settings">The checked settings.</param>
     /// <param name="sites">The site service.</param>
     /// <param name="ai">The AI service.</param>
-    /// <param name="protector">Encrypts the clients' AI keys.</param>
+    /// <param name="panel">The panel routes of the AI service.</param>
+    /// <param name="protector">Encrypts the owner's panel key.</param>
+    /// <param name="store">The plugin-wide store.</param>
     /// <param name="logger">Logger; never handed a key or a private key.</param>
     /// <param name="time">The clock.</param>
-    public SitesRuntime(PluginSettings settings, ISitesApi sites, IAiSitesApi ai, IAiKeyProtector protector, ILogger logger, TimeProvider time)
+    public SitesRuntime(
+        PluginSettings settings,
+        ISitesApi sites,
+        IAiSitesApi ai,
+        IPanelApi panel,
+        IPanelSecretProtector protector,
+        IPluginStore store,
+        ILogger logger,
+        TimeProvider time)
     {
         Settings = settings;
         Sites = sites;
         Ai = ai;
-        var connections = new AiConnections(protector, time, logger);
+        Panel = new PanelStore(store, protector, settings.OwnerPrefix, logger);
+        var directory = new ClientDirectory(store, logger);
+        var credits = new ClientCredits(panel, Panel, directory, logger);
+        CreditRoutes = new CreditRoutes(Panel, credits, logger);
+        var packs = new PackSale(Panel, logger);
+        ConnectionRoutes = new ConnectionRoutes(settings, panel, sites, Panel, directory, packs, protector, time, logger);
+        SellingRoutes = new SellingRoutes(Panel, logger);
+        CreditFulfilment = new CreditFulfilment(panel, Panel, directory, logger);
         SiteRoutes = new SiteRoutes(settings, sites, logger);
-        var accounts = new AiAccountReader(ai, connections, time);
-        AdminRoutes = new AdminRoutes(settings, sites, accounts, SiteRoutes, logger);
-        AiAccountRoutes = new AiAccountRoutes(settings, ai, connections, accounts, logger);
+        AdminRoutes = new AdminRoutes(sites, CreditRoutes, Panel, panel, SiteRoutes, logger);
         var frameOrigin = FrameOrigin.Of(settings.ClientPortalUrl);
         BuilderRoutes = new BuilderRoutes(sites, SiteRoutes, frameOrigin, logger);
         var selection = new SelectionResolver(sites, logger);
-        ChatRoutes = new ChatRoutes(settings, ai, connections, sites, SiteRoutes, selection, new TurnResults(sites, logger), logger);
+        ChatRoutes = new ChatRoutes(ai, Panel, credits, sites, SiteRoutes, selection, new TurnResults(sites, logger), logger);
         SelectionRoutes = new SelectionRoutes(SiteRoutes, selection);
         var framing = new PreviewFraming(sites, frameOrigin, logger);
         PreviewRoutes = new PreviewRoutes(sites, SiteRoutes, framing, logger);
         SiteAdminRoutes = new SiteAdminRoutes(sites, SiteRoutes, framing, frameOrigin, logger);
-        SiteCreation = new SiteCreation(sites, SiteRoutes, logger, time);
+        SiteCreation = new SiteCreation(sites, SiteRoutes, Panel, logger, time);
     }
 
     /// <summary>Gets the checked settings.</summary>
@@ -60,8 +77,20 @@ internal sealed class SitesRuntime
     /// <summary>Gets the dashboard card and the admin pages.</summary>
     public AdminRoutes AdminRoutes { get; }
 
-    /// <summary>Gets the routes of the client's AI account.</summary>
-    public AiAccountRoutes AiAccountRoutes { get; }
+    /// <summary>Gets the plugin-wide records.</summary>
+    public PanelStore Panel { get; }
+
+    /// <summary>Gets the route of the client's credits.</summary>
+    public CreditRoutes CreditRoutes { get; }
+
+    /// <summary>Gets the routes of the owner's connection.</summary>
+    public ConnectionRoutes ConnectionRoutes { get; }
+
+    /// <summary>Gets the routes of the owner's selling settings.</summary>
+    public SellingRoutes SellingRoutes { get; }
+
+    /// <summary>Gets what delivers paid credit packs.</summary>
+    public CreditFulfilment CreditFulfilment { get; }
 
     /// <summary>Gets the builder state and undo routes.</summary>
     public BuilderRoutes BuilderRoutes { get; }

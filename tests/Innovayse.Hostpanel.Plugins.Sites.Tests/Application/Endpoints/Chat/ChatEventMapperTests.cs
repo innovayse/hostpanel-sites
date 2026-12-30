@@ -90,19 +90,19 @@ public sealed class ChatEventMapperTests
         Text(loop).Should().Contain("new conversation");
     }
 
-    /// <summary>Usage shows the whole credits left.</summary>
+    /// <summary>Usage shows nothing: the credits it names are the owner's, which a client is never told.</summary>
     [Fact]
-    public void Usage_shows_the_whole_credits_left()
+    public void Usage_shows_nothing()
     {
-        Text(Map("usage", "{\"tokensIn\":1,\"tokensOut\":2,\"chargedCredits\":3.5,\"remainingCredits\":96.5}")).Should().Contain("96");
-        Map("usage", "{\"tokensIn\":1,\"tokensOut\":2,\"chargedCredits\":0,\"remainingCredits\":null}").Event.Should().BeNull();
+        Map("usage", "{\"tokensIn\":1,\"tokensOut\":2,\"chargedCredits\":3.5,\"remainingCredits\":96.5}").Event.Should().BeNull();
     }
 
     /// <summary>An error ends the turn with a sentence by code, never the upstream message, and shows no event of its own.</summary>
     /// <param name="code">The error code the upstream answers with.</param>
     /// <param name="expected">A fragment the shown sentence must contain.</param>
     [Theory]
-    [InlineData("BUDGET_EXCEEDED", "out of AI credits")]
+    [InlineData("BUDGET_EXCEEDED", "contact support")]
+    [InlineData("PANEL_CLIENT_CREDITS_EXHAUSTED", "credits are not enough")]
     [InlineData("SITES_OWNER_PAUSED", "paused")]
     [InlineData("AI_UNAVAILABLE", "temporarily unavailable")]
     public void An_error_is_a_sentence_by_code_never_the_upstream_message(string code, string expected)
@@ -126,16 +126,17 @@ public sealed class ChatEventMapperTests
     [InlineData("AI_TIMEOUT", "en", "too long")]
     [InlineData("AI_PROVIDER_MISCONFIGURED", "en", "We have been notified")]
     [InlineData("AI_TIER_NOT_ROUTABLE", "en", "We have been notified")]
-    [InlineData("HTTP_401", "en", "not valid")]
-    [InlineData("HTTP_403", "en", "issued for another account")]
+    [InlineData("HTTP_401", "en", "contact support")]
+    [InlineData("HTTP_403", "en", "contact support")]
     [InlineData("HTTP_429", "en", "usage limit")]
-    [InlineData("BUDGET_EXCEEDED", "en", "out of AI credits")]
-    [InlineData("AI_KEY_MISSING", "en", "No AI key reached")]
-    [InlineData("AI_KEY_INVALID", "en", "not valid")]
-    [InlineData("AI_KEY_REVOKED", "en", "AI key was revoked")]
-    [InlineData("AI_KEY_OWNER_FORBIDDEN", "en", "issued for another account")]
-    [InlineData("AI_KEY_EXPIRED", "ru", "истёк")]
-    [InlineData("AI_KEY_MISSING", "hy", "չի հասել")]
+    [InlineData("BUDGET_EXCEEDED", "en", "contact support")]
+    [InlineData("PANEL_CLIENT_CREDITS_EXHAUSTED", "en", "Credits tab")]
+    [InlineData("AI_KEY_MISSING", "en", "contact support")]
+    [InlineData("AI_KEY_INVALID", "en", "contact support")]
+    [InlineData("AI_KEY_REVOKED", "en", "contact support")]
+    [InlineData("AI_KEY_OWNER_FORBIDDEN", "en", "contact support")]
+    [InlineData("AI_KEY_EXPIRED", "ru", "поддержку")]
+    [InlineData("AI_KEY_MISSING", "hy", "աջակցության")]
     [InlineData("SOMETHING_ELSE", "en", "could not finish")]
     [InlineData("AI_RATE_LIMITED", "ru", "лимит")]
     [InlineData("AI_PROVIDER_MISCONFIGURED", "ru", "уведомлены")]
@@ -152,7 +153,7 @@ public sealed class ChatEventMapperTests
     [Fact]
     public void Failure_classes_do_not_collapse_into_one_sentence()
     {
-        string[] codes = ["AI_RATE_LIMITED", "CONCURRENCY_LIMITED", "AI_UNAVAILABLE", "AI_TIMEOUT", "AI_PROVIDER_MISCONFIGURED", "BUDGET_EXCEEDED", "AI_KEY_MISSING", "AI_KEY_INVALID", "AI_KEY_REVOKED", "AI_KEY_EXPIRED", "AI_KEY_OWNER_FORBIDDEN", "AI_INVALID_REQUEST"];
+        string[] codes = ["AI_RATE_LIMITED", "CONCURRENCY_LIMITED", "AI_UNAVAILABLE", "AI_TIMEOUT", "AI_PROVIDER_MISCONFIGURED", "BUDGET_EXCEEDED", "PANEL_CLIENT_CREDITS_EXHAUSTED", "AI_INVALID_REQUEST"];
 
         codes.Select(code => ChatEventMapper.ErrorText(code, "en")).Distinct().Should().HaveCount(codes.Length);
     }

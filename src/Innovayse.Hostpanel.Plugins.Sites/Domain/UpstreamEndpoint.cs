@@ -5,8 +5,8 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Domain;
 /// <summary>Where an upstream service is, the plugin's key of it if it has one, and how long an ordinary call may take.</summary>
 /// <param name="BaseUrl">The service's base address.</param>
 /// <param name="Key">
-/// The plugin's own key of the service, never logged, echoed or stored by the plugin; null for the AI service, which is
-/// called with each client's key.
+/// The key of the service from the settings, never logged, echoed or stored by the plugin; null for the AI service, which is
+/// called with the owner's panel key, given with each call.
 /// </param>
 /// <param name="Timeout">
 /// The limit of one call, of the start of a chat turn and of each silence of its stream (never of the whole stream).

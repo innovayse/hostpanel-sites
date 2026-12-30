@@ -7,7 +7,6 @@ using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Hosting;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Microsoft.Extensions.Logging;
 
@@ -67,12 +66,12 @@ internal sealed class RouteContext
     /// caller that holds no site and that the host does not bind to the plugin ends a read as <see cref="RouteRead.Outside"/>.
     /// </summary>
     /// <param name="call">The call.</param>
-    /// <param name="settings">The settings.</param>
+    /// <param name="ownerPrefix">The prefix of the owner references.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The context, or the reply.</returns>
     public static async Task<RouteRead> ReadAsync(
-        PluginCall call, PluginSettings settings, ILogger logger, CancellationToken ct)
+        PluginCall call, string ownerPrefix, ILogger logger, CancellationToken ct)
     {
         if (ServiceIdOf(call) is not { } serviceId || string.IsNullOrWhiteSpace(call.Caller.ClientRef))
         {
@@ -96,7 +95,7 @@ internal sealed class RouteContext
             return RouteRead.Outside(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
         }
 
-        var owner = OwnerRef.FromClientRef(settings.OwnerPrefix, call.Caller.ClientRef);
+        var owner = OwnerRef.FromClientRef(ownerPrefix, call.Caller.ClientRef);
         return RouteRead.Verified(new RouteContext(call, serviceId, owner, links, services));
     }
 
@@ -107,10 +106,10 @@ internal sealed class RouteContext
     /// resolved, and a call the host bound to no client (a service it does not know) answers not found.
     /// </summary>
     /// <param name="call">The admin call.</param>
-    /// <param name="settings">The settings.</param>
+    /// <param name="ownerPrefix">The prefix of the owner references.</param>
     /// <param name="logger">Logger.</param>
     /// <returns>The context, or the reply.</returns>
-    public static RouteRead ReadAdmin(PluginCall call, PluginSettings settings, ILogger logger)
+    public static RouteRead ReadAdmin(PluginCall call, string ownerPrefix, ILogger logger)
     {
         if (ServiceIdOf(call) is not { } serviceId
             || string.IsNullOrWhiteSpace(call.Caller.ClientRef)
@@ -121,7 +120,7 @@ internal sealed class RouteContext
             return RouteRead.Ended(Problem(call.Language, HttpStatusCode.NotFound, "site.notFound"));
         }
 
-        var owner = OwnerRef.FromClientRef(settings.OwnerPrefix, call.Caller.ClientRef);
+        var owner = OwnerRef.FromClientRef(ownerPrefix, call.Caller.ClientRef);
         return RouteRead.Verified(new RouteContext(call, serviceId, owner, new SiteLinks(call.Store, logger), ServiceSnapshot.Unlisted));
     }
 

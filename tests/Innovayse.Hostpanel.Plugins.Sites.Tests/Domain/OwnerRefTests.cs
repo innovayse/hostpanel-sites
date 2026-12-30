@@ -104,14 +104,22 @@ public sealed class OwnerRefTests
         act.Should().Throw<ArgumentException>();
     }
 
-    /// <summary>FromClientRef refuses a prefix that is not 1 to 16 lowercase letters or digits.</summary>
+    /// <summary>The prefixes the AI service gives a panel are taken, its random <c>p-</c> one among them.</summary>
+    /// <param name="prefix">The owner prefix under test.</param>
+    [Theory]
+    [InlineData("p-s7519oonwjkr")]
+    [InlineData("panel_7")]
+    public void FromClientRef_takes_the_prefixes_the_ai_service_gives(string prefix) =>
+        OwnerRef.FromClientRef(prefix, "client").Should().StartWith($"{prefix}:");
+
+    /// <summary>FromClientRef refuses a prefix that is not 1 to 23 lowercase letters, digits, underscores or dashes.</summary>
     /// <param name="prefix">The owner prefix under test.</param>
     [Theory]
     [InlineData("")]
     [InlineData("HP1")]
-    [InlineData("hp-1")]
-    [InlineData("abcdefghijklmnopq")]
-    public void FromClientRef_refuses_a_prefix_that_is_not_1_to_16_lowercase_letters_or_digits(string prefix)
+    [InlineData("hp:1")]
+    [InlineData("abcdefghijklmnopqrstuvwx")]
+    public void FromClientRef_refuses_a_prefix_outside_the_rule(string prefix)
     {
         var act = () => OwnerRef.FromClientRef(prefix, "client");
 

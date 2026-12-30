@@ -19,7 +19,7 @@ public sealed class SitesPluginStatusTests
     /// <param name="values">The settings, or null for the valid ones.</param>
     /// <returns>The plugin.</returns>
     private static SitesPlugin Plugin(FakeHttp http, Dictionary<string, string?>? values = null) =>
-        new(PluginSettingsTests.Config(values ?? PluginSettingsTests.Valid()), http, NullLogger<SitesPlugin>.Instance, TimeProvider.System, new EphemeralDataProtectionProvider());
+        new(PluginSettingsTests.Config(values ?? PluginSettingsTests.Valid()), http, NullLogger<SitesPlugin>.Instance, TimeProvider.System, new EphemeralDataProtectionProvider(), new FakeStore());
 
     /// <summary>The site service taking its key and the AI service refusing a call without one, as its key routes do.</summary>
     /// <returns>The scripted upstream.</returns>

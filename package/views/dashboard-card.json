@@ -3,13 +3,13 @@
   "blocks": [
     {
       "kind": "stat",
-      "label": "dashboard.aiAccount",
+      "label": "dashboard.credits",
       "source": {
         "route": {
           "method": "get",
           "path": "/dashboard"
         },
-        "field": "aiAccount"
+        "field": "credits"
       }
     },
     {

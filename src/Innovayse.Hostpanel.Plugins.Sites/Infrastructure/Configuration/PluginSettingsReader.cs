@@ -7,7 +7,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Configuration;
 
 /// <summary>
 /// Reads the plugin's settings from the configuration the host builds for it (keys
-/// <c>integration:innovayse-sites:{field}</c>). A missing or blank service address, owner prefix or AI account address
+/// <c>integration:innovayse-sites:{field}</c>). A missing or blank service address or owner prefix
 /// takes its built-in default. A value is checked here, once, and a bad one is reported by its field name only, so no
 /// key ever reaches a status line, a reply or a log.
 /// </summary>
@@ -41,11 +41,6 @@ internal static class PluginSettingsReader
         if (!OwnerRef.IsValidPrefix(prefix))
         {
             return Invalid("ownerPrefix");
-        }
-
-        if (!AiAccountAddress.TryParse(ValueOr("aiAccountUrl", PluginSettings.DefaultAiAccountUrl), out var accountUrl))
-        {
-            return Invalid("aiAccountUrl");
         }
 
         Uri? clientPortalUrl = null;
@@ -83,7 +78,6 @@ internal static class PluginSettingsReader
                 new UpstreamEndpoint(sitesUrl, sitesKey, limit),
                 new UpstreamEndpoint(aiUrl, null, limit),
                 prefix,
-                accountUrl,
                 nameservers,
                 previewPort,
                 clientPortalUrl),

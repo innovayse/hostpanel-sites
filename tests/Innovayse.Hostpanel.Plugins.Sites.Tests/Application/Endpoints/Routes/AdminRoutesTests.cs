@@ -32,40 +32,26 @@ public sealed class AdminRoutesTests
         return world;
     }
 
-    /// <summary>The client's dashboard card says whether their AI account is connected and how many of their services have a site.</summary>
-    /// <param name="connected">Whether the client connected a key.</param>
-    /// <param name="expected">What the card says about the account.</param>
+    /// <summary>The client's dashboard card shows the credits left and how many of their services have a site.</summary>
+    /// <param name="connected">Whether the owner connected the panel.</param>
+    /// <param name="expected">What the card says about the credits.</param>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Theory]
-    [InlineData(true, "Connected")]
-    [InlineData(false, "Not connected")]
-    public async Task The_dashboard_card_shows_the_clients_ai_account_and_sites(bool connected, string expected)
+    [InlineData(true, "12")]
+    [InlineData(false, "Unavailable now")]
+    public async Task The_dashboard_card_shows_the_clients_credits_and_sites(bool connected, string expected)
     {
         var world = World();
         world.Host.With(20, 7);
         if (connected)
         {
-            // 404 is how the AI service answers a key it takes, asked for a conversation that does not exist.
-            world.Connect().Http.On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.NotFound, "{}");
+            world.Connect().Http.On(HttpMethod.Get, "/v1/key/panel/clients/", HttpStatusCode.OK, PanelJson.Client(world.Owner, 12.9m));
         }
 
         var card = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.Dashboard, null, null), CancellationToken.None));
 
-        card.GetProperty("aiAccount").GetString().Should().Be(expected);
+        card.GetProperty("credits").GetString().Should().Be(expected);
         card.GetProperty("sites").GetInt32().Should().Be(1);
-    }
-
-    /// <summary>The dashboard card asks for a new key when the AI service refuses the stored one.</summary>
-    /// <returns>A task that completes when the assertions have run.</returns>
-    [Fact]
-    public async Task The_dashboard_card_asks_for_a_new_key_when_the_stored_one_is_refused()
-    {
-        var world = World().Connect();
-        world.Http.On(HttpMethod.Get, "/v1/key/sites/conversations/", HttpStatusCode.Unauthorized, "{\"type\":\"AI_KEY_REVOKED\"}");
-
-        var card = Calls.Json(await world.Plugin().HandleAsync(world.Call(HostRoutes.Dashboard, null, null), CancellationToken.None));
-
-        card.GetProperty("aiAccount").GetString().Should().Be("Needs a new key");
     }
 
     /// <summary>The admin overview shows short tile values, and never an address, a commit or a key.</summary>

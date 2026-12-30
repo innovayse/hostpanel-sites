@@ -1,10 +1,13 @@
 using System.Net;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Fulfilment;
 using Hostpanel.Sdk.Plugins.Lifecycle;
+using Hostpanel.Sdk.Plugins.Store;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Fulfilment;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Settings;
 using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Configuration;
@@ -18,11 +21,11 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application;
 
 /// <summary>
 /// The plugin's entry point, built by the host once it is enabled and configured: the client and admin routes of the site
-/// builder, the client's AI account, and the admin status line. It reads the
+/// builder, the owner's connection to the AI service and the credits sold to clients, and the admin status line. It reads the
 /// settings once, composes the adapters and routes once for the instance, and dispatches; the work is in the classes it
 /// hands each call to.
 /// </summary>
-public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
+public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus, IFulfilmentPlugin
 {
     /// <summary>The settings, read and checked once, on first use.</summary>
     private readonly Lazy<SettingsRead> _settings;
@@ -38,13 +41,15 @@ public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
     /// <param name="httpClients">Creates the clients of the site service and the AI service.</param>
     /// <param name="logger">Logger; never handed a key or a private key.</param>
     /// <param name="time">The clock.</param>
-    /// <param name="dataProtection">The host's data protection, which encrypts the clients' AI keys.</param>
+    /// <param name="dataProtection">The host's data protection, which encrypts the owner's panel key.</param>
+    /// <param name="store">The plugin-wide store, which admin, client and fulfilment calls all reach.</param>
     public SitesPlugin(
         IConfiguration configuration,
         IHttpClientFactory httpClients,
         ILogger<SitesPlugin> logger,
         TimeProvider time,
-        IDataProtectionProvider dataProtection)
+        IDataProtectionProvider dataProtection,
+        IPluginStore store)
     {
         _logger = logger;
         _settings = new Lazy<SettingsRead>(() => PluginSettingsReader.Read(configuration));
@@ -55,7 +60,9 @@ public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
                 settings,
                 new SitesApi(httpClients, settings.SitesApi),
                 new AiSitesApi(httpClients, settings.AiApi, time),
-                new DataProtectionAiKeyProtector(dataProtection),
+                new PanelApi(httpClients, settings.AiApi),
+                new DataProtectionPanelSecretProtector(dataProtection),
+                store,
                 logger,
                 time)
             : null);
@@ -79,12 +86,30 @@ public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
         {
             switch (call.Area, call.Method, call.Route)
             {
-                case (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.AiAccount):
-                    return await runtime.AiAccountRoutes.ReadAsync(call, ct);
-                case (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.AiAccount):
-                    return await runtime.AiAccountRoutes.ConnectAsync(call, ct);
-                case (PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.AiAccountDisconnect):
-                    return await runtime.AiAccountRoutes.DisconnectAsync(call, ct);
+                case (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Credits):
+                    return await runtime.CreditRoutes.ReadAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminConnection):
+                    return await runtime.ConnectionRoutes.ReadAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminConnection):
+                    return await runtime.ConnectionRoutes.StartAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminConnectionDisconnect):
+                    return await runtime.ConnectionRoutes.DisconnectAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminConnectionSwitch):
+                    return await runtime.ConnectionRoutes.SwitchAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminAccount):
+                    return await runtime.ConnectionRoutes.AccountAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminClients):
+                    return await runtime.ConnectionRoutes.ClientsAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminPacks):
+                    return await runtime.SellingRoutes.PacksAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminPacks):
+                    return await runtime.SellingRoutes.SavePackAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminPackRemove):
+                    return await runtime.SellingRoutes.RemovePackAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminSelling):
+                    return await runtime.SellingRoutes.ReadAsync(call, ct);
+                case (PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminSelling):
+                    return await runtime.SellingRoutes.SaveAsync(call, ct);
                 case (PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Dashboard):
                     return await runtime.AdminRoutes.DashboardAsync(call, ct);
                 case (PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminOverview):
@@ -99,7 +124,7 @@ public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
                     return await AdminServiceAsync(call, runtime, runtime.AdminRoutes.RemoveAccessAsync, ct);
             }
 
-            var read = await RouteContext.ReadAsync(call, runtime.Settings, _logger, ct);
+            var read = await RouteContext.ReadAsync(call, await runtime.Panel.OwnerPrefixAsync(ct), _logger, ct);
             if (read.Context is not { } route)
             {
                 // The AI site tab is shown on every service of a bound product; on one without a site its reads answer a
@@ -157,9 +182,38 @@ public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
     private async Task<PluginReply> AdminServiceAsync(
         PluginCall call, SitesRuntime runtime, Func<RouteContext, CancellationToken, Task<PluginReply>> handle, CancellationToken ct)
     {
-        var read = RouteContext.ReadAdmin(call, runtime.Settings, _logger);
+        var read = RouteContext.ReadAdmin(call, await runtime.Panel.OwnerPrefixAsync(ct), _logger);
         return read.Context is { } route ? await handle(route, ct) : read.Reply!;
     }
+
+    /// <summary>Grants the credits of the invoice's packs; an invoice without one needs nothing, not even settings.</summary>
+    /// <param name="context">The paid invoice.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task; a failure is delivered again by the host.</returns>
+    public Task OnInvoicePaidAsync(InvoicePaidContext context, CancellationToken ct) =>
+        context.Lines.Any(CreditFulfilment.IsPack) ? Fulfilment().PaidAsync(context, ct) : Task.CompletedTask;
+
+    /// <summary>Caps a refund at the money of the credits the client has not used.</summary>
+    /// <param name="context">The invoice and the amount asked.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The advice.</returns>
+    public Task<RefundAdvice> AdviseRefundAsync(RefundAdviceContext context, CancellationToken ct) =>
+        context.Lines.Any(CreditFulfilment.IsPack)
+            ? Fulfilment().AdviseAsync(context, ct)
+            : Task.FromResult(new RefundAdvice(context.RequestedAmount, null));
+
+    /// <summary>Takes back the unspent credits of the money refunded.</summary>
+    /// <param name="context">The invoice and everything refunded so far.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task; a failure is delivered again by the host.</returns>
+    public Task OnInvoiceRefundedAsync(InvoiceRefundedContext context, CancellationToken ct) =>
+        context.Lines.Any(CreditFulfilment.IsPack) ? Fulfilment().RefundedAsync(context, ct) : Task.CompletedTask;
+
+    /// <summary>Nothing: the plugin sells one-off packs only, so no subscription of its own lapses.</summary>
+    /// <param name="context">The lapse.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A completed task.</returns>
+    public Task OnSubscriptionLapsedAsync(SubscriptionLapsedContext context, CancellationToken ct) => Task.CompletedTask;
 
     /// <summary>The administrator's status line, in English: <see cref="CheckAsync"/> read for the plugins page.</summary>
     /// <param name="ct">Cancellation token.</param>
@@ -214,4 +268,10 @@ public sealed class SitesPlugin : IPluginEndpoints, IPluginStatus
             };
         }
     }
+
+    /// <summary>What delivers packs; without settings a delivery fails, for the host to try again.</summary>
+    /// <returns>The fulfilment.</returns>
+    /// <exception cref="InvalidOperationException">The settings are not valid.</exception>
+    private CreditFulfilment Fulfilment() =>
+        _runtime.Value?.CreditFulfilment ?? throw new InvalidOperationException("The plugin is not configured.");
 }

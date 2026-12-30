@@ -211,56 +211,6 @@
     },
     {
       "kind": "alert",
-      "id": "aiKeyRefused",
-      "tone": "warning",
-      "text": "aiAccount.refusedIntro",
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "keyRefused", "equals": true }
-    },
-    {
-      "kind": "alert",
-      "id": "aiIntro",
-      "tone": "info",
-      "text": "aiAccount.intro",
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false }
-    },
-    {
-      "kind": "stat",
-      "id": "aiCode",
-      "label": "aiAccount.code",
-      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "code" },
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false }
-    },
-    {
-      "kind": "link",
-      "id": "aiKeyLink",
-      "label": "aiAccount.createKey",
-      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "apiKeysUrl" },
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false }
-    },
-    {
-      "kind": "stat",
-      "id": "aiAddress",
-      "label": "aiAccount.address",
-      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "accountAddress" },
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false }
-    },
-    {
-      "kind": "form",
-      "id": "aiConnect",
-      "title": "aiAccount.title",
-      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": false },
-      "fields": [
-        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true, "placeholder": "aiAccount.keyHint" }
-      ],
-      "submit": {
-        "route": { "method": "post", "path": "/ai-account" },
-        "label": "aiAccount.connect",
-        "resetOnSuccess": true,
-        "refresh": ["aiKeyRefused", "aiIntro", "aiCode", "aiKeyLink", "aiAddress", "aiConnect", "accountStatus", "accountKey", "accountDate", "accountCredits", "accountAddress", "accountReplace", "accountDisconnect", "conversation"]
-      }
-    },
-    {
-      "kind": "alert",
       "id": "publishFailed",
       "tone": "danger",
       "text": "publish.failed",
@@ -575,7 +525,9 @@
                         "sitePreview",
                         "versions",
                         "domain",
-                        "nameservers"
+                        "nameservers",
+                        "credits-balance",
+                        "credits-empty"
                       ]
                     }
                   ]
@@ -717,70 +669,25 @@
                   ]
                 },
                 {
-                  "id": "account",
-                  "title": "tabs.aiAccount",
+                  "id": "credits",
+                  "title": "tabs.credits",
                   "blocks": [
-                    {
-                      "kind": "stat",
-                      "id": "accountStatus",
-                      "label": "aiAccount.status",
-                      "format": "badge",
-                      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "statusText" }
-                    },
-                    {
-                      "kind": "stat",
-                      "id": "accountKey",
-                      "label": "aiAccount.keyPrefix",
-                      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "keyPrefix" },
-                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true }
-                    },
-                    {
-                      "kind": "stat",
-                      "id": "accountDate",
-                      "label": "aiAccount.connectedAt",
-                      "format": "datetime",
-                      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "connectedAt" },
-                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true }
-                    },
-                    {
-                      "kind": "link",
-                      "id": "accountCredits",
-                      "label": "site.addCredits",
-                      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "accountUrl" },
-                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
-                    },
-                    {
-                      "kind": "stat",
-                      "id": "accountAddress",
-                      "label": "aiAccount.address",
-                      "source": { "route": { "method": "get", "path": "/ai-account" }, "field": "accountAddress" },
-                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true }
-                    },
-                    {
-                      "kind": "form",
-                      "id": "accountReplace",
-                      "title": "aiAccount.replaceTitle",
-                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "connected", "equals": true },
-                      "fields": [
-                        { "key": "key", "label": "aiAccount.key", "type": "secret", "required": true, "placeholder": "aiAccount.keyHint" }
-                      ],
-                      "submit": {
-                        "route": { "method": "post", "path": "/ai-account" },
-                        "label": "aiAccount.replace",
-                        "resetOnSuccess": true,
-                        "refresh": ["accountStatus", "accountKey", "accountDate", "conversation"]
-                      }
-                    },
-                    {
-                      "kind": "action",
-                      "id": "accountDisconnect",
-                      "label": "aiAccount.disconnect",
-                      "route": { "method": "post", "path": "/ai-account/disconnect" },
-                      "confirm": "aiAccount.disconnectConfirm",
-                      "style": "danger",
-                      "visibleWhen": { "route": { "method": "get", "path": "/ai-account" }, "field": "hasKey", "equals": true },
-                      "refresh": ["aiKeyRefused", "aiIntro", "aiCode", "aiKeyLink", "aiAddress", "aiConnect", "accountStatus", "accountKey", "accountDate", "accountCredits", "accountAddress", "accountReplace", "accountDisconnect"]
-                    }
+                    { "kind": "alert", "id": "credits-unavailable", "tone": "warning", "text": "credits.unavailable", "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "unavailable", "equals": true } },
+                    { "kind": "alert", "id": "credits-empty", "tone": "warning", "text": "credits.empty", "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "empty", "equals": true } },
+                    { "kind": "text", "text": "credits.intro", "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "available", "equals": true } },
+                    { "kind": "stat", "id": "credits-balance", "label": "credits.balance", "source": { "route": { "method": "get", "path": "/credits" }, "field": "balance" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "available", "equals": true } },
+                    { "kind": "stat", "id": "pack1", "label": "credits.packLabel", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack1.text" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack1.show", "equals": true } },
+                    { "kind": "link", "id": "buy1", "label": "credits.buy", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack1.path" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack1.show", "equals": true } },
+                    { "kind": "stat", "id": "pack2", "label": "credits.packLabel", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack2.text" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack2.show", "equals": true } },
+                    { "kind": "link", "id": "buy2", "label": "credits.buy", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack2.path" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack2.show", "equals": true } },
+                    { "kind": "stat", "id": "pack3", "label": "credits.packLabel", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack3.text" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack3.show", "equals": true } },
+                    { "kind": "link", "id": "buy3", "label": "credits.buy", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack3.path" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack3.show", "equals": true } },
+                    { "kind": "stat", "id": "pack4", "label": "credits.packLabel", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack4.text" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack4.show", "equals": true } },
+                    { "kind": "link", "id": "buy4", "label": "credits.buy", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack4.path" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack4.show", "equals": true } },
+                    { "kind": "stat", "id": "pack5", "label": "credits.packLabel", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack5.text" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack5.show", "equals": true } },
+                    { "kind": "link", "id": "buy5", "label": "credits.buy", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack5.path" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack5.show", "equals": true } },
+                    { "kind": "stat", "id": "pack6", "label": "credits.packLabel", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack6.text" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack6.show", "equals": true } },
+                    { "kind": "link", "id": "buy6", "label": "credits.buy", "source": { "route": { "method": "get", "path": "/credits" }, "field": "pack6.path" }, "visibleWhen": { "route": { "method": "get", "path": "/credits" }, "field": "pack6.show", "equals": true } }
                   ]
                 }
               ],

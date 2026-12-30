@@ -16,10 +16,11 @@
 - Nullable reference types are on and warnings are errors. Do not suppress a warning to make a build pass.
 - Logging is structured (`logger.LogInformation("Opened {SessionId}", id)`), never string interpolation, and never carries a secret, a token, a request body or a customer detail.
 - No mutable static state and no `.Result` or `.Wait()`.
+- A lock that must hold across calls is the one exception: the host builds a plugin instance per call and runs as one process, so `Panel/ConnectionGate` keeps its `SemaphoreSlim` static.
 
 ## Owners and keys
 
-An owner reference is built in one place, `OwnerRef` in Domain, and the keys of the upstream services live only in `UpstreamEndpoint`, which never prints them. No other type formats, logs or stores either.
+An owner reference is built in one place, `OwnerRef` in Domain, and the site service's key lives only in `UpstreamEndpoint` and the AI panel key in `AiApiKey`, neither of which prints it. No other type formats or logs them, and the panel key is stored only encrypted.
 
 ## `.editorconfig`
 
