@@ -85,7 +85,8 @@ internal sealed class CreditFulfilment
     }
 
     /// <summary>
-    /// Caps a refund at the invoice total less the money of the credits used and the money already refunded. Credits a running
+    /// Caps a refund at what the client gave for the invoice, account credit included, less the money of the credits used and the
+    /// money already refunded. Credits a running
     /// turn holds count as used, because they cannot be taken back. A refund is not capped while no pack credit is used.
     /// </summary>
     /// <param name="context">The invoice and the amount asked.</param>
@@ -115,8 +116,7 @@ internal sealed class CreditFulfilment
             }
 
             // The pack's own gross price, from its net line and the invoice's tax rate. Scaling by the invoice total would
-            // be wrong: that also holds lines a plugin is not shown, such as domains, and is less than the lines by any
-            // account credit applied. With such credit the used money can pass the total, hence the floor at zero below.
+            // be wrong: that also holds lines a plugin is not shown, such as domains, and leaves out the account credit.
             var gross = lines.Sum(line => line.Amount) * (1m + (context.TaxRate / 100m));
             var takeable = Math.Min(grant.Unspent, free);
             free -= takeable;
@@ -130,14 +130,15 @@ internal sealed class CreditFulfilment
         }
 
         // The request is this refund alone, so what earlier refunds returned comes off the cap too.
-        var cap = Math.Max(0m, Math.Floor((context.InvoiceTotal - usedMoney - context.AmountRefunded) * 100m) / 100m);
+        var cap = Math.Max(0m, Math.Floor((context.InvoiceTotal + context.AccountCredit - usedMoney - context.AmountRefunded) * 100m) / 100m);
         return cap < context.RequestedAmount
             ? new RefundAdvice(cap, Texts.Get(TextKeys.RefundUsedCredits, context.Language))
             : new RefundAdvice(context.RequestedAmount, null);
     }
 
     /// <summary>
-    /// Takes back the share of each pack's credits that the money refunded so far is of the invoice total; the host does not
+    /// Takes back the share of each pack's credits that the money refunded so far is of what the client gave for the invoice, so
+    /// credits paid with account credit stay when only the rest is refunded. The host does not
     /// say which line was refunded, so on a mixed invoice the share is proportional. The AI service takes only unspent
     /// credits no running turn holds; while some of the target is still held the delivery throws, and the target is
     /// cumulative, so the repeat takes the rest and a repeated delivery changes nothing.
@@ -157,7 +158,7 @@ internal sealed class CreditFulfilment
 
         var connection = await ConnectionAsync(ct);
         var owner = OwnerRef.FromClientRef(connection.OwnerPrefix, context.ClientRef);
-        var share = Math.Clamp(context.RefundedAmount / context.InvoiceTotal, 0m, 1m);
+        var share = Math.Clamp(context.RefundedAmount / (context.InvoiceTotal + context.AccountCredit), 0m, 1m);
         var grants = new List<PaidGrant>();
         foreach (var (productId, lines) in packs)
         {
@@ -188,7 +189,7 @@ internal sealed class CreditFulfilment
     /// cannot give its share, so the money it is short of is taken from the unused credits of the other packs, at their price.
     /// </summary>
     /// <param name="grants">The invoice's grants.</param>
-    /// <param name="share">The part of the invoice total refunded so far, 0 to 1.</param>
+    /// <param name="share">The part of what the client gave that was refunded so far, 0 to 1.</param>
     /// <returns>The cumulative target of each grant that has one.</returns>
     private static IReadOnlyList<(PaidGrant Paid, int Target)> Targets(IReadOnlyList<PaidGrant> grants, decimal share)
     {

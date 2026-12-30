@@ -186,6 +186,28 @@ public sealed class CreditFulfilmentTests
     }
 
     /// <summary>
+    /// Of an invoice paid with 40 of account credit and 10 of money, a refund of the 10 takes back a fifth of the credits,
+    /// and 200 used credits of 1000 leave the whole 10 refundable.
+    /// </summary>
+    [Fact]
+    public async Task Account_credit_counts_as_money_the_client_gave()
+    {
+        var world = World();
+        Holds(world, 800);
+        var pack = Pack with { Amount = 50m };
+
+        var advice = await world.Plugin().AdviseRefundAsync(
+            Advice(10m, total: 10m) with { Lines = [pack], AccountCredit = 40m }, CancellationToken.None);
+        await world.Plugin().OnInvoiceRefundedAsync(
+            Refunded(10m, total: 10m) with { Lines = [pack], AccountCredit = 40m }, CancellationToken.None);
+
+        advice.MaxRefundableAmount.Should().Be(10m);
+        world.Http.Requests.Where(r => r.Method == HttpMethod.Post)
+            .Select(r => JsonDocument.Parse(r.Body).RootElement.GetProperty("credits").GetInt32())
+            .Should().Equal(200);
+    }
+
+    /// <summary>
     /// Money a used-up pack cannot give back is taken from the unused credits of the invoice's other pack, and a repeated
     /// delivery asks for the same.
     /// </summary>

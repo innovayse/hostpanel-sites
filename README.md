@@ -58,8 +58,8 @@ The host gives up after a few attempts (about an hour) and marks the delivery Fa
 invoice in the Hostpanel admin and press Retry on its fulfilment record.
 The same holds when the key is revoked on Sonik AI: packs stay on sale until the owner disconnects or connects again, so connect first
 and then retry the failed records.
-A refund takes back unused credits in the share the money refunded is of the invoice total, and the refund advice caps a
-refund at the invoice total less the money of the credits used (priced with the invoice's tax) and less earlier refunds.
+A refund takes back unused credits in the share the money refunded is of what the client gave for the invoice (its total and any account credit applied), and the refund advice caps a
+refund at that sum less the money of the credits used (priced with the invoice's tax) and less earlier refunds.
 The host does not say which line was refunded, so on an invoice with other lines (hosting, a domain) the share is
 proportional: refunding only the other line also takes back part of the unused credits. Refunding the pack alone takes back
 less than the money returned in that case. When one of two packs on an invoice is used up, its share is taken from the unused
