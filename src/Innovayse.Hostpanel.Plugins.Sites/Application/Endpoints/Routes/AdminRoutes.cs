@@ -75,7 +75,7 @@ internal sealed class AdminRoutes
         var services = await call.Host.ListServicesAsync(ct);
 
         // Every client opens the dashboard: the gift is for one who has a service to build a site on.
-        var credits = await _credits.BalanceAsync(call, ct, welcome: services.Count > 0);
+        var credits = await _credits.BalanceAsync(call, services.Count > 0, ct);
         var links = new SiteLinks(call.Store, _logger);
         var sites = 0;
         foreach (var service in services)

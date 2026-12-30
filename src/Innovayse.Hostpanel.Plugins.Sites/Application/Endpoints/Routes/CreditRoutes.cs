@@ -32,13 +32,15 @@ internal sealed class CreditRoutes
         _logger = logger;
     }
 
-    /// <summary>The client's credits and the packs they can buy; a client seen for the first time gets the welcome gift.</summary>
+    /// <summary>The client's credits and the packs they can buy; a client with a service seen for the first time gets the welcome gift.</summary>
     /// <param name="call">The call.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The credits.</returns>
     public async Task<PluginReply> ReadAsync(PluginCall call, CancellationToken ct)
     {
-        var balance = await BalanceAsync(call, ct);
+        // The gift is for a client who has a service to build a site on, not for every registered one.
+        var services = await call.Host.ListServicesAsync(ct);
+        var balance = await BalanceAsync(call, services.Count > 0, ct);
         var packs = balance is null ? [] : await PacksAsync(call, ct);
         BuyablePackView Place(int index) => index < packs.Count ? packs[index] : BuyablePackView.Empty;
         return RouteContext.Ok(new CreditsView(
@@ -56,11 +58,11 @@ internal sealed class CreditRoutes
 
     /// <summary>The client's whole credits left, or null when the panel is not connected or the AI service could not say.</summary>
     /// <param name="call">A client area call.</param>
-    /// <param name="ct">Cancellation token.</param>
     /// <param name="welcome">Whether a client seen for the first time gets the welcome gift now.</param>
+    /// <param name="ct">Cancellation token.</param>
     /// <returns>The credits.</returns>
     /// <exception cref="InvalidOperationException">The call names no client, which the host's contract forbids.</exception>
-    public async Task<decimal?> BalanceAsync(PluginCall call, CancellationToken ct, bool welcome = true)
+    public async Task<decimal?> BalanceAsync(PluginCall call, bool welcome, CancellationToken ct)
     {
         var clientRef = call.Caller.ClientRef
             ?? throw new InvalidOperationException("The host sent a client area call without a client, which its contract forbids.");

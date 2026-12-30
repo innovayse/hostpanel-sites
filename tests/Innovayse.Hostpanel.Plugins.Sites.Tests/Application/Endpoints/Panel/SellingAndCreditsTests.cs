@@ -93,6 +93,21 @@ public sealed class SellingAndCreditsTests
         body.GetProperty("reference").GetString().Should().Be($"welcome-{world.Owner[4..]}");
     }
 
+    /// <summary>A client without a service reads the credits and is given nothing: the gift is for building a site.</summary>
+    [Fact]
+    public async Task A_client_without_a_service_gets_no_gift()
+    {
+        var world = World();
+        world.Host.Services.Clear();
+        await world.Plugin().HandleAsync(world.Call(HostRoutes.SellingSave, new { welcomeCredits = 5 }, null), CancellationToken.None);
+
+        var view = Calls.Json(await world.ClientAsync(HostRoutes.Credits));
+
+        view.GetProperty("balance").GetString().Should().Be("30");
+        world.Http.Requests.Should().NotContain(r => r.Method == HttpMethod.Post);
+        world.Store.Values.Should().NotContainKey(ClientCredits.WelcomeKey);
+    }
+
     /// <summary>A gift the AI service could not take is tried again at the next visit.</summary>
     [Fact]
     public async Task A_failed_gift_is_tried_again()
