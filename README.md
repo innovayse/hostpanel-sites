@@ -11,34 +11,71 @@ Licence: see [LICENSE](LICENSE). The plugin is free: it is listed on the plugin 
 
 A free, signed hostpanel plugin (`innovayse-sites`, manifest v2, type `App`) that runs the AI site builder inside a
 hostpanel client panel: one site per live hosting service, a streamed chat with the AI, a private preview and a Publish
-button. The plugin sells nothing. Each client connects their own account of the AI service once, with an API key of that
-account, and the AI spends that account's credits. The live site and its private preview are two websites of the
+button. The owner of the Hostpanel connects their Sonik AI account once and sells AI credits to clients, who buy them in
+the panel; the AI spends the client's credits from the owner's account. The live site and its private preview are two websites of the
 customer's own hosting account: the plugin asks the host to create them, with a database each, and the preview opens in a
 new tab through a short-lived link. hostpanel stays generic; everything specific to Innovayse lives here.
 
-## Connecting an AI account
+## The owner's Sonik AI account
 
-The builder of a client who has not connected one shows a "Connect your AI account" card:
+The AI is paid from one account of the AI service: the Hostpanel owner's. On the plugin's admin page the owner presses
+"Connect Sonik AI": the plugin opens a device session, shows a short code and a button to the approval page, and takes the
+panel key the AI service sends once the owner approved there. The key and the device code are stored plugin-wide, encrypted
+with the host's ASP.NET data protection; neither reaches a browser or a log. Keep the host's data protection keys across
+restarts and moves; a key that no longer decrypts counts as not connected and the owner connects again. The session is
+polled while the admin page reads the connection.
 
-1. The **connection code**, the client's owner reference (`{ownerPrefix}:{40 hex}`), with a link to
-   `{aiAccountUrl}/api-keys?scope=<that code>`, where the client creates an API key scoped to the code.
-2. A password input for the key. The plugin checks it with the AI service before keeping it: only a key the service
-   accepts for this code is stored; a refused key says why, and when the check cannot be made nothing is stored.
+The AI service gives each panel a prefix for its owner references. Sites made before the connection are under the
+`ownerPrefix` setting (`hp1`); when the account gives another prefix and sites under the old one exist, the connection is
+refused, because they would lose their owner. When the installation already uses a prefix (from an earlier connection, or
+sites under `ownerPrefix`), the plugin sends it as `previousPrefix` so that its organization gets it back. A new site can
+be created only after the first connection.
 
-The key is stored per client in the plugin store, encrypted with the host's ASP.NET data protection for that client's
-owner reference alone. It is never sent back to a browser and never logged; the client sees its first 12 characters and
-the date it was connected, and can replace it, disconnect it, or follow "Add credits" to the AI account address
-(`aiAccountUrl`, see "Service addresses"). A chat always
-uses the key of the client the host names for the call. Because the key is encrypted with the host's data protection
-keys, keep those keys across restarts and moves (as the host requires for its own secrets); a key that no longer
-decrypts counts as not connected and the client pastes a new one.
+While the panel is not connected no pack is on sale, because a paid one could not be delivered: disconnecting takes them off
+sale and connecting puts back those that were on sale (a pack saved meanwhile waits too). A change the host refuses is
+repeated the next time the admin page reads the connection. Connecting another organization (told apart by the prefix)
+while clients of the previous one still hold unused credits, or while that could not be read, connects nothing until the
+owner presses "Switch anyway": those credits stay with the previous account. Connecting the previous organization again asks
+nothing.
+
+The admin page shows the balance, the credits sold to clients and not used yet, the credits used this month, a link to add
+credits, warnings when the balance is below the owner's threshold or below the sold credits, and the clients' balances.
+It names each client by the display name the host has (the company, else the person), kept when the client uses the
+builder, else by the client number of a delivered pack, else by the start of the owner reference. Only that name and number
+are kept, plugin-wide, in 16 shared records (the store holds 1000 keys); a full record takes no further client.
+
+## Selling AI credits
+
+On the admin page the owner keeps credit packs (key, name, credits, price, on sale or hidden; at most six on sale), a
+welcome gift for a new client and the low balance threshold. A pack is one of the plugin's offers in the host's catalogue,
+with its credits in the offer metadata. One client credit is one AI service credit; the plugin holds no balance, the AI
+service does.
+
+A client sees their credits in the builder's Credits tab and on the service's AI site tab, and buys a pack through the
+host's checkout. A paid invoice grants the pack's credits with a reference derived from the invoice, the product and the
+client, so a repeated delivery changes nothing; a delivery that cannot be made now is thrown back to the host to repeat.
+The host gives up after a few attempts (about an hour) and marks the delivery Failed: after a longer outage, open the
+invoice in the Hostpanel admin and press Retry on its fulfilment record.
+The same holds when the key is revoked on Sonik AI: packs stay on sale until the owner disconnects or connects again, so connect first
+and then retry the failed records.
+A refund takes back unused credits in the share the money refunded is of the invoice total, and the refund advice caps a
+refund at the invoice total less the money of the credits used (priced with the invoice's tax) and less earlier refunds.
+The host does not say which line was refunded, so on an invoice with other lines (hosting, a domain) the share is
+proportional: refunding only the other line also takes back part of the unused credits. Refunding the pack alone takes back
+less than the money returned in that case. When one of two packs on an invoice is used up, its share is taken from the unused
+credits of the other.
+Credits held by an answer the AI is writing count as used in the advice. A refund that meets them takes what it can and is
+thrown back to the host, so the rest is taken on a repeat.
+A client out of credits is told to buy more; when the owner's balance is short or the panel is not connected, the client only reads that
+the AI is temporarily unavailable.
 
 ## What it does
 
 | Host event / route | What the plugin does |
 |---|---|
-| `GET /ai-account` | The connection code, whether a key is connected, its prefix and date, and the links to the AI account (`ViewProductsServices`). |
-| `POST /ai-account`, `POST /ai-account/disconnect` | Connects or replaces the client's key (`{ "key": "aik_..." }`), and forgets it (`PlaceNewOrders`, `strict` rate limit). |
+| `GET /credits` | The client's AI credits and the packs on sale with their checkout paths; grants the welcome gift on the first visit (the dashboard card does so only for a client with a service; `ViewProductsServices`). |
+| admin `GET`/`POST /connection`, `POST /connection/disconnect`, `POST /connection/switch`, `GET /account`, `GET /clients`, `GET`/`POST /packs`, `POST /packs/remove`, `GET`/`POST /selling` | The owner's connection to the AI service, balance, clients' balances, credit packs and settings. |
+| Fulfilment (`fulfilment` capability) | Grants the credits of paid packs, advises on refunds and takes unused credits back. |
 | `POST /services/{serviceId}/site` | Creates the site in the customer's own hosting account, in recorded steps (see "How a site is created"). The first call carries the site name and address name; a failed or cut-off call is finished by the next one, which needs no body. |
 | `GET /services/{serviceId}/site`, `…/site/versions` (`?page=`) | The site (no host, user, key, site id or owner) and its versions. |
 | `GET /services/{serviceId}/site/state` | What the builder page's top line reads: site name and domain, live badge, the Publish button's visibility, label and `publishVersion`, `canPreview` (a version is on the private preview and the site has a preview address), the publish state and the sentence over the frame of the live site and of either admin (`canFrameAdmin`, `canFramePreviewAdmin` say which admins can be shown). Every value is read from the services; none is remembered. |
@@ -51,8 +88,8 @@ decrypts counts as not connected and the client pastes a new one.
 | `POST /services/{serviceId}/site/selection` | The chips of the elements a reader selected on the framed preview (innovayse/hostpanel#933): the claim `{ "releaseId", "ids" }` is page script output, checked for its exact shape, the release on the preview (409 otherwise) and each id a field or a section of that version; answers `{ "items": [{ "id", "label" }] }` labelled from the site service's copy only. A chat message with the same `selection` sets the site service's edit scope on that version before the turn, so a version that changes anything outside the selected sections (an element frees the section it is in) fails its `scoped-edit` check; a message without one ends the scope first (`strict`, `ViewProductsServices`). |
 | `POST /services/{serviceId}/site/publish` | Publishes the version live on the preview to the live site (client button only; `strict` rate limit, `PlaceNewOrders`; the builder sends the `expectedVersion` it showed, from `publishVersion`). |
 | `POST /services/{serviceId}/site/redeploy` | Deploys the version that is live again (same release, fresh deploy job), so platform deploy-layer changes reach the live site (client button "Redeploy live" with confirmation; `strict` rate limit, `PlaceNewOrders`; the builder sends the `expectedVersion` it showed, from `redeployVersion`, and anything but the live version is refused). |
-| `POST` / `GET /services/{serviceId}/site/chat`, `GET …/site/chat/status`, `POST …/site/chat/reset` | Streams an AI turn (a message of at most 8000 characters; `heavy` rate limit) into the host's chat block, with the client's own key, which then reads the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; after a turn whose stream was cut off (a reload), the history and the status read the conversation from the AI service, show that it still runs and keep its answer once it has ended; starts a new conversation. |
-| `GET /dashboard`; admin `GET /overview`, `GET /services/{serviceId}`, `POST /services/{serviceId}/rollback`, `POST /services/{serviceId}/access/allow`, `POST /services/{serviceId}/access/remove`; client `POST /services/{serviceId}/site/versions/restore` | Dashboard card (AI account state, sites), admin overview (status and version; the status and its fix-it sentence are the status check in the admin's language, keys are never shown), admin service panel of the service's client with a rollback of the live site and the client's access to the builder (opening or closing it writes the site service's launch allow-list, which matters only while that service enforces it); restore puts any earlier version on the preview. |
+| `POST` / `GET /services/{serviceId}/site/chat`, `GET …/site/chat/status`, `POST …/site/chat/reset` | Streams an AI turn (a message of at most 8000 characters; `heavy` rate limit) into the host's chat block, with the owner's panel key for the client's credits; the builder then reads the site and its versions again (chat `refresh`, innovayse/hostpanel#778); keeps the last 40 messages; after a turn whose stream was cut off (a reload), the history and the status read the conversation from the AI service, show that it still runs and keep its answer once it has ended; starts a new conversation. |
+| `GET /dashboard`; admin `GET /overview`, `GET /services/{serviceId}`, `POST /services/{serviceId}/rollback`, `POST /services/{serviceId}/access/allow`, `POST /services/{serviceId}/access/remove`; client `POST /services/{serviceId}/site/versions/restore` | Dashboard card (AI credits, sites), admin overview (status and version; the status and its fix-it sentence are the status check in the admin's language, keys are never shown), admin service panel of the service's client with a rollback of the live site and the client's access to the builder (opening or closing it writes the site service's launch allow-list, which matters only while that service enforces it); restore puts any earlier version on the preview. |
 | Host status line (`IPluginStatus`) | The same connection check, in English, for the plugins page. It asks the site service whether it takes the plugin's key, and the AI service's key routes for the refusal they give a call without a key; it reads no client's data, and its sentences name the "site service" and the "AI service", never the services behind them. |
 
 The client area also gets a full-width builder page, `/services/{serviceId}/builder` (`ui.client.pages`, layout `workspace`, permission `ViewProductsServices`), drawn from `package/views/builder.json`: a header with the state badges, Preview (opens the private preview in a new tab) and Publish, then a split of the chat, versions and domain tabs beside a frame of the live site.
@@ -67,17 +104,18 @@ caller's language as its detail. Routes have no ids, so the views in `package/vi
 the area is that of the page or slot showing the view, and each `{serviceId}` is filled from the slot context key the
 widget asks for (`contextKeys`).
 
-**Host requirements.** A Hostpanel build that serves the `endpoints` capability, client plugin pages and slots, plugin
-hosting access (SSH access, and websites and databases of a client's hosting account through `IPluginHostHostingApi`,
-manifest `hostAccess` `ssh`, `websites` and `databases`), and the action member `openUrlFrom` (innovayse/hostpanel#1333)
-that opens an address from a route's reply in a new tab, and accepts manifest `sdkVersion` `1.0`. A host without the
-hosting capability makes creating a site answer one sentence and issues nothing.
+**Host requirements.** A Hostpanel build that serves the `endpoints` and `fulfilment` capabilities, client plugin pages
+and slots, plugin hosting access (SSH access, and websites and databases of a client's hosting account through
+`IPluginHostHostingApi`), selling through `IPluginHostSalesApi` (manifest `hostAccess` `ssh`, `websites`, `databases` and
+`sales`), and the action member `openUrlFrom`, and accepts manifest `sdkVersion` `1.0`. A host without the hosting
+capability makes creating a site answer one sentence and issues nothing.
 
 ### Host version
 
-The plugin needs Hostpanel 0.20.0 or later, the first release whose preview block takes sources in groups (the builder's Site and Admin, each Live or Preview); an older host refuses the builder's view. The plugin is built on Hostpanel.Sdk 3.22.0, which Hostpanel 0.15.0 ships. It adds `PluginCompanionHostnames.For` and the hosting capabilities' `SharedZones`, which name the stage website (`intera.sites.example.net` under the shared zone `sites.example.net` gets `intera-stage.sites.example.net`; every other domain keeps `preview.<domain>`, and a site keeps the name stored for it). The stat block `toneWhen` (3.20.0) colours the admin overview's Status badge, and the package records `sdkPackageVersion` `3.22.0`, so a host that ships an older SDK refuses the install instead of failing to load it. The SDK still offers the optional product catalog the admin overview names products from and the hosting access that reports the PHP
-command line of a website (`PluginWebsite.PhpCliPath`). `minHostVersion` in `package/plugin.json` is `0.20.0`. When the required host release changes,
-change `minHostVersion` and the constant `RequiredHostVersion` in
+The plugin needs Hostpanel 0.23.0 or later, the first release with plugin offers and the fulfilment this plugin uses, and
+is built on Hostpanel.Sdk 3.24.0. The package records `sdkPackageVersion` `3.24.0`, so a host that ships an older SDK
+refuses the install instead of failing to load it. `minHostVersion` in `package/plugin.json` is `0.23.0`. When the required
+host release changes, change `minHostVersion` and the constant `RequiredHostVersion` in
 `tests/Innovayse.Hostpanel.Plugins.Sites.Tests/ReleaseMetadataTests.cs` together, and this paragraph with them.
 
 ### How a site is created
@@ -121,14 +159,13 @@ The plugin icon (`package/icon.svg`), the cover and the screenshots use the Soni
 
 ### Service addresses
 
-These four keys are not on the settings page. Each has a built-in default, used while no value is set.
+These three keys are not on the settings page. Each has a built-in default, used while no value is set.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `sitesApiBaseUrl` | `http://sites-api:8080` | The site service API (https, or http to a container name or a `.local`/`.test` host). |
-| `aiApiBaseUrl` | `http://ai-api:5101` | The AI service API, under the same rule. The plugin holds no key of its own for it: every call carries the key of the client it serves in `X-AI-Key` (`POST /v1/key/sites/chat`, `GET /v1/key/sites/conversations/{id}`). |
-| `ownerPrefix` | `hp1` | 1-16 lowercase letters or digits. **Never change it once clients have sites or keys.** |
-| `aiAccountUrl` | `https://sonik.innovayse.com` | The https address where clients manage their AI account: the builder links to `{aiAccountUrl}/api-keys?scope=...` to create a key and to `{aiAccountUrl}` to add credits. For the links to open, the address's origin must be in the package's `externalOrigins` (`PREVIEW_ORIGINS`, see "Build, test, sign and package"). |
+| `aiApiBaseUrl` | `http://ai-api:5101` | The AI service API, under the same rule. It is no setting: every key call carries the panel key of the connected owner in `X-AI-Key` (`/v1/key/panel…`, `POST /v1/key/sites/chat`, `GET /v1/key/sites/conversations/{id}`); the connect session calls (`/v1/panel-connect/…`) carry none. |
+| `ownerPrefix` | `hp1` | 1-23 lowercase letters, digits, underscores or dashes: the prefix of sites made before the first connection; the connected account gives the one in use. **Never change it once sites exist.** |
 
 To override one, set it in the host's configuration, section `integration:innovayse-sites`; as an environment variable of
 the host, for example `integration__innovayse-sites__sitesApiBaseUrl=https://sites.example.com`. A value that is set but
@@ -143,7 +180,7 @@ widgets (the client service tab `site` and the admin service panel `site`) to th
 because the host issues SSH access and creates websites and databases (`IssueSshAccessAsync`,
 `EnsureWebsiteAsync`, `EnsureDatabaseAsync`) only for a service whose product is bound that way. The live site and the
 private preview are both on the customer's own hosting service, and Hostpanel opens links and the frame on the reader's own
-service domains, so the package declares no fixed origins. This needs a Hostpanel version that accepts service domains for
+service domains; the only fixed origin the package declares is the AI account's. This needs a Hostpanel version that accepts service domains for
 plugin links; an older one shows blank links. A widget never bound falls back to the manifest's `productIds`, which this manifest leaves empty (every
 product). The plugin keeps no list of its own: a route accepts a service of the caller that already holds a site, or one for
 which the host grants hosting access (the host refuses it for a service whose product is not bound), and answers a note
@@ -160,8 +197,8 @@ to another website of the account (409).
 
 ## Products to create in hostpanel
 
-The plugin needs only a hosting product; it sells no product of its own, and AI credits are bought on the AI service's
-own site, never in hostpanel. The name and SKU below are examples.
+The plugin needs a hosting product to build sites on. Its credit packs are products it creates itself from the admin
+page. The name and SKU below are examples.
 
 - **AI Hosting**: shared hosting (live), SKU `isites.prod`.
 
@@ -191,13 +228,13 @@ Projects: `src/Innovayse.Hostpanel.Plugins.Sites` and `tests/Innovayse.Hostpanel
 
 The plugin references the hostpanel SDK as the NuGet package `Hostpanel.Sdk` (renamed from `Innovayse.SDK` in 3.0.0) from
 nuget.org (`nuget.config` lists no other source apart from a commented local line for an unreleased build), pinned to one
-exact version, `[3.20.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
-SDK). 3.20.0 adds the stat block `toneWhen` the admin overview colours its Status badge with; 3.19.0 adds nothing this plugin calls; 3.18.0 adds the optional `IPluginHostCatalogApi` (product names for an admin call) on top of 3.16.0, which brings the PHP command line of a website on top of `IPluginHostHostingApi` (from 3.9.0) and the `openUrlFrom` view action member. The pin never goes above the SDK that released hosts ship (Hostpanel 0.12.0 and later ship 3.20.0), because a plugin built on a newer SDK does not load on a host with an older one; raise it only together with a code change that needs the newer SDK and a matching `minHostVersion`. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
+exact version, `[3.24.0]`, in `Directory.Packages.props` (`ExcludeAssets="runtime"` in the plugin: the host loads its own
+SDK). 3.24.0 adds plugin offers (`IPluginHostSalesApi`) and the `fulfilment` capability this plugin sells credits with. The pin never goes above the SDK that released hosts ship (Hostpanel 0.23.0 ships 3.24.0), because a plugin built on a newer SDK does not load on a host with an older one; raise it only together with a code change that needs the newer SDK and a matching `minHostVersion`. A plugin built on SDK 3.x does not load on a host that ships SDK 2.x. No project or path outside this repository is
 referenced. Dependencies are updated by hand with the code that needs them; no bot opens pull requests here.
 
-Code layout (details in [rules/plugin.md](rules/plugin.md)): `Domain` (owner references, the client's AI key and account address, site shapes),
-`Application` (`SitesPlugin`, the routes, the settings and the `ISitesApi` / `IAiSitesApi` / `IAiKeyProtector` ports),
-`Infrastructure` (the two HTTP clients, the key encryption and the settings reader). `LayerDependencyTests` pins that dependencies point
+Code layout (details in [rules/plugin.md](rules/plugin.md)): `Domain` (owner references, the panel key and shapes, site shapes),
+`Application` (`SitesPlugin`, the routes, the settings and the `ISitesApi` / `IAiSitesApi` / `IPanelApi` / `IPanelSecretProtector` ports, fulfilment),
+`Infrastructure` (the HTTP clients, the secret encryption and the settings reader). `LayerDependencyTests` pins that dependencies point
 inward. The rules every change follows are in [rules/](rules/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
@@ -208,9 +245,9 @@ scripts/build-package.sh 1.0.0 /path/to/signing.key <key-id>   # PREVIEW_ORIGINS
 
 `build-package.sh` is the local flow. It publishes the plugin in a throwaway container and stages `out/innovayse-sites` with
 `scripts/package.sh` (the plugin DLL only, no SDK copy, plus `package/` with its `icon.svg` and its `screenshots/` images, `LICENSE` and `CHANGELOG.md`; the editable source of the cover is `design/sites-cover.svg` and is not packaged), which fills in
-the version and, when `PREVIEW_ORIGINS` is set, extra origins the links may open (the AI account's origin belongs here, or its links are not shown; optional:
+the version and, when `PREVIEW_ORIGINS` is set, adds extra origins the links may open to the shipped `https://sonik.innovayse.com` (optional:
 each `https://host` or `https://*.domain` with an optional port; an http or malformed entry is refused). Leave it empty for a
-package that works on every Hostpanel install: the manifest then keeps an empty `externalOrigins` list and the host opens the
+package that works on every Hostpanel install: the host also opens
 links on the reader's own hosting service domains. The manifest also declares `"frameSubdomains": ["preview", "stage"]`, so the host
 frames the private preview at `preview.<domain>` of those same domains, or, from 0.15.0 on, at the stage companion
 `<label>-stage.<zone>` of a domain one label under a shared zone the operator set in `hosting.shared_zones`. The script signs it with
@@ -285,13 +322,13 @@ and the AI service are separate services; the plugin reaches them only over HTTP
 - **"Your hosting cannot take the AI site":** the host offers no hosting access, or the account lacks SSH, websites or
   databases (hostpanel admin → Servers; the product is not bound to the plugin; the service is not active). **"Your hosting
   offers no PHP 8.3 or newer":** the server's PHP versions; the plugin uses the highest offered.
-- **A client's key is refused on connect:** "issued for another account" means the key's scope is not the connection code
-  the builder shows; the client creates a key for that code. "Could not be checked" means the AI service did not answer
-  the check; nothing was stored.
-- **Chat asks to connect the AI account although the client did:** the stored key no longer decrypts (the host's data
-  protection keys changed); the client pastes a key again.
-- **No "Create a key" or "Add credits" link:** build the package with the origin of the AI account address
-  (`aiAccountUrl`, see "Service addresses") in `PREVIEW_ORIGINS`.
+- **The connection is refused over the prefix:** sites here were made under another owner reference prefix; connect the
+  account that owns it, or have the AI service reserve it for this account.
+- **A paid pack was not delivered:** the invoice's fulfilment record is Failed; fix the cause and press Retry on the invoice.
+- **Clients read that the AI is temporarily unavailable:** the panel is not connected, the owner's balance is out, or the
+  AI service refuses the key; the admin page says which, and the host log has the reason.
+- **The approval or "Add credits" link does not open:** the AI service's web address is not an https origin in the package's
+  `externalOrigins`; add it with `PREVIEW_ORIGINS`.
 - **Chat says the AI "has reached its usage limit" or "is temporarily unavailable":** the model vendor throttled or
   failed and the tier had no other route to fall back to. Give the tier the sites product is bound to a secondary route
   (in the AI service's admin, under Tiers; Position 1, ideally on another vendor). The AI service then logs

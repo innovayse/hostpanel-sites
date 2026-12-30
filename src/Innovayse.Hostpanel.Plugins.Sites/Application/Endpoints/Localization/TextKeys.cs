@@ -186,23 +186,8 @@ internal static class TextKeys
     /// <summary>The next message starts a new conversation.</summary>
     public const string ChatNewConversationNext = "chat.newConversationNext";
 
-    /// <summary>The credits left after a turn; takes the whole credits as <c>{0}</c>.</summary>
-    public const string ChatCreditsLeft = "chat.creditsLeft";
-
     /// <summary>The client's AI account is out of credits.</summary>
     public const string ChatNoCredits = "chat.noCredits";
-
-    /// <summary>The AI key is missing.</summary>
-    public const string AiKeyMissing = "aiKey.missing";
-
-    /// <summary>The AI key is not one the AI service issued.</summary>
-    public const string AiKeyInvalid = "aiKey.invalid";
-
-    /// <summary>The AI key was revoked.</summary>
-    public const string AiKeyRevoked = "aiKey.revoked";
-
-    /// <summary>The AI key has expired.</summary>
-    public const string AiKeyExpired = "aiKey.expired";
 
     /// <summary>The owner's sites are paused.</summary>
     public const string ChatPaused = "chat.paused";
@@ -393,30 +378,102 @@ internal static class TextKeys
     /// <summary>A version the site service refused because it changed more than the selected elements.</summary>
     public const string ReasonScope = "result.reason.scope";
 
-    /// <summary>The chat of a client that connected no AI account.</summary>
-    public const string ChatConnectAccount = "chat.connectAccount";
+    /// <summary>The AI cannot be used now, for a reason only the operator can fix.</summary>
+    public const string ChatSupport = "chat.support";
 
-    /// <summary>The key was issued for another owner.</summary>
-    public const string AiKeyOwnerForbidden = "aiKey.ownerForbidden";
+    /// <summary>A balance that cannot be read now.</summary>
+    public const string CreditsUnreadable = "credits.unreadable";
 
-    /// <summary>The client's AI account is connected.</summary>
-    public const string AiAccountConnected = "aiAccount.connected";
+    /// <summary>A pack on sale whose name does not state its credits; takes the name, the credits, the price and the currency.</summary>
+    public const string CreditsPack = "credits.pack";
 
-    /// <summary>The client's AI account is not connected.</summary>
-    public const string AiAccountNotConnected = "aiAccount.notConnected";
+    /// <summary>The panel was never connected, or was disconnected.</summary>
+    public const string ConnectionNone = "connection.none";
 
-    /// <summary>The AI service refuses the client's stored key.</summary>
-    public const string AiAccountKeyRefused = "aiAccount.keyRefused";
+    /// <summary>A device session waits for approval.</summary>
+    public const string ConnectionPending = "connection.pending";
 
-    /// <summary>A pasted text that is not an AI key.</summary>
-    public const string AiAccountBadKey = "aiAccount.badKey";
+    /// <summary>The panel is connected.</summary>
+    public const string ConnectionConnected = "connection.connected";
 
-    /// <summary>A key that could not be checked, so it was not stored.</summary>
-    public const string AiAccountUnchecked = "aiAccount.unchecked";
+    /// <summary>The connection was denied.</summary>
+    public const string ConnectionDenied = "connection.denied";
 
-    /// <summary>A key was stored.</summary>
-    public const string AiAccountSaved = "aiAccount.saved";
+    /// <summary>The code expired.</summary>
+    public const string ConnectionExpired = "connection.expired";
 
-    /// <summary>A key was removed.</summary>
-    public const string AiAccountDisconnected = "aiAccount.removed";
+    /// <summary>The badge when the approved account is another one and unused credits wait for a confirmation.</summary>
+    public const string ConnectionSwitchHeld = "connection.switchHeld";
+
+    /// <summary>Why a refund of a credit pack is capped, written to the notes of the refund.</summary>
+    public const string RefundUsedCredits = "refund.usedCredits";
+
+    /// <summary>The badge when the account's prefix is not the one the sites were made under.</summary>
+    public const string ConnectionPrefixMismatch = "connection.prefixMismatch";
+
+    /// <summary>The account's prefix is not the sites' one; takes the account's prefix and the sites' prefix.</summary>
+    public const string ConnectionPrefixConflict = "connection.prefixConflict";
+
+    /// <summary>What to do with the code; takes the code.</summary>
+    public const string ConnectionApproveCode = "connection.approveCode";
+
+    /// <summary>The client portal URL is needed to name the panel.</summary>
+    public const string ConnectionNoPortalUrl = "connection.noPortalUrl";
+
+    /// <summary>The AI service answered something the plugin cannot use.</summary>
+    public const string ConnectionUnreadable = "connection.unreadable";
+
+    /// <summary>The panel was disconnected.</summary>
+    public const string ConnectionDisconnected = "connection.disconnected";
+
+    /// <summary>The panel was disconnected, but a pack could not be taken off sale.</summary>
+    public const string ConnectionDisconnectedPacksShown = "connection.disconnectedPacksShown";
+
+    /// <summary>A switch with no approval waiting for it.</summary>
+    public const string ConnectionNothingToSwitch = "connection.nothingToSwitch";
+
+    /// <summary>A pack that goes on sale once the panel is connected.</summary>
+    public const string PackWaiting = "pack.waiting";
+
+    /// <summary>A pack was saved and goes on sale once connected.</summary>
+    public const string PackSavedWaiting = "pack.savedWaiting";
+
+    /// <summary>A pack clients can buy.</summary>
+    public const string PackOnSale = "pack.onSale";
+
+    /// <summary>A pack clients cannot buy.</summary>
+    public const string PackHidden = "pack.hidden";
+
+    /// <summary>A pack form that does not describe a pack.</summary>
+    public const string PackBad = "pack.bad";
+
+    /// <summary>A client the owner knows by number only; takes the number.</summary>
+    public const string ClientNumbered = "client.numbered";
+
+    /// <summary>More packs on sale than the client view holds; takes the most.</summary>
+    public const string PackTooMany = "pack.tooMany";
+
+    /// <summary>A pack the host did not save.</summary>
+    public const string PackRefused = "pack.refused";
+
+    /// <summary>A pack was saved.</summary>
+    public const string PackSaved = "pack.saved";
+
+    /// <summary>A pack was removed.</summary>
+    public const string PackRemoved = "pack.removed";
+
+    /// <summary>A pack that does not exist.</summary>
+    public const string PackUnknown = "pack.unknown";
+
+    /// <summary>A host that cannot sell.</summary>
+    public const string PackUnsupported = "pack.unsupported";
+
+    /// <summary>A welcome gift or threshold that is not a count; takes the largest.</summary>
+    public const string SellingBad = "selling.bad";
+
+    /// <summary>The settings were saved.</summary>
+    public const string SellingSaved = "selling.saved";
+
+    /// <summary>A new site before the panel was ever connected.</summary>
+    public const string CreateUnavailable = "create.unavailable";
 }

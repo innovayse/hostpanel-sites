@@ -39,6 +39,11 @@
     },
     {
       "kind": "stat",
+      "label": "admin.credits",
+      "source": { "route": { "method": "get", "path": "/services/{serviceId}" }, "field": "credits" }
+    },
+    {
+      "kind": "stat",
       "id": "builderAccess",
       "label": "admin.access",
       "source": {

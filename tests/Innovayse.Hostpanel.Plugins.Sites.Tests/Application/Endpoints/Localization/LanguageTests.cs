@@ -33,7 +33,7 @@ public sealed class LanguageTests
     [InlineData("de", "Not created yet", "lowercase letters")]
     public async Task Routes_answer_in_the_callers_language(string language, string noSite, string badSlug)
     {
-        var world = new Calls();
+        var world = new Calls().Connect();
 
         var site = Calls.Json(await world.ClientAsync(HostRoutes.SiteGet, language: language));
         var refused = Calls.Problem(await world.ClientAsync(HostRoutes.SiteCreate, new { name = "Bakery", slug = "-" }, language: language), HttpStatusCode.BadRequest);

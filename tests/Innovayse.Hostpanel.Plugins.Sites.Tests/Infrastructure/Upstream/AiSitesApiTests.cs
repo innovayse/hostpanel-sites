@@ -22,7 +22,7 @@ public sealed class AiSitesApiTests
     {
         get
         {
-            AiApiKey.TryParse(Calls.ClientKey, out var key).Should().BeTrue();
+            AiApiKey.TryParse(Calls.PanelKey, out var key).Should().BeTrue();
             return key!;
         }
     }
@@ -68,34 +68,9 @@ public sealed class AiSitesApiTests
         await act.Should().ThrowAsync<UpstreamException>();
     }
 
-    /// <summary>A key is taken on 404, refused on 401 and 403, and unchecked on anything else.</summary>
-    /// <param name="status">The HTTP status the upstream answers with.</param>
-    /// <param name="accepted">Whether the key is accepted.</param>
-    /// <param name="refusedCode">The code of a refusal, or null when the answer refuses nothing.</param>
-    [Theory]
-    [InlineData(HttpStatusCode.NotFound, true, null)]
-    [InlineData(HttpStatusCode.Unauthorized, false, "AI_KEY_INVALID")]
-    [InlineData(HttpStatusCode.Forbidden, false, "AI_KEY_OWNER_FORBIDDEN")]
-    [InlineData(HttpStatusCode.OK, false, null)]
-    [InlineData(HttpStatusCode.TooManyRequests, false, null)]
-    [InlineData(HttpStatusCode.InternalServerError, false, null)]
-    public async Task The_key_check_tells_accepted_refused_and_unchecked_apart(HttpStatusCode status, bool accepted, string? refusedCode)
-    {
-        var (api, http) = Create();
-        http.On(HttpMethod.Get, "/v1/key/sites/conversations/", status, refusedCode is null ? "{}" : $"{{\"type\":\"{refusedCode}\"}}");
-
-        var verdict = await api.CheckKeyAsync(Key, "HP1:abc", CancellationToken.None);
-
-        verdict.Accepted.Should().Be(accepted);
-        verdict.RefusedCode.Should().Be(refusedCode);
-        var request = http.Requests.Should().ContainSingle().Which;
-        request.PathAndQuery.Should().Contain("ownerRef=hp1%3Aabc&siteId=");
-        request.Headers[Header].Should().Be(Calls.ClientKey);
-    }
-
-    /// <summary>The chat and the conversation reads carry the client's key on the key routes, with the normalised owner.</summary>
+    /// <summary>The chat and the conversation reads carry the panel key on the key routes, with the normalised owner.</summary>
     [Fact]
-    public async Task The_chat_and_conversation_reads_carry_the_clients_key_on_the_key_routes()
+    public async Task The_chat_and_conversation_reads_carry_the_panel_key_on_the_key_routes()
     {
         var (api, http) = Create();
         var siteId = Guid.Parse("0b9f0d0e-6a59-4b1f-9a64-1d1f2a3b4c5d");
@@ -112,7 +87,7 @@ public sealed class AiSitesApiTests
         await api.GetConversationAsync(Key, "HP1:abc", siteId, conversationId, CancellationToken.None);
 
         http.Requests.Should().HaveCount(2).And.OnlyContain(request =>
-            request.Headers[Header] == Calls.ClientKey && !request.Headers.ContainsKey("X-Service-Key"));
+            request.Headers[Header] == Calls.PanelKey && !request.Headers.ContainsKey("X-Service-Key"));
         http.Requests[1].PathAndQuery.Should().Be($"/v1/key/sites/conversations/{conversationId}?ownerRef=hp1%3Aabc&siteId={siteId}");
     }
 
@@ -174,14 +149,14 @@ public sealed class AiSitesApiTests
     public async Task A_refusal_before_the_stream_is_a_typed_failure(HttpStatusCode status, string code)
     {
         var (api, http) = Create();
-        http.On(HttpMethod.Post, "/v1/key/sites/chat", status, $"{{\"type\":\"{code}\",\"detail\":\"{Calls.ClientKey}\"}}");
+        http.On(HttpMethod.Post, "/v1/key/sites/chat", status, $"{{\"type\":\"{code}\",\"detail\":\"{Calls.PanelKey}\"}}");
 
         var turn = await api.StartChatAsync(Key, new ChatInstruction("hp1:abc", Guid.NewGuid(), null, "Hi", null), CancellationToken.None);
 
         turn.Frames.Should().BeNull();
         turn.Failure!.Code.Should().Be(code);
         turn.Failure.Status.Should().Be((int)status);
-        turn.Failure.Message.Should().NotContain(Calls.ClientKey);
+        turn.Failure.Message.Should().NotContain(Calls.PanelKey);
     }
 
     /// <summary>Cancelling the caller cancels the upstream request.</summary>

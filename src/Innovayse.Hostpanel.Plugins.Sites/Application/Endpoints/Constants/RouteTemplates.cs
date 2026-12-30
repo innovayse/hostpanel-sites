@@ -61,11 +61,33 @@ internal static class RouteTemplates
     /// <summary>Looks up the elements a reader selected on the preview (POST).</summary>
     public const string SiteSelection = "/services/{serviceId}/site/selection";
 
-    /// <summary>The client's AI account: GET reads its state, POST connects or replaces its key.</summary>
-    public const string AiAccount = "/ai-account";
+    /// <summary>The client's AI credits and the packs to buy (GET).</summary>
+    public const string Credits = "/credits";
 
-    /// <summary>Forgets the client's AI key (POST).</summary>
-    public const string AiAccountDisconnect = "/ai-account/disconnect";
+    /// <summary>The owner's connection to the AI service: GET reads and polls it, POST starts one (admin area).</summary>
+    public const string AdminConnection = "/connection";
+
+    /// <summary>Forgets the owner's panel key (POST, admin area).</summary>
+    public const string AdminConnectionDisconnect = "/connection/disconnect";
+
+    /// <summary>Connects the approved account although clients of the previous one still have credits.</summary>
+    public const string AdminConnectionSwitch = "/connection/switch";
+
+    /// <summary>The owner's balance (GET, admin area).</summary>
+    public const string AdminAccount = "/account";
+
+    /// <summary>The clients' balances (GET, admin area).</summary>
+    public const string AdminClients = "/clients";
+
+    /// <summary>The credit packs: GET lists them, POST saves one (admin area).</summary>
+    public const string AdminPacks = "/packs";
+
+    /// <summary>Stops selling a credit pack (POST, admin area).</summary>
+    public const string AdminPackRemove = "/packs/remove";
+
+    /// <summary>The welcome gift and the low balance threshold: GET and POST (admin area).</summary>
+    public const string AdminSelling = "/selling";
+
 
     /// <summary>The client dashboard card (GET).</summary>
     public const string Dashboard = "/dashboard";

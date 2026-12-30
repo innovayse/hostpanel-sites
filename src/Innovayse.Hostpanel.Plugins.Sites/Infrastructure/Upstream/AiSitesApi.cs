@@ -9,9 +9,9 @@ using Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream.Extensions;
 namespace Innovayse.Hostpanel.Plugins.Sites.Infrastructure.Upstream;
 
 /// <summary>
-/// The calls the plugin makes to the <c>/v1/key/sites</c> routes of the AI service, each with the key of the client it is
-/// for (<c>X-AI-Key</c>), so that client's credits pay: the key check, the streamed chat turn and the read of a conversation.
-/// The plugin holds no key of its own for this service. The chat's start is held to the call timeout and its stream to the
+/// The calls the plugin makes to the <c>/v1/key/sites</c> routes of the AI service, with the owner's panel key, for one
+/// client's owner (<c>X-AI-Key</c>), so that client's credits pay: the streamed chat turn and the read of a conversation.
+/// The adapter holds no key of its own. The chat's start is held to the call timeout and its stream to the
 /// same limit per silence, never to a total, so a long turn survives.
 /// </summary>
 internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
@@ -19,7 +19,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// <summary>The named client.</summary>
     public const string ClientName = "innovayse-ai";
 
-    /// <summary>The header a client's AI key goes in.</summary>
+    /// <summary>The header the panel key goes in.</summary>
     private const string AiKeyHeader = "X-AI-Key";
 
     /// <summary>The streamed chat turn.</summary>
@@ -39,7 +39,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
 
     /// <summary>Initializes a new instance of the <see cref="AiSitesApi"/> class.</summary>
     /// <param name="clients">Creates the named client.</param>
-    /// <param name="endpoint">The AI service: its address and the call time limit; it has no key of the plugin's.</param>
+    /// <param name="endpoint">The AI service: its address and the call time limit; it has no key in the settings.</param>
     /// <param name="time">The clock the chat stream's idle limit runs on.</param>
     public AiSitesApi(IHttpClientFactory clients, UpstreamEndpoint endpoint, TimeProvider time)
         : base(clients, endpoint)
@@ -75,39 +75,10 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     }
 
     /// <summary>
-    /// Reads a random conversation of a random site with the key: 404 means the service took the key, 401 or 403 that it
-    /// refused it, and anything else that it could not be checked.
-    /// </summary>
-    /// <param name="key">The key.</param>
-    /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The verdict.</returns>
-    public async Task<AiKeyVerdict> CheckKeyAsync(AiApiKey key, string ownerRef, CancellationToken ct)
-    {
-        try
-        {
-            await SendAsync<object>(HttpMethod.Get, ConversationPath(ownerRef, Guid.NewGuid(), Guid.NewGuid()), null, ct, key.Value);
-            return AiKeyVerdict.Unchecked;
-        }
-        catch (UpstreamException ex) when (ex.Status == (int)HttpStatusCode.NotFound)
-        {
-            return AiKeyVerdict.Taken;
-        }
-        catch (UpstreamException ex) when (ex.Status is (int)HttpStatusCode.Unauthorized or (int)HttpStatusCode.Forbidden)
-        {
-            return new AiKeyVerdict(false, ex.Code, ex.Status);
-        }
-        catch (UpstreamException)
-        {
-            return AiKeyVerdict.Unchecked;
-        }
-    }
-
-    /// <summary>
     /// A conversation of an owner's site; null for 404 (unknown to that owner and site) and 405 (an older AI service
     /// without the route), so the caller keeps its own history as it is.
     /// </summary>
-    /// <param name="key">The key of the site's owner.</param>
+    /// <param name="key">The owner's panel key.</param>
     /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
     /// <param name="siteId">The site.</param>
     /// <param name="conversationId">The conversation.</param>
@@ -133,7 +104,7 @@ internal sealed class AiSitesApi : UpstreamClient, IAiSitesApi
     /// are read, so the turn starts only when someone reads it. The headers must arrive within the call timeout; after
     /// that the stream is held only to the same limit per silence (see <see cref="SseReader"/>).
     /// </summary>
-    /// <param name="key">The key of the site's owner.</param>
+    /// <param name="key">The owner's panel key.</param>
     /// <param name="request">The turn.</param>
     /// <param name="ct">Cancels the turn, while starting and while its frames are read.</param>
     /// <returns>The turn.</returns>

@@ -66,14 +66,41 @@ public static class HostRoutes
     /// <summary>Reads whether the AI still works on the last message.</summary>
     public static readonly HostRoute ChatStatus = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.ChatStatus);
 
-    /// <summary>Reads the client's AI account connection.</summary>
-    public static readonly HostRoute AiAccountGet = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.AiAccount);
+    /// <summary>Reads the client's credits and the packs.</summary>
+    public static readonly HostRoute Credits = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Credits);
 
-    /// <summary>Connects or replaces the client's AI account key.</summary>
-    public static readonly HostRoute AiAccountConnect = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.AiAccount);
+    /// <summary>Reads and polls the owner's connection.</summary>
+    public static readonly HostRoute ConnectionRead = new(PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminConnection);
 
-    /// <summary>Removes the client's AI account key.</summary>
-    public static readonly HostRoute AiAccountDisconnect = new(PluginArea.Client, PluginRouteMethod.Post, RouteTemplates.AiAccountDisconnect);
+    /// <summary>Starts a connection.</summary>
+    public static readonly HostRoute ConnectionStart = new(PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminConnection);
+
+    /// <summary>Disconnects.</summary>
+    public static readonly HostRoute ConnectionDisconnect = new(PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminConnectionDisconnect);
+
+    /// <summary>Switches to the approved account although the previous one's clients have credits.</summary>
+    public static readonly HostRoute ConnectionSwitch = new(PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminConnectionSwitch);
+
+    /// <summary>Reads the owner's balance.</summary>
+    public static readonly HostRoute AdminAccount = new(PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminAccount);
+
+    /// <summary>Reads the clients' balances.</summary>
+    public static readonly HostRoute AdminClients = new(PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminClients);
+
+    /// <summary>Lists the packs.</summary>
+    public static readonly HostRoute PacksRead = new(PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminPacks);
+
+    /// <summary>Saves a pack.</summary>
+    public static readonly HostRoute PackSave = new(PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminPacks);
+
+    /// <summary>Removes a pack.</summary>
+    public static readonly HostRoute PackRemove = new(PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminPackRemove);
+
+    /// <summary>Reads the selling settings.</summary>
+    public static readonly HostRoute SellingRead = new(PluginArea.Admin, PluginRouteMethod.Get, RouteTemplates.AdminSelling);
+
+    /// <summary>Saves the selling settings.</summary>
+    public static readonly HostRoute SellingSave = new(PluginArea.Admin, PluginRouteMethod.Post, RouteTemplates.AdminSelling);
 
     /// <summary>Reads the client dashboard card.</summary>
     public static readonly HostRoute Dashboard = new(PluginArea.Client, PluginRouteMethod.Get, RouteTemplates.Dashboard);

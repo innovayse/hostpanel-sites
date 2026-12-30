@@ -3,8 +3,11 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 /// <summary>The AI service error codes the chat answers with its own sentence.</summary>
 internal static class AiErrorCodes
 {
-    /// <summary>The client's AI account is out of credits.</summary>
+    /// <summary>The owner's AI account is out of credits.</summary>
     public const string BudgetExceeded = UpstreamCodes.BudgetExceeded;
+
+    /// <summary>The client's credits do not cover a turn.</summary>
+    public const string PanelClientCreditsExhausted = "PANEL_CLIENT_CREDITS_EXHAUSTED";
 
     /// <summary>The call carried no AI key.</summary>
     public const string AiKeyMissing = "AI_KEY_MISSING";
@@ -12,7 +15,7 @@ internal static class AiErrorCodes
     /// <summary>The AI key the call carried is not a key the AI service issued.</summary>
     public const string AiKeyInvalid = "AI_KEY_INVALID";
 
-    /// <summary>The AI key the call carried was revoked by its owner.</summary>
+    /// <summary>The AI key the call carried was revoked.</summary>
     public const string AiKeyRevoked = "AI_KEY_REVOKED";
 
     /// <summary>The AI key the call carried has expired.</summary>

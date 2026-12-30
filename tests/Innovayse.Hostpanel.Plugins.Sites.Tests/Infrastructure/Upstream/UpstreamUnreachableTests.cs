@@ -14,7 +14,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Upstream;
 public sealed class UpstreamUnreachableTests
 {
     /// <summary>The key of a client, which must never reach the origin.</summary>
-    private const string ClientKey = Calls.ClientKey;
+    private const string PanelKey = Calls.PanelKey;
 
     /// <summary>A message of the failure that must never reach the origin.</summary>
     private const string FailureMessage = "Connection refused (ai.example.test:8443) with-a-secret-in-it";
@@ -32,7 +32,7 @@ public sealed class UpstreamUnreachableTests
     /// <returns>The key.</returns>
     private static AiApiKey Key()
     {
-        AiApiKey.TryParse(ClientKey, out var key).Should().BeTrue();
+        AiApiKey.TryParse(PanelKey, out var key).Should().BeTrue();
         return key!;
     }
 
@@ -87,8 +87,8 @@ public sealed class UpstreamUnreachableTests
         var failure = (await FluentActions.Awaiting(() => Read(api))
             .Should().ThrowAsync<UpstreamException>()).Which;
 
-        failure.Origin.Should().NotContain("ai.example.test").And.NotContain("8443").And.NotContain(ClientKey).And.NotContain("v1/key").And.NotContain("secret");
-        failure.Message.Should().NotContain(ClientKey).And.NotContain("secret");
+        failure.Origin.Should().NotContain("ai.example.test").And.NotContain("8443").And.NotContain(PanelKey).And.NotContain("v1/key").And.NotContain("secret");
+        failure.Message.Should().NotContain(PanelKey).And.NotContain("secret");
     }
 
     /// <summary>A failure without a transport error (here a status) names the service only, as before.</summary>

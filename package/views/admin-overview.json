@@ -63,6 +63,106 @@
         },
         "field": "version"
       }
+    },
+    {
+      "kind": "tabs",
+      "tabs": [
+        {
+          "id": "account",
+          "title": "admin.tabs.account",
+          "blocks": [
+            { "kind": "stat", "id": "connection-state", "label": "admin.connection", "format": "badge", "source": { "route": { "method": "get", "path": "/connection" }, "field": "statusText" }, "toneWhen": [ { "field": "state", "equals": "connected", "tone": "success" }, { "field": "state", "equals": "prefixConflict", "tone": "danger" }, { "field": "state", "equals": "switchConflict", "tone": "danger" } ] },
+            { "kind": "alert", "id": "prefix-conflict", "tone": "danger", "text": "admin.prefixConflict", "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": "prefixConflict" } },
+            { "kind": "stat", "id": "sites-prefix", "label": "admin.sitesPrefix", "source": { "route": { "method": "get", "path": "/connection" }, "field": "sitesPrefix" }, "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": "prefixConflict" } },
+            { "kind": "stat", "id": "previous-organization", "label": "admin.previousOrganization", "source": { "route": { "method": "get", "path": "/connection" }, "field": "previousOrganization" }, "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": "switchConflict" } },
+            { "kind": "stat", "id": "unused-credits", "label": "admin.unusedCredits", "source": { "route": { "method": "get", "path": "/connection" }, "field": "unusedCredits" }, "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": "switchConflict" } },
+            { "kind": "stat", "id": "connection-organization", "label": "admin.organization", "source": { "route": { "method": "get", "path": "/connection" }, "field": "organization" }, "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "connected", "equals": true } },
+            { "kind": "stat", "id": "connection-code", "label": "admin.userCode", "source": { "route": { "method": "get", "path": "/connection" }, "field": "userCode" }, "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": "pending" } },
+            { "kind": "action", "id": "connect", "label": "admin.connect", "route": { "method": "post", "path": "/connection" }, "openUrlFrom": "url", "style": "primary", "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": ["none", "denied", "expired", "prefixConflict", "switchConflict"] }, "refresh": ["connection-state", "prefix-conflict", "sites-prefix", "previous-organization", "unused-credits", "connection-organization", "connection-code", "connection-link", "connect", "connection-check", "switch", "disconnect", "low", "short", "refused", "unreadable", "balance", "sold-unspent", "used-this-month", "add-credits"], "followUp": { "refresh": ["connection-state", "prefix-conflict", "sites-prefix", "previous-organization", "unused-credits", "connection-organization", "connection-code", "connection-link", "connect", "connection-check", "switch", "disconnect", "low", "short", "refused", "unreadable", "balance", "sold-unspent", "used-this-month", "add-credits"], "until": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": ["none", "connected", "denied", "expired", "prefixConflict", "switchConflict"] } } },
+            { "kind": "link", "id": "connection-link", "label": "admin.openApproval", "source": { "route": { "method": "get", "path": "/connection" }, "field": "verificationUrl" }, "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": "pending" } },
+            { "kind": "action", "id": "connection-check", "label": "admin.checkConnection", "route": { "method": "get", "path": "/connection" }, "style": "neutral", "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": "pending" }, "refresh": ["connection-state", "prefix-conflict", "sites-prefix", "previous-organization", "unused-credits", "connection-organization", "connection-code", "connection-link", "connect", "connection-check", "switch", "disconnect", "low", "short", "refused", "unreadable", "balance", "sold-unspent", "used-this-month", "add-credits"], "followUp": { "refresh": ["connection-state", "prefix-conflict", "sites-prefix", "previous-organization", "unused-credits", "connection-organization", "connection-code", "connection-link", "connect", "connection-check", "switch", "disconnect", "low", "short", "refused", "unreadable", "balance", "sold-unspent", "used-this-month", "add-credits"], "until": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": ["none", "connected", "denied", "expired", "prefixConflict", "switchConflict"] } } },
+            { "kind": "action", "id": "switch", "label": "admin.switch", "route": { "method": "post", "path": "/connection/switch" }, "confirm": "admin.switchConfirm", "style": "danger", "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "state", "equals": "switchConflict" }, "refresh": ["connection-state", "prefix-conflict", "sites-prefix", "previous-organization", "unused-credits", "connection-organization", "connection-code", "connection-link", "connect", "connection-check", "switch", "disconnect", "low", "short", "refused", "unreadable", "balance", "sold-unspent", "used-this-month", "add-credits"] },
+            { "kind": "alert", "id": "low", "tone": "warning", "text": "admin.balanceLow", "visibleWhen": { "route": { "method": "get", "path": "/account" }, "field": "low", "equals": true } },
+            { "kind": "alert", "id": "short", "tone": "danger", "text": "admin.balanceShort", "visibleWhen": { "route": { "method": "get", "path": "/account" }, "field": "short", "equals": true } },
+            { "kind": "alert", "id": "refused", "tone": "danger", "text": "admin.keyRefused", "visibleWhen": { "route": { "method": "get", "path": "/account" }, "field": "refused", "equals": true } },
+            { "kind": "alert", "id": "unreadable", "tone": "warning", "text": "admin.balanceUnreadable", "visibleWhen": { "route": { "method": "get", "path": "/account" }, "field": "unreadable", "equals": true } },
+            { "kind": "stat", "id": "balance", "label": "admin.balance", "source": { "route": { "method": "get", "path": "/account" }, "field": "balance" }, "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "connected", "equals": true } },
+            { "kind": "stat", "id": "sold-unspent", "label": "admin.soldUnspent", "source": { "route": { "method": "get", "path": "/account" }, "field": "soldUnspent" }, "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "connected", "equals": true } },
+            { "kind": "stat", "id": "used-this-month", "label": "admin.usedThisMonth", "source": { "route": { "method": "get", "path": "/account" }, "field": "usedThisMonth" }, "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "connected", "equals": true } },
+            { "kind": "link", "id": "add-credits", "label": "site.addCredits", "source": { "route": { "method": "get", "path": "/account" }, "field": "addCreditsUrl" }, "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "connected", "equals": true } },
+            { "kind": "action", "id": "disconnect", "label": "admin.disconnect", "route": { "method": "post", "path": "/connection/disconnect" }, "confirm": "admin.disconnectConfirm", "style": "danger", "visibleWhen": { "route": { "method": "get", "path": "/connection" }, "field": "connected", "equals": true }, "refresh": ["connection-state", "prefix-conflict", "sites-prefix", "previous-organization", "unused-credits", "connection-organization", "connection-code", "connection-link", "connect", "connection-check", "switch", "disconnect", "low", "short", "refused", "unreadable", "balance", "sold-unspent", "used-this-month", "add-credits"] }
+          ]
+        },
+        {
+          "id": "selling",
+          "title": "admin.tabs.selling",
+          "blocks": [
+            { "kind": "text", "text": "admin.packsIntro" },
+            {
+              "kind": "table",
+              "id": "packs",
+              "source": { "route": { "method": "get", "path": "/packs" }, "field": "items" },
+              "columns": [
+                { "field": "key", "label": "packs.key" },
+                { "field": "name", "label": "packs.name" },
+                { "field": "credits", "label": "packs.credits" },
+                { "field": "price", "label": "packs.price", "format": "money" },
+                { "field": "state", "label": "packs.state", "format": "badge" }
+              ]
+            },
+            {
+              "kind": "form",
+              "id": "save-pack",
+              "title": "packs.saveTitle",
+              "fields": [
+                { "key": "key", "label": "packs.key", "type": "text", "required": true, "placeholder": "packs.keyHint" },
+                { "key": "name", "label": "packs.name", "type": "text", "required": true },
+                { "key": "credits", "label": "packs.credits", "type": "number", "required": true },
+                { "key": "price", "label": "packs.price", "type": "number", "required": true },
+                { "key": "hidden", "label": "packs.hidden", "type": "boolean" }
+              ],
+              "submit": { "route": { "method": "post", "path": "/packs" }, "label": "packs.save", "resetOnSuccess": true, "refresh": ["packs"] }
+            },
+            {
+              "kind": "form",
+              "id": "remove-pack",
+              "title": "packs.removeTitle",
+              "fields": [ { "key": "key", "label": "packs.key", "type": "text", "required": true } ],
+              "submit": { "route": { "method": "post", "path": "/packs/remove" }, "label": "packs.remove", "resetOnSuccess": true, "refresh": ["packs"] }
+            },
+            { "kind": "stat", "id": "welcome-credits", "label": "selling.welcomeCredits", "source": { "route": { "method": "get", "path": "/selling" }, "field": "welcomeCredits" } },
+            { "kind": "stat", "id": "low-balance", "label": "selling.lowBalance", "source": { "route": { "method": "get", "path": "/selling" }, "field": "lowBalance" } },
+            {
+              "kind": "form",
+              "id": "selling",
+              "title": "selling.title",
+              "fields": [
+                { "key": "welcomeCredits", "label": "selling.welcomeCredits", "type": "number", "placeholder": "selling.welcomeHint" },
+                { "key": "lowBalance", "label": "selling.lowBalance", "type": "number" }
+              ],
+              "submit": { "route": { "method": "post", "path": "/selling" }, "label": "selling.save", "resetOnSuccess": true, "refresh": ["welcome-credits", "low-balance", "low"] }
+            }
+          ]
+        },
+        {
+          "id": "clients",
+          "title": "admin.tabs.clients",
+          "blocks": [
+            {
+              "kind": "table",
+              "id": "clients",
+              "source": { "route": { "method": "get", "path": "/clients" }, "field": "items" },
+              "columns": [
+                { "field": "client", "label": "clients.client" },
+                { "field": "granted", "label": "clients.granted" },
+                { "field": "spent", "label": "clients.spent" },
+                { "field": "remaining", "label": "clients.remaining" },
+                { "field": "lastUsedAt", "label": "clients.lastUsedAt", "format": "datetime" }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

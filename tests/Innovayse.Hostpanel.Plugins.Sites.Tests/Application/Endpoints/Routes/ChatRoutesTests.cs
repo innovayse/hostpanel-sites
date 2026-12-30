@@ -5,21 +5,19 @@ using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Enums;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints;
-using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.AiAccount;
+using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Panel;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Constants;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Localization;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Routes;
 using Innovayse.Hostpanel.Plugins.Sites.Application.Upstream;
-using Innovayse.Hostpanel.Plugins.Sites.Domain;
 using Innovayse.Hostpanel.Plugins.Sites.Tests.Fixtures;
-using Innovayse.Hostpanel.Plugins.Sites.Tests.Infrastructure.Configuration;
 
 namespace Innovayse.Hostpanel.Plugins.Sites.Tests.Application.Endpoints.Routes;
 
 /// <summary><c>chat.send</c>, <c>chat.history</c> and <c>chat.reset</c>.</summary>
 public sealed class ChatRoutesTests
 {
-    /// <summary>A client world with a connected AI account whose live service already has a ready site, which the site service answers.</summary>
+    /// <summary>A client world with a connected panel whose live service already has a ready site, which the site service answers.</summary>
     /// <returns>The prepared world.</returns>
     private static Calls WithSite()
     {
@@ -394,7 +392,8 @@ public sealed class ChatRoutesTests
     /// <param name="code">The refusal code the AI service answers before streaming.</param>
     /// <param name="expected">A fragment the shown sentence must contain.</param>
     [Theory]
-    [InlineData("BUDGET_EXCEEDED", "out of AI credits")]
+    [InlineData("BUDGET_EXCEEDED", "contact support")]
+    [InlineData("PANEL_CLIENT_CREDITS_EXHAUSTED", "credits are not enough")]
     [InlineData("SITES_OWNER_PAUSED", "paused")]
     public async Task A_refusal_before_the_stream_is_one_message_event_and_keeps_nothing(string code, string expected)
     {
@@ -464,37 +463,23 @@ public sealed class ChatRoutesTests
         world.Store.Values.Should().NotContainKey("conv:10");
     }
 
-    /// <summary>A client who connected no AI account is told to connect one, and nothing reaches the AI service.</summary>
+    /// <summary>Without a connected panel the client reads a neutral sentence, and nothing reaches the AI service.</summary>
     [Fact]
-    public async Task Without_a_connected_ai_account_the_client_is_told_to_connect_one()
+    public async Task Without_a_connected_panel_the_client_reads_that_the_ai_is_unavailable()
     {
         var world = WithSite();
-        world.Store.Values.Remove(AiConnections.StoreKey);
+        world.AdminStore.Values.Remove(PanelStore.ConnectionKey);
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
 
-        events.Single().Json().GetProperty("text").GetString().Should().Be(Texts.Get(TextKeys.ChatConnectAccount, "en"));
+        events.Single().Json().GetProperty("text").GetString().Should().Be(Texts.Get(TextKeys.ChatSupport, "en"));
         world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath.StartsWith("/v1/key/", StringComparison.Ordinal));
         world.Store.Values.Should().NotContainKey("chat:10");
     }
 
-    /// <summary>The key of a turn is the owning client's: another client's stored key does not read and is not sent.</summary>
+    /// <summary>A turn is sent with the owner's panel key for this client's owner, whatever the request names.</summary>
     [Fact]
-    public async Task A_key_stored_for_another_owner_is_never_sent()
-    {
-        var world = WithSite();
-        world.ClientRef = "another-client-ref";
-        world.Http.On(HttpMethod.Get, $"/api/v1/sites/{Calls.SiteId}", HttpStatusCode.OK, world.SiteJson(owner: OwnerRef.FromClientRef("hp1", world.ClientRef)));
-
-        var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
-
-        events.Single().Json().GetProperty("text").GetString().Should().Be(Texts.Get(TextKeys.ChatConnectAccount, "en"));
-        world.Http.Requests.Should().NotContain(r => r.Url.AbsolutePath.StartsWith("/v1/key/", StringComparison.Ordinal));
-    }
-
-    /// <summary>A turn is sent with the connected client's own key, whatever the request names.</summary>
-    [Fact]
-    public async Task A_turn_is_sent_with_the_clients_own_key_whatever_the_request_names()
+    public async Task A_turn_is_sent_with_the_panel_key_whatever_the_request_names()
     {
         var world = WithSite();
         world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse("event: done\ndata: {}\n\n")));
@@ -502,33 +487,65 @@ public sealed class ChatRoutesTests
         await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi", key = "aik_from-the-request", ownerRef = "hp1:someone-else" }));
 
         var sent = world.Http.Requests.Single(r => r.Url.AbsolutePath == "/v1/key/sites/chat");
-        sent.Headers["X-AI-Key"].Should().Be(Calls.ClientKey);
+        sent.Headers["X-AI-Key"].Should().Be(Calls.PanelKey);
         JsonDocument.Parse(sent.Body).RootElement.GetProperty("ownerRef").GetString().Should().Be(world.Owner);
     }
 
-    /// <summary>Running out of credits says so and links to the AI account, before the turn and during it.</summary>
+    /// <summary>The key a client stored with an earlier version is deleted on their first message.</summary>
+    [Fact]
+    public async Task A_clients_old_stored_key_is_deleted_on_first_use()
+    {
+        var world = WithSite();
+        world.Store.Values[ClientCredits.OldKeyRecord] = "{}";
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse("event: done\ndata: {}\n\n")));
+
+        await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
+
+        world.Store.Values.Should().NotContainKey(ClientCredits.OldKeyRecord);
+    }
+
+    /// <summary>The client out of credits is sent to buy more; the owner out of credits reads a neutral sentence.</summary>
+    /// <param name="code">The AI service's code.</param>
     /// <param name="duringTheTurn">Whether the refusal arrives as a frame of the stream.</param>
+    /// <param name="text">The sentence expected.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Running_out_of_credits_links_to_the_ai_account(bool duringTheTurn)
+    [InlineData("PANEL_CLIENT_CREDITS_EXHAUSTED", false, TextKeys.ChatNoCredits)]
+    [InlineData("PANEL_CLIENT_CREDITS_EXHAUSTED", true, TextKeys.ChatNoCredits)]
+    [InlineData("BUDGET_EXCEEDED", false, TextKeys.ChatSupport)]
+    [InlineData("BUDGET_EXCEEDED", true, TextKeys.ChatSupport)]
+    public async Task Running_out_of_credits_says_whose_move_it_is(string code, bool duringTheTurn, string text)
     {
         var world = WithSite();
         world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(duringTheTurn
-            ? Sse("event: error\ndata: {\"code\":\"BUDGET_EXCEEDED\"}\n\n")
-            : FakeHttp.Json(HttpStatusCode.PaymentRequired, "{\"type\":\"BUDGET_EXCEEDED\"}")));
+            ? Sse($"event: error\ndata: {{\"code\":\"{code}\"}}\n\n")
+            : FakeHttp.Json(HttpStatusCode.PaymentRequired, $"{{\"type\":\"{code}\"}}")));
 
         var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
 
-        events.Single().Json().GetProperty("text").GetString().Should().Contain(PluginSettingsTests.AiAccountUrl);
+        events.Single().Json().GetProperty("text").GetString().Should().Be(Texts.Get(text, "en"));
     }
 
-    /// <summary>
-    /// A turn the AI stops part way for lack of credits ends as an ordinary done, not as an error: it still says where to top
-    /// up, after what the AI wrote, and the kept answer says it too (#84).
-    /// </summary>
+    /// <summary>A refused panel key is the operator's problem: the client reads a neutral sentence and the log an error.</summary>
+    /// <param name="status">The status of the refusal.</param>
+    /// <param name="code">The error code of the refusal.</param>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "AI_KEY_INVALID")]
+    [InlineData(HttpStatusCode.Unauthorized, "AI_KEY_REVOKED")]
+    [InlineData(HttpStatusCode.Forbidden, "AI_KEY_OWNER_FORBIDDEN")]
+    public async Task A_refused_panel_key_reads_as_unavailable(HttpStatusCode status, string code)
+    {
+        var world = WithSite();
+        world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", status, $"{{\"type\":\"{code}\"}}");
+
+        var events = await EventsAsync(await world.ClientAsync(HostRoutes.ChatSend, new { message = "Hi" }));
+
+        events.Single().Json().GetProperty("text").GetString().Should().Be(Texts.Get(TextKeys.ChatSupport, "en"));
+        string.Join("\n", world.Logs.Lines).Should().Contain(code).And.NotContain(Calls.PanelKey);
+    }
+
+    /// <summary>A turn the AI stops part way for lack of credits says so after what the AI wrote, and the kept answer says it too (#84).</summary>
     [Fact]
-    public async Task A_turn_stopped_for_lack_of_credits_links_to_the_ai_account()
+    public async Task A_turn_stopped_for_lack_of_credits_says_so()
     {
         var world = WithSite();
         world.Http.On(HttpMethod.Post, "/v1/key/sites/chat", (_, _) => Task.FromResult(Sse(
@@ -538,9 +555,9 @@ public sealed class ChatRoutesTests
 
         events.Should().HaveCount(2);
         events[1].Name.Should().Be("issue");
-        events[1].Json().GetProperty("text").GetString().Should().Contain("do not cover its next step").And.Contain(PluginSettingsTests.AiAccountUrl);
+        events[1].Json().GetProperty("text").GetString().Should().Be(Texts.Get(TextKeys.ChatCreditsShort, "en"));
         var kept = (await HistoryLinesAsync(world))[^1];
-        kept.Should().StartWith("assistant:I read the site.").And.Contain("do not cover its next step").And.Contain(PluginSettingsTests.AiAccountUrl);
+        kept.Should().StartWith("assistant:I read the site.").And.Contain(Texts.Get(TextKeys.ChatCreditsShort, "en"));
     }
 
     /// <summary>A turn that ends in any other way adds no sentence about credits.</summary>

@@ -18,7 +18,7 @@ public sealed class NoSecretLeakTests
     /// <summary>What must never reach a client: keys, private keys, the owner, the site id, upstream accounts, names and paths.</summary>
     private static readonly string[] Secrets =
     [
-        PluginSettingsTests.SitesKey, Calls.ClientKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix, Calls.TestOwner,
+        PluginSettingsTests.SitesKey, Calls.PanelKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix, Calls.TestOwner,
         Calls.SiteId.ToString(), "u10", "sites.example.test", "ai.example.test", "/srv/secret",
     ];
 
@@ -34,7 +34,7 @@ public sealed class NoSecretLeakTests
         var world = new Calls().Connect();
         world.Settings["integration:innovayse-sites:upstreamTimeoutSeconds"] = "1";
         world.Store.Values["site:10"] = JsonSerializer.Serialize(new { siteId = Calls.SiteId, state = "Ready", createdAt = DateTimeOffset.UnixEpoch });
-        var echo = $"{{\"type\":\"BOOM\",\"detail\":\"{PluginSettingsTests.SitesKey} {Calls.ClientKey} /srv/secret u10\"}}";
+        var echo = $"{{\"type\":\"BOOM\",\"detail\":\"{PluginSettingsTests.SitesKey} {Calls.PanelKey} /srv/secret u10\"}}";
         Func<SeenRequest, CancellationToken, Task<HttpResponseMessage>> answer = failure switch
         {
             "401" => (_, _) => Task.FromResult(FakeHttp.Json(HttpStatusCode.Unauthorized, echo)),
@@ -44,7 +44,7 @@ public sealed class NoSecretLeakTests
                 HttpRequestError.ConnectionError, "Connection refused (ai.example.test:5101) /srv/secret u10", new SocketException((int)SocketError.ConnectionRefused)),
             "malformed" => (_, _) => Task.FromResult(FakeHttp.Json(HttpStatusCode.OK, "{not json " + PluginSettingsTests.SitesKey)),
             _ => (request, _) => Task.FromResult(request.Url.AbsolutePath.EndsWith("/chat", StringComparison.Ordinal)
-                ? Sse($"event: error\ndata: {{\"code\":\"X\",\"message\":\"{Calls.ClientKey} /srv/secret\"}}\n\nevent: done\ndata: {{}}\n\n")
+                ? Sse($"event: error\ndata: {{\"code\":\"X\",\"message\":\"{Calls.PanelKey} /srv/secret\"}}\n\nevent: done\ndata: {{}}\n\n")
                 : FakeHttp.Json(HttpStatusCode.InternalServerError, echo)),
         };
         foreach (var method in new[] { HttpMethod.Get, HttpMethod.Post, HttpMethod.Put })
@@ -100,7 +100,7 @@ public sealed class NoSecretLeakTests
     }
 
     /// <summary>What the plugin's own server-side records may hold (the site id) but never a key.</summary>
-    private static readonly string[] Keys = [PluginSettingsTests.SitesKey, Calls.ClientKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix];
+    private static readonly string[] Keys = [PluginSettingsTests.SitesKey, Calls.PanelKey, "PRIVATE KEY", "FAKEKEY", FakeHostApi.PasswordPrefix];
 
     /// <summary>Asserts a text holds none of the secrets.</summary>
     /// <param name="text">What was shown, stored or logged.</param>
@@ -123,7 +123,8 @@ public sealed class NoSecretLeakTests
         foreach (var route in new[]
         {
             HostRoutes.SiteGet, HostRoutes.SiteVersions, HostRoutes.SitePublish, HostRoutes.ChatSend, HostRoutes.ChatHistory, HostRoutes.SiteCreate, HostRoutes.SitePreviewLink, HostRoutes.SiteAdminLink, HostRoutes.SiteAdminPreviewFrame,
-            HostRoutes.Dashboard, HostRoutes.AiAccountConnect, HostRoutes.AiAccountDisconnect,
+            HostRoutes.Dashboard, HostRoutes.Credits, HostRoutes.ConnectionRead, HostRoutes.ConnectionStart, HostRoutes.AdminAccount, HostRoutes.AdminClients,
+            HostRoutes.PacksRead, HostRoutes.PackSave, HostRoutes.SellingRead, HostRoutes.SellingSave,
         })
         {
             var world = Hostile(failure);
@@ -133,31 +134,14 @@ public sealed class NoSecretLeakTests
             }
 
             var body = route == HostRoutes.ChatSend ? (object)new { message = "Hi" }
-                : route == HostRoutes.AiAccountConnect ? (object)new { key = Calls.ClientKey }
                 : new { name = "Bakery", slug = "bakery" };
-            var ofNoService = route == HostRoutes.Dashboard || route == HostRoutes.AiAccountConnect || route == HostRoutes.AiAccountDisconnect;
+            var ofNoService = route == HostRoutes.Dashboard || route == HostRoutes.Credits || route.Area == PluginArea.Admin;
             var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(route, body, ofNoService ? null : "10"), CancellationToken.None));
 
             ShouldNotLeak(text, $"{route} reply ({failure})");
             ShouldNotLeak(world.Store.Dump(), $"{route} store ({failure})", Keys);
             ShouldNotLeak(string.Join("\n", world.Logs.Lines), $"{route} logs ({failure})");
         }
-    }
-
-    /// <summary>
-    /// The account read shows the owner reference, which the client needs to create a key, and never the key itself.
-    /// </summary>
-    /// <returns>A task that completes when the assertions have run.</returns>
-    [Fact]
-    public async Task The_account_read_shows_the_connection_code_and_never_the_key()
-    {
-        var world = new Calls().Connect();
-
-        var text = await TextOfAsync(await world.Plugin().HandleAsync(world.Call(HostRoutes.AiAccountGet, null, null), CancellationToken.None));
-
-        text.Should().Contain(world.Owner).And.NotContain(Calls.ClientKey);
-        world.Store.Dump().Should().NotContain(Calls.ClientKey);
-        string.Join("\n", world.Logs.Lines).Should().NotContain(Calls.ClientKey);
     }
 
     /// <summary>
@@ -170,7 +154,7 @@ public sealed class NoSecretLeakTests
     [InlineData(HttpStatusCode.InternalServerError)]
     public async Task A_database_password_reaches_the_sites_service_and_nothing_else(HttpStatusCode prepareStatus)
     {
-        var world = new Calls();
+        var world = new Calls().Connect();
         world.Http
             .On(HttpMethod.Get, "/api/v1/sites", HttpStatusCode.OK, "{\"items\":[],\"pageNumber\":1,\"pageSize\":100,\"totalCount\":0}")
             .On(HttpMethod.Post, "/api/v1/sites", HttpStatusCode.Created, world.SiteJson())

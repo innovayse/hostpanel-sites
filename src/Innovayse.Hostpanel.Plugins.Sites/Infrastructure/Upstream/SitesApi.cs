@@ -112,6 +112,31 @@ internal sealed class SitesApi : UpstreamClient, ISitesApi
         }
     }
 
+    /// <summary>Reads every site, page by page, until one is under the prefix.</summary>
+    /// <param name="prefix">The prefix.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>True when a site's owner reference starts with the prefix and its separator.</returns>
+    /// <exception cref="UpstreamException">The site service refused, failed or did not answer in time.</exception>
+    public async Task<bool> HasSitesOfPrefixAsync(string prefix, CancellationToken ct)
+    {
+        var start = OwnerRef.Normalize(prefix) + ":";
+        for (var number = 1; ; number++)
+        {
+            var path = string.Create(
+                CultureInfo.InvariantCulture, $"{SitesRoute}?pageNumber={number}&pageSize={OwnerSitesPageSize}");
+            var page = await SendForAsync<Page<SiteBody>>(HttpMethod.Get, path, null, ct);
+            if (page.Items.Any(site => OwnerRef.Normalize(site.OwnerRef).StartsWith(start, StringComparison.Ordinal)))
+            {
+                return true;
+            }
+
+            if (page.Items.Count == 0 || (long)number * OwnerSitesPageSize >= page.TotalCount)
+            {
+                return false;
+            }
+        }
+    }
+
     /// <summary>An owner's sites, the first <see cref="OwnerSitesPageSize"/>.</summary>
     /// <param name="ownerRef">The owner reference, normalised before it is sent.</param>
     /// <param name="ct">Cancellation token.</param>

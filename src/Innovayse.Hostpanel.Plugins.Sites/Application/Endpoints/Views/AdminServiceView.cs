@@ -11,6 +11,7 @@ namespace Innovayse.Hostpanel.Plugins.Sites.Application.Endpoints.Views;
 /// <param name="Access">Whether the site builder is open for the client, in the reader's language.</param>
 /// <param name="CanAllow">Whether the builder is closed for the client, so the panel offers to open it.</param>
 /// <param name="CanRemove">Whether the builder is open for the client, so the panel offers to close it.</param>
+/// <param name="Credits">The AI credits the client has left, or empty when they cannot be read.</param>
 internal sealed record AdminServiceView(
     string Status,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Domain,
@@ -18,4 +19,5 @@ internal sealed record AdminServiceView(
     bool LaunchRefused,
     string Access,
     bool CanAllow,
-    bool CanRemove);
+    bool CanRemove,
+    string Credits);

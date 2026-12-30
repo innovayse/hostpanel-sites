@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Hostpanel.Sdk.Plugins.Endpoints;
 using Hostpanel.Sdk.Plugins.Ui;
@@ -103,19 +102,15 @@ internal static class ChatEventMapper
                 return IsSuccessfulResult(frame)
                     ? Step(finished, Texts.Get(StepTexts[finished].Done, language), PluginChatEvents.StepDone)
                     : Step(finished, Texts.Get(TextKeys.ToolFailed, language), PluginChatEvents.StepFailed);
-            case AiFrameNames.Usage:
-                return data.ValueKind == JsonValueKind.Object && data.TryGetProperty(AiFrameFields.RemainingCredits, out var left) && left.ValueKind == JsonValueKind.Number && left.TryGetDecimal(out var credits)
-                    ? Status(Texts.Get(TextKeys.ChatCreditsLeft, language, Math.Floor(Math.Max(0m, credits)).ToString(CultureInfo.InvariantCulture)))
-                    : new ChatStep(null, null, false, null, false);
             case AiFrameNames.Error:
                 // The turn is over once the AI reports a failure; the routes write the sentence into the reply.
                 var code = Str(data, AiFrameFields.Code);
-                return new ChatStep(null, null, false, null, true, ErrorText(code, language), code);
+                return new ChatStep(null, null, false, null, true, ErrorText(code, language));
             case AiFrameNames.Done:
                 // The end of the stream is the end of the turn for the chat block, so the AI's done shows nothing, unless the
                 // turn stopped part way for lack of credits: the AI reports that as an ordinary end, not as an error.
                 return Str(data, AiFrameFields.StopReason) == AiStopReasons.CreditsExhausted
-                    ? new ChatStep(null, null, false, null, true, Texts.Get(TextKeys.ChatCreditsShort, language), AiErrorCodes.BudgetExceeded)
+                    ? new ChatStep(null, null, false, null, true, Texts.Get(TextKeys.ChatCreditsShort, language))
                     : new ChatStep(null, null, false, null, true);
             default:
                 return new ChatStep(null, null, false, null, false);
@@ -146,12 +141,9 @@ internal static class ChatEventMapper
     /// <returns>The sentence.</returns>
     public static string ErrorText(string? code, string language) => code switch
     {
-        AiErrorCodes.BudgetExceeded => Texts.Get(TextKeys.ChatNoCredits, language),
-        AiErrorCodes.AiKeyMissing => Texts.Get(TextKeys.AiKeyMissing, language),
-        AiErrorCodes.AiKeyInvalid or AiErrorCodes.Http401 => Texts.Get(TextKeys.AiKeyInvalid, language),
-        AiErrorCodes.AiKeyRevoked => Texts.Get(TextKeys.AiKeyRevoked, language),
-        AiErrorCodes.AiKeyExpired => Texts.Get(TextKeys.AiKeyExpired, language),
-        AiErrorCodes.AiKeyOwnerForbidden or AiErrorCodes.Http403 => Texts.Get(TextKeys.AiKeyOwnerForbidden, language),
+        AiErrorCodes.PanelClientCreditsExhausted => Texts.Get(TextKeys.ChatNoCredits, language),
+        AiErrorCodes.BudgetExceeded => Texts.Get(TextKeys.ChatSupport, language),
+        _ when IsKeyRefusal(code) => Texts.Get(TextKeys.ChatSupport, language),
         AiErrorCodes.SitesOwnerPaused => Texts.Get(TextKeys.ChatPaused, language),
         UpstreamCodes.LaunchAccessForbidden => Texts.Get(TextKeys.SiteLaunchForbidden, language),
         AiErrorCodes.AiRateLimited or AiErrorCodes.QuotaExceeded or AiErrorCodes.Http429 => Texts.Get(TextKeys.ChatRateLimited, language),
@@ -166,12 +158,22 @@ internal static class ChatEventMapper
     /// <summary>
     /// Whether a code means our own setup is wrong (a provider credential or model id, a tier with no route): the client
     /// cannot fix it by retrying, so <c>ChatRoutes</c> logs a refused turn start with one of these codes as an error, and
-    /// any other code as information. The client's own key and credit codes are not among them.
+    /// any other code as information. Key and credit codes are not among them.
     /// </summary>
     /// <param name="code">The code, or null.</param>
     /// <returns>True for a configuration problem.</returns>
     public static bool IsAdminSide(string? code) => code is AiErrorCodes.AiProviderMisconfigured or AiErrorCodes.AiTierNotRoutable
         or AiErrorCodes.AiTierNotFound or AiErrorCodes.AiProductNotFound;
+
+    /// <summary>
+    /// Whether a code means the AI service refused the owner's panel key: the client cannot fix that, so they read a neutral
+    /// sentence and the log gets an error.
+    /// </summary>
+    /// <param name="code">The code, or null.</param>
+    /// <returns>True for a key refusal.</returns>
+    public static bool IsKeyRefusal(string? code) => code is AiErrorCodes.AiKeyMissing or AiErrorCodes.AiKeyInvalid
+        or AiErrorCodes.AiKeyRevoked or AiErrorCodes.AiKeyExpired or AiErrorCodes.AiKeyOwnerForbidden
+        or AiErrorCodes.Http401 or AiErrorCodes.Http403;
 
     /// <summary>A chat block event carrying a text.</summary>
     /// <param name="type">The event type.</param>
@@ -191,11 +193,6 @@ internal static class ChatEventMapper
     /// <returns>The step.</returns>
     private static ChatStep Step(string id, string label, string state) =>
         new(PluginEvent.FromJson(new ChatStepView(id, label, state), PluginChatEvents.Step), null, false, null, false);
-
-    /// <summary>A status step.</summary>
-    /// <param name="text">The sentence.</param>
-    /// <returns>The step.</returns>
-    private static ChatStep Status(string text) => new(Event(ChatEventNames.Status, text), null, false, null, false);
 
     /// <summary>A string property of an object, or null.</summary>
     /// <param name="data">The object.</param>
